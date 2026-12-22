@@ -221,6 +221,7 @@ internal sealed class RendererBridge : IDisposable
                 _ => throw new InvalidDataException("Invalid particle blend.")
             })).ToArray(),
         UnlitObjects = features.UnlitObjects, NonShadowCasters = features.NonShadowCasters,
+        ShowColliders = Environment.GetEnvironmentVariable("LUO_COLLIDER_DEBUG") == "1",
         Decals = features.Decals.Select(d => new ProjectedDecal(d.WorldToLocal, d.Color, d.Texture)).ToArray(),
         Overlays = features.Overlays.Select(o => new OverlayObject(o.Object, o.Camera, o.Unlit, o.Camera.OrthographicSize)).ToArray()
     };

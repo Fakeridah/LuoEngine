@@ -100,10 +100,11 @@ public sealed class SourceBrushWorld
         var planes = new SourcePlane[6];
         for (int i = 0; i < 3; i++)
         {
-            float extent = MathF.Abs(Vector3.Dot(axes[i], new Vector3(
-                MathF.Abs(axes[i].X) * half.X,
-                MathF.Abs(axes[i].Y) * half.Y,
-                MathF.Abs(axes[i].Z) * half.Z)));
+            // axes[i] is this box's own local axis i in world space, so its
+            // support half-extent along that axis is simply half[i]. (The old
+            // support-dot formula mixed local components and collapsed rotated
+            // boxes: a 1 HU-thick slanted wall became several HU thick.)
+            float extent = half[i];
             planes[i * 2] = new(axes[i], Vector3.Dot(axes[i], center) + extent);
             planes[i * 2 + 1] = new(-axes[i], -Vector3.Dot(axes[i], center) + extent);
         }
