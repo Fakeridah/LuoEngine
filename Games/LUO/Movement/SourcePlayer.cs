@@ -465,7 +465,12 @@ public sealed class SourcePlayer
             // Initial ground classification is not a landing command.
             wasGrounded = Grounded;
         }
-        UpdatePrestrafe(move);
+        bool rawButtons = input.MoveLeftHeld || input.MoveRightHeld || input.MoveForwardHeld || input.MoveBackHeld;
+        bool leftHeld = rawButtons ? input.MoveLeftHeld : move.X < 0;
+        bool rightHeld = rawButtons ? input.MoveRightHeld : move.X > 0;
+        bool forwardHeld = rawButtons ? input.MoveForwardHeld : move.Y > 0;
+        bool backHeld = rawButtons ? input.MoveBackHeld : move.Y < 0;
+        UpdatePrestrafe(leftHeld, rightHeld, forwardHeld, backHeld);
         bool duck = CrouchingEnabled && input.Crouch;
         // GOKZ suppresses a newly pressed duck and jump on the same ground command.
         if (Mode != MovementMode.Vanilla && Grounded && jumpDown && !oldGokzJump && duck && !oldGokzDuck)
@@ -876,7 +881,7 @@ public sealed class SourcePlayer
         return velocity + dir * MathF.Min(add, acceleration * scale * factor * dt);
     }
 
-    private void UpdatePrestrafe(Vector2 move)
+    private void UpdatePrestrafe(bool leftHeld, bool rightHeld, bool forwardHeld, bool backHeld)
     {
         if (Mode == MovementMode.Vanilla) { pre = 1; return; }
         float speed = ProjectHorizontal(Velocity).Length();
@@ -887,8 +892,9 @@ public sealed class SourcePlayer
             if (speed < 1e-6f) { simpleBonus = simpleTurnRate = 0; pre = 1; return; }
             float baseSpeed = MathF.Min(250f * UnitPerHu, speed / MathF.Max(1f, pre));
             float bonus = simpleBonus;
+            bool validButtons = (forwardHeld ^ backHeld) || (leftHeld ^ rightHeld);
             if (!Grounded) bonus -= .2824f * UnitPerHu;
-            else if (MathF.Abs(yawDegrees) > .0001f && move.LengthSquared() > 1e-8f)
+            else if (MathF.Abs(yawDegrees) > .0001f && validButtons)
             {
                 bool left = yawDegrees < 0;
                 if (left != simpleLeft)
@@ -921,7 +927,7 @@ public sealed class SourcePlayer
         bool movingForward = Velocity.LengthSquared() >= 1e-6f &&
             Vector3.Dot(Vector3.Normalize(Velocity), view) > 0;
         pre = kzPrestrafe.Update(Grounded, MathF.Abs(yawDegrees) > .0001f, yawDegrees < 0,
-            move.X < 0, move.X > 0, speed * HuPerUnit, movingForward, movementTime);
+            leftHeld, rightHeld, speed * HuPerUnit, movingForward, movementTime);
     }
 
     private void UpdateDuck(bool pressed, float dt)

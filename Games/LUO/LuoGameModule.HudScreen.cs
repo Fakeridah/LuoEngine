@@ -9,6 +9,20 @@ public sealed partial class LuoGameModule
     private float jumpHudRemaining;
     private float hudCommandFeedbackRemaining;
     private string hudCommandFeedback = "";
+    private float fpsElapsed;
+    private int fpsFrames;
+    private float fpsDisplay;
+
+    private void TrackFrameRate(float dt)
+    {
+        if (!float.IsFinite(dt) || dt <= 0) return;
+        fpsElapsed += dt; fpsFrames++;
+        if (fpsElapsed >= .25f)
+        {
+            fpsDisplay = fpsFrames / fpsElapsed;
+            fpsElapsed = 0; fpsFrames = 0;
+        }
+    }
     private void SetHudCommandFeedback(string text)
     {
         hudCommandFeedback = text; hudCommandFeedbackRemaining = 4;

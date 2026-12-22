@@ -376,7 +376,10 @@ internal sealed class PlayerForm : Form
             Move = move, Look = menuInputActive ? Vector2.Zero : (lookOverride ?? mouseLook),
             JumpPressed = !menuInputActive && pressed.Contains(nameof(Keys.Space)),
             JumpHeld = GameplayHeld(Keys.Space), Crouch = GameplayHeld(Keys.ControlKey) || GameplayHeld(Keys.C),
-            Sprint = GameplayHeld(Keys.ShiftKey), Pressed = new HashSet<string>(pressed, StringComparer.Ordinal),
+            Sprint = GameplayHeld(Keys.ShiftKey),
+            MoveLeftHeld = Down(Keys.A, Keys.Left), MoveRightHeld = Down(Keys.D, Keys.Right),
+            MoveForwardHeld = Down(Keys.W, Keys.Up), MoveBackHeld = Down(Keys.S, Keys.Down),
+            Pressed = new HashSet<string>(pressed, StringComparer.Ordinal),
             Held = new HashSet<string>(held.Where(key => GameplayHeld(key)).Select(key => key.ToString()), StringComparer.Ordinal)
         };
         pressed.Clear();

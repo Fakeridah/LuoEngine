@@ -93,6 +93,10 @@ public static class PlayerControlBindings
                     ? Axis(PlayerControlAction.Right, PlayerControlAction.Left) : input.Move.X,
                 Changed(PlayerControlAction.Forward) || Changed(PlayerControlAction.Back)
                     ? Axis(PlayerControlAction.Forward, PlayerControlAction.Back) : input.Move.Y),
+            MoveLeftHeld = Changed(PlayerControlAction.Left) ? Down(PlayerControlAction.Left) : input.MoveLeftHeld,
+            MoveRightHeld = Changed(PlayerControlAction.Right) ? Down(PlayerControlAction.Right) : input.MoveRightHeld,
+            MoveForwardHeld = Changed(PlayerControlAction.Forward) ? Down(PlayerControlAction.Forward) : input.MoveForwardHeld,
+            MoveBackHeld = Changed(PlayerControlAction.Back) ? Down(PlayerControlAction.Back) : input.MoveBackHeld,
             Look = input.Look, Pressed = input.Pressed, Held = input.Held,
             JumpPressed = Changed(PlayerControlAction.Jump) ? Pressed(input.Pressed, controls, PlayerControlAction.Jump) : input.JumpPressed,
             JumpHeld = Changed(PlayerControlAction.Jump) ? Down(PlayerControlAction.Jump) : input.JumpHeld,
