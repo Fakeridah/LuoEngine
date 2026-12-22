@@ -1,0 +1,19 @@
+{
+  "sourceSha256": {
+    "Assets/_Recovery/0.unity": "7d9e5a3a39d12c4ffcb6a79621494fbb80c556f86292334d68c92f836b5e187e",
+    "Assets/Ridah/RidahPlayer/Prefabs/Player.prefab": "1e37714480649b4fb3005cd51e6d499e0288d7093ddbb87d5f47ef40a8baa6e9",
+    "Assets/Ridah/RidahPlayer/Movement/GokzPlayerFeatures.cs": "87034201423b503209d52dd50efb59e8be5985ac62a9f236cb91b422b7fbc575"
+  },
+  "componentFileId": 565593987092411349,
+  "settings": {
+    "version": 1,
+    "chatPrefix": "[GOKZ] ",
+    "intervalSeconds": 45.0,
+    "tips": [
+      "Mouse-wheel up can be bound to jump for bhop timing.",
+      "KZTimer prestrafe rewards valid A/D turns up to 276 HU/s.",
+      "SaveLoc stores position, view angles and velocity."
+    ]
+  },
+  "scope": "Saved first-level player component. Runtime changes are unverified."
+}

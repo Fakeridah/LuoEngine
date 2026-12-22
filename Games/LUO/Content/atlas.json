@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "id": "render.space",
+      "nameZh": "坐标空间与变换",
+      "nameEn": "Coordinate Spaces and Transforms",
+      "sortOrder": 5
+    },
+    {
+      "id": "render.rasterization",
+      "nameZh": "光栅化与插值",
+      "nameEn": "Rasterization and Interpolation",
+      "sortOrder": 11
+    },
+    {
+      "id": "render.depth",
+      "nameZh": "深度、模板与合并",
+      "nameEn": "Depth, Stencil, and Output",
+      "sortOrder": 12
+    },
+    {
+      "id": "render.sampling",
+      "nameZh": "采样与抗锯齿",
+      "nameEn": "Sampling and Antialiasing",
+      "sortOrder": 30
+    }
+  ],
+  "entries": [
+    {
+      "id": "atlas.topic.05.01",
+      "number": "05.01",
+      "categoryId": "render.space",
+      "sortOrder": 501,
+      "nameZh": "点与向量",
+      "nameEn": "Points and Vectors",
+      "abbreviation": "Point / Vector",
+      "aliases": [
+        "point",
+        "vector",
+        "位置",
+        "方向",
+        "位移",
+        "05.01 点与向量"
+      ],
+      "relatedTerms": [
+        "位置",
+        "方向向量",
+        "局部空间",
+        "世界空间",
+        "坐标变换"
+      ],
+      "relatedLevelIds": [
+        "test.coordinate.start",
+        "test.coordinate.checkpoint"
+      ],
+      "relatedEntryIds": [],
+      "prerequisiteLevelIds": [],
+      "visible": true,
+      "summaryZh": "点表示空间中的位置，向量表示方向与位移。它们是描述物体、相机和起点的基本量。",
+      "summaryEn": "A point represents a position in space. A vector represents direction and displacement. Both are basic quantities for objects, cameras, and start locations.",
+      "principleZh": "在同一坐标空间中，点减点得到位移向量，点加向量得到新位置。坐标变换会改变同一位置的数值表示，使用前要区分局部空间与世界空间。关卡起点和检查点保存的是可恢复的位置，移动方向则需要按方向向量处理。",
+      "principleEn": "Within one coordinate space, subtracting two points gives a displacement vector, and adding a vector to a point gives a new position. Coordinate transforms change the numeric representation of a location, so local and world space must stay distinct. Start points and checkpoints store recoverable positions, while movement direction is represented by a direction vector.",
+      "keyParametersZh": "位置分量 x、y、z：世界单位；方向向量通常归一化为长度 1。点不应直接相加。",
+      "keyParametersEn": "Position components x, y, z use world units. Direction vectors are commonly normalized to length 1. Points should not be added directly.",
+      "referencesZh": "RENDER_TOPICS.md 05.01 点与向量；05.12 左右手坐标系。",
+      "referencesEn": "RENDER_TOPICS.md 05.01 Points and Vectors; 05.12 Left- and Right-Handed Coordinate Systems."
+    },
+    {
+      "id": "atlas.topic.11.20",
+      "number": "11.20",
+      "categoryId": "render.rasterization",
+      "sortOrder": 1120,
+      "nameZh": "透视正确插值",
+      "nameEn": "Perspective-Correct Interpolation",
+      "abbreviation": "PCF",
+      "aliases": [
+        "perspective interpolation",
+        "1/w",
+        "重心坐标",
+        "透视校正",
+        "11.20 透视正确插值"
+      ],
+      "relatedTerms": [
+        "透视除法",
+        "重心坐标",
+        "屏幕线性插值",
+        "齐次坐标"
+      ],
+      "relatedLevelIds": [],
+      "relatedEntryIds": [
+        "atlas.topic.05.01"
+      ],
+      "prerequisiteLevelIds": [],
+      "visible": true,
+      "summaryZh": "透视投影后，屏幕空间的线性插值会扭曲属性。GPU 使用顶点齐次坐标 w 做校正。",
+      "summaryEn": "After perspective projection, linear interpolation in screen space distorts attributes. The GPU corrects interpolation using each vertex's homogeneous w.",
+      "principleZh": "光栅化器先求屏幕空间重心权重，再对属性除以各顶点的 w 做加权，并用插值后的 1/w 归一化。这样纹理坐标、颜色等属性会沿透视关系变化。若改用 noperspective 一类屏幕线性插值，结果会在屏幕上保持线性，但不再符合三维透视。",
+      "principleEn": "The rasterizer computes screen-space barycentric weights, weights each attribute divided by its vertex w, then normalizes by the interpolated 1/w. Texture coordinates and colors therefore follow perspective. Screen-linear interpolation such as noperspective remains linear on screen and no longer matches 3D perspective.",
+      "keyParametersZh": "每个顶点的齐次 w；插值的倒数 1/w；属性 a/w。w 接近 0 时需由裁剪阶段处理。",
+      "keyParametersEn": "Per-vertex homogeneous w, interpolated reciprocal 1/w, and attribute a/w. Values near w = 0 are handled by clipping.",
+      "referencesZh": "RENDER_TOPICS.md 11.20 透视正确插值；11.21 屏幕线性插值；11.04 透视除法。",
+      "referencesEn": "RENDER_TOPICS.md 11.20 Perspective-Correct Interpolation; 11.21 Screen-Linear Interpolation; 11.04 Perspective Division."
+    },
+    {
+      "id": "atlas.topic.12.01",
+      "number": "12.01",
+      "categoryId": "render.depth",
+      "sortOrder": 1201,
+      "nameZh": "深度缓冲",
+      "nameEn": "Depth Buffer",
+      "abbreviation": "Z-buffer",
+      "aliases": [
+        "z buffer",
+        "depth test",
+        "深度测试",
+        "深度写入",
+        "12.01 深度缓冲"
+      ],
+      "relatedTerms": [
+        "深度测试",
+        "深度写入",
+        "Z-Fighting",
+        "反向深度"
+      ],
+      "relatedLevelIds": [],
+      "relatedEntryIds": [
+        "atlas.topic.30.01"
+      ],
+      "prerequisiteLevelIds": [],
+      "visible": true,
+      "summaryZh": "深度缓冲为屏幕采样位置保存当前深度，用于判断新片元是否被已有表面遮挡。",
+      "summaryEn": "A depth buffer stores the current depth for each screen sample and determines whether a new fragment is occluded by an existing surface.",
+      "principleZh": "片元到达输出阶段时，GPU 将它的深度与缓冲中已有值比较。通过比较的片元按状态写入颜色，并可能更新深度。深度值通常经过投影映射，并非与相机距离成线性关系。近平面、远平面、比较函数、清除值和深度写入共同影响结果。",
+      "principleEn": "At output, the GPU compares a fragment's depth with the stored value. Passing fragments update color and may update depth. Stored depth is usually mapped by projection and is not linear with camera distance. The near and far planes, comparison function, clear value, and write state jointly determine the result.",
+      "keyParametersZh": "深度格式与精度；比较函数；深度写入；清除深度值。标准 Z 通常近处值小，反向 Z 的约定相反。",
+      "keyParametersEn": "Depth format and precision, comparison function, depth-write state, and clear value. Standard Z commonly stores smaller values near the camera, while reversed Z uses the opposite convention.",
+      "referencesZh": "RENDER_TOPICS.md 12.01 深度缓冲；12.02 深度比较函数；12.07 非线性深度与线性化；12.08 反向深度。",
+      "referencesEn": "RENDER_TOPICS.md 12.01 Depth Buffer; 12.02 Depth Comparison; 12.07 Nonlinear Depth and Linearization; 12.08 Reversed-Z."
+    },
+    {
+      "id": "atlas.topic.30.01",
+      "number": "30.01",
+      "categoryId": "render.sampling",
+      "sortOrder": 3001,
+      "nameZh": "多重采样抗锯齿",
+      "nameEn": "Multisample Anti-Aliasing",
+      "abbreviation": "MSAA",
+      "aliases": [
+        "multisampling",
+        "antialiasing",
+        "MSAA 2x",
+        "MSAA 4x",
+        "MSAA 8x",
+        "30.01 多重采样抗锯齿"
+      ],
+      "relatedTerms": [
+        "采样位置",
+        "覆盖掩码",
+        "解析",
+        "相机抗锯齿"
+      ],
+      "relatedLevelIds": [
+        "render.sampling.visualization-placeholder"
+      ],
+      "relatedEntryIds": [
+        "atlas.topic.12.01"
+      ],
+      "prerequisiteLevelIds": [],
+      "visible": true,
+      "summaryZh": "多重采样在像素内保存多个覆盖与深度样本，改善几何边缘的覆盖表现。",
+      "summaryEn": "Multisampling stores multiple coverage and depth samples per pixel to improve geometric edge coverage.",
+      "principleZh": "光栅化阶段为每个像素位置产生多个采样覆盖结果，颜色计算和解析方式由渲染路径决定。它与 FXAA、SMAA、TAA 等相机抗锯齿属于不同路径，不能互相冒名替代。目标渲染纹理和 URP Renderer 必须支持所选采样数，运行时应核对实际管线值。",
+      "principleEn": "Rasterization evaluates coverage at multiple sample positions per pixel. Shading and resolve behavior depend on the rendering path. MSAA uses a different path from camera anti-aliasing methods such as FXAA, SMAA, and TAA. The render target and URP renderer must support the requested sample count, which should be checked at runtime.",
+      "keyParametersZh": "采样数：关闭、2×、4×、8×；实际支持能力受平台、Renderer、目标纹理和材质影响。",
+      "keyParametersEn": "Sample count: off, 2x, 4x, or 8x. Actual support depends on platform, renderer, target texture, and materials.",
+      "referencesZh": "RENDER_TOPICS.md 30.01 采样理论；11.14 采样位置；12.01 深度缓冲。",
+      "referencesEn": "RENDER_TOPICS.md 30.01 Sampling Theory; 11.14 Sample Positions; 12.01 Depth Buffer."
+    }
+  ]
+}

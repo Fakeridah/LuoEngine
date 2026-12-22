@@ -1,0 +1,22 @@
+{
+  "sourceSha256": {
+    "Assets/_Recovery/0.unity": "7d9e5a3a39d12c4ffcb6a79621494fbb80c556f86292334d68c92f836b5e187e",
+    "Assets/Ridah/RidahPlayer/Prefabs/Player.prefab": "1e37714480649b4fb3005cd51e6d499e0288d7093ddbb87d5f47ef40a8baa6e9",
+    "Assets/Ridah/RidahPlayer/Movement/GokzPlayerFeatures.cs": "87034201423b503209d52dd50efb59e8be5985ac62a9f236cb91b422b7fbc575"
+  },
+  "scriptMetaSha256": "905fc7fd3e6ef8e850197e5c2ff72e62f5c8a18c674aadecd9040ab29cb6c2ba",
+  "componentFileId": 565593987092411349,
+  "paintCamera": "fallback to player camera",
+  "settings": {
+    "version": 1,
+    "jumpStatsEnabled": true,
+    "paintEnabled": true,
+    "paintInterval": 0.1,
+    "maximumPaintMarks": 512,
+    "maximumRecords": 100,
+    "recordOnStart": false,
+    "teleportAngleFixEnabled": true,
+    "autoFinishLocalRuntime": true,
+    "slayOnEnd": false
+  }
+}

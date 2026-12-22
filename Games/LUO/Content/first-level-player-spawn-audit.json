@@ -1,0 +1,61 @@
+{
+  "scope": "Static scene and nested player Transform audit before runtime callbacks.",
+  "sourceSha256": {
+    "Assets/_Recovery/0.unity": "7d9e5a3a39d12c4ffcb6a79621494fbb80c556f86292334d68c92f836b5e187e",
+    "Assets/Ridah/RidahPlayer/Prefabs/Player.prefab": "1e37714480649b4fb3005cd51e6d499e0288d7093ddbb87d5f47ef40a8baa6e9",
+    "Assets/Ridah/RidahPlayer/RidahFPS.prefab": "ced196542f101820ce1fe5dc32c2e3889a1b0988a2a70fa557a5ee959175f660",
+    "Assets/Ridah/RidahPlayer/PlayerAiming.cs": "faabb27bde650a552092ace9d4bc31ec77d206cfd2d59cc7f896bac2655fb816",
+    "Assets/Ridah/RidahPlayer/Movement/SurfCharacter.cs": "461869ae622711c747d5fcf164803e11dedf0e601562e90fc7eeed79c77fcb4e",
+    "Assets/Ridah/RidahPlayer/Movement/GokzRuntime.cs": "a53964732cc4a6966a557c78fa9c1772f956023bbe7baa9c7c2a2795de4607b0",
+    "Assets/Ridah/RidahPlayer/Movement/GokzPlayerFeatures.cs": "87034201423b503209d52dd50efb59e8be5985ac62a9f236cb91b422b7fbc575"
+  },
+  "scenePlayerRootPosition": [
+    -4.23061,
+    -0.0,
+    0.48611
+  ],
+  "scenePlayerRootRotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+  ],
+  "scenePlayerRootScale": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "movementLocalPosition": [
+    -18.047,
+    0.786,
+    6.687
+  ],
+  "movementLocalRotation": [
+    0.0,
+    -0.2940404,
+    0.0,
+    0.955793
+  ],
+  "movementWorldPosition": [
+    -22.27761,
+    0.786,
+    7.17311
+  ],
+  "movementWorldRotation": [
+    0.0,
+    -0.2940404,
+    0.0,
+    0.955793
+  ],
+  "aimingRealRotationDegrees": {
+    "x": 0.0,
+    "y": 90.0,
+    "z": 0.0
+  },
+  "teleportAngleFixEnabled": true,
+  "movementLayer": 9,
+  "limitations": [
+    "Unity first-frame execution and runtime scene callbacks remain unverified.",
+    "The scene Player root and nested movement Transform are distinct."
+  ]
+}

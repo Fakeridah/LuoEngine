@@ -1,0 +1,386 @@
+--- a/Games/LUO/LUO.Game.csproj
++++ b/Games/LUO/LUO.Game.csproj
+@@ -9,6 +9,7 @@
+   <ItemGroup>
+     <ProjectReference Include="../../Engine/Managed/Luo.Engine/Luo.Engine.csproj" />
+     <EmbeddedResource Include="Content/catalog.json" LogicalName="LUO.Game.catalog.json" />
++    <EmbeddedResource Include="Diagnostics/Test1/scene.json" LogicalName="LUO.Game.Test1.scene.json" />
+     <EmbeddedResource Include="Content/atlas.json" LogicalName="LUO.Game.atlas.json" />
+     <EmbeddedResource Include="Content/UnityAmbientProbe.json" LogicalName="LUO.Game.UnityAmbientProbe.json" />
+   </ItemGroup>
+--- /dev/null
++++ b/Games/LUO/Test1DiagnosticModule.cs
+@@ -0,0 +1,156 @@
++using System.Numerics;
++using System.Text.Json;
++using Luo.Engine;
++
++namespace LUO.Game;
++
++// Standalone diagnostic for the enabled Unity Test1 scene.
++public sealed class Test1DiagnosticModule : IGameModule
++{
++    private const string VideoName = "test1-video";
++    private sealed class Manifest
++    {
++        public CameraInfo Camera { get; set; } = new();
++        public VideoInfo Video { get; set; } = new();
++        public PlaneInfo[] Planes { get; set; } = [];
++        public TextInfo Text { get; set; } = new();
++    }
++    private sealed class CameraInfo
++    {
++        public int SourceId { get; set; }
++        public Vector3 Position { get; set; }
++        public Quaternion Rotation { get; set; } = Quaternion.Identity;
++        public float OrthographicSize { get; set; }
++        public float Near { get; set; }
++        public float Far { get; set; }
++    }
++    private sealed class VideoInfo
++    {
++        public AssetInfo Asset { get; set; } = new();
++        public bool Loop { get; set; }
++        public bool PlayOnAwake { get; set; }
++        public int RenderMode { get; set; }
++        public int TargetCamera { get; set; }
++        public int AspectRatioMode { get; set; }
++        public int TimeUpdateMode { get; set; }
++        public int AudioOutputMode { get; set; }
++        public float TargetCameraAlpha { get; set; }
++        public float PlaybackSpeed { get; set; }
++    }
++    private sealed class AssetInfo { public string Path { get; set; } = ""; }
++    private sealed class PlaneInfo
++    {
++        public uint SourceId { get; set; }
++        public string? SurfaceEffect { get; set; }
++        public MaterialInfo Material { get; set; } = new();
++    }
++    private sealed class MaterialInfo { public Dictionary<string, TextureInfo> Textures { get; set; } = new(); }
++    private sealed class TextureInfo
++    {
++        public Vector2 Scale { get; set; } = Vector2.One;
++        public Vector2 Offset { get; set; }
++    }
++    private sealed class TextInfo
++    {
++        public Vector3 Position { get; set; }
++        public Quaternion Rotation { get; set; } = Quaternion.Identity;
++    }
++
++    private readonly Manifest manifest = ReadManifest();
++    private double scaledTime, videoTime;
++    private uint sound, voice;
++    private bool playing;
++
++    private static Manifest ReadManifest()
++    {
++        using var stream = typeof(Test1DiagnosticModule).Assembly.GetManifestResourceStream("LUO.Game.Test1.scene.json")
++            ?? throw new InvalidDataException("Missing Test1 scene manifest");
++        return JsonSerializer.Deserialize<Manifest>(stream, LuoJson.Options)
++            ?? throw new InvalidDataException("Invalid Test1 scene manifest");
++    }
++
++    public void Initialize(GameContext context)
++    {
++        if (context.Level.Id != "diagnostic.test1")
++            throw new InvalidDataException("Test1 diagnostic level mismatch");
++        scaledTime = videoTime = 0;
++        var camera = manifest.Camera;
++        context.Camera.Position = camera.Position;
++        context.Camera.Rotation = camera.Rotation;
++        context.Camera.OrthographicSize = camera.OrthographicSize;
++        context.Camera.Near = camera.Near;
++        context.Camera.Far = camera.Far;
++        context.Rendering.Clear();
++        LUO.Game.Gameplay.SceneLighting.Apply(context.Level, context.Rendering);
++        foreach (var plane in manifest.Planes)
++        {
++            if (!context.Level.Objects.Any(o => o.Id == plane.SourceId))
++                throw new InvalidDataException("Test1 plane missing: " + plane.SourceId);
++            if (plane.SurfaceEffect == null) continue;
++            if (!Enum.TryParse<SceneSurfaceEffectKind>(plane.SurfaceEffect, out var kind))
++                throw new InvalidDataException("Unknown Test1 surface: " + plane.SurfaceEffect);
++            var texture = plane.Material.Textures["_MainTex"];
++            var uv = new Vector4(texture.Scale, texture.Offset.X, texture.Offset.Y);
++            context.Rendering.Main.SurfaceEffects[plane.SourceId] = new(kind, 0, uv);
++        }
++        if (manifest.Video.PlayOnAwake)
++        {
++            string path = "Diagnostics/Test1/" + manifest.Video.Asset.Path;
++            if (manifest.Video.RenderMode != 0 || manifest.Video.TargetCamera != camera.SourceId ||
++                manifest.Video.AspectRatioMode != 2 || manifest.Video.TimeUpdateMode != 2 ||
++                manifest.Video.AudioOutputMode != 2 || manifest.Video.PlaybackSpeed != 1)
++                throw new NotSupportedException("Unsupported Test1 video settings.");
++            context.Rendering.Videos.Add(new(VideoName, path, manifest.Video.Loop));
++            context.Rendering.Main.CameraBackground = new(VideoName, manifest.Video.TargetCameraAlpha, Fit: SceneCameraBackgroundFit.FitHorizontally);
++            playing = true;
++            try
++            {
++                sound = context.Audio.Load(path);
++                if (sound != 0) voice = context.Audio.Play(sound, loop: manifest.Video.Loop, bus: AudioBus.Music);
++            }
++            catch (Exception e) when (e is IOException or InvalidOperationException or ArgumentException or NotSupportedException)
++            {
++                context.Log("Test1 video audio could not be loaded: " + e.Message);
++            }
++        }
++        // The saved text plane is edge-on to the orthographic camera.
++        // A visible text plane needs the original TMP font and layout.
++        var textNormal = Vector3.Transform(Vector3.UnitZ, manifest.Text.Rotation);
++        var viewDirection = Vector3.Transform(Vector3.UnitZ, camera.Rotation);
++        if (MathF.Abs(Vector3.Dot(textNormal, viewDirection)) > 1e-4f)
++            context.Log("Test1 text is visible and requires a TMP layout mapping.");
++    }
++
++    public void FixedUpdate(GameContext context, InputState input, float dt) { }
++
++    public void Update(GameContext context, float dt)
++    {
++        if (!float.IsFinite(dt) || dt < 0) return;
++        if (playing) videoTime += dt;
++        if (!context.Paused) scaledTime += dt;
++        context.Rendering.VideoTimeSeconds = videoTime;
++        foreach (uint id in context.Rendering.Main.SurfaceEffects.Keys.ToArray())
++        {
++            var effect = context.Rendering.Main.SurfaceEffects[id];
++            context.Rendering.Main.SurfaceEffects[id] = effect with { TimeSeconds = (float)scaledTime };
++        }
++    }
++
++    public void Command(GameContext context, string command)
++    {
++        switch (command.Trim().ToLowerInvariant())
++        {
++            case "pause": context.Paused = !context.Paused; break;
++            case "quit": context.RequestExit(); break;
++        }
++    }
++
++    public void Shutdown(GameContext context)
++    {
++        if (voice != 0) context.Audio.Stop(voice);
++        if (sound != 0) context.Audio.Unload(sound);
++        voice = sound = 0;
++        playing = false;
++        context.Rendering.Clear();
++    }
++}
+--- /dev/null
++++ b/Games/LUO/Test1.luoproject
+@@ -0,0 +1,11 @@
++{
++  "formatVersion": 1,
++  "projectId": "luo-test1-diagnostic",
++  "name": "LUO Test1 Diagnostic",
++  "moduleType": "LUO.Game.Test1DiagnosticModule, LUO.Game",
++  "entryLevel": "diagnostic.test1",
++  "tickRate": 128,
++  "levels": {
++    "diagnostic.test1": "Diagnostics/Test1/level.json"
++  }
++}
+--- a/Tests/Gameplay/Luo.Gameplay.Tests.csproj
++++ b/Tests/Gameplay/Luo.Gameplay.Tests.csproj
+@@ -6,6 +6,7 @@
+     <Nullable>enable</Nullable>
+   </PropertyGroup>
+   <ItemGroup>
++    <Compile Remove="BridgeParity/**/*.cs" />
+     <ProjectReference Include="../../Games/LUO/LUO.Game.csproj" />
+     <ProjectReference Include="../../Engine/Managed/Luo.Physics/Luo.Physics.csproj" />
+     <ProjectReference Include="../../Engine/Managed/Luo.Runtime/Luo.Runtime.csproj" />
+--- /dev/null
++++ b/Tests/Gameplay/BridgeParity/Test1Probe.csproj
+@@ -0,0 +1,14 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <PropertyGroup>
++    <OutputType>Exe</OutputType>
++    <TargetFramework>net8.0</TargetFramework>
++    <ImplicitUsings>enable</ImplicitUsings>
++    <Nullable>enable</Nullable>
++    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
++  </PropertyGroup>
++  <ItemGroup>
++    <ProjectReference Include="../../../Games/LUO/LUO.Game.csproj" />
++    <Compile Include="Test1Probe.cs.template" />
++    <Compile Include="../BoxTestWorld.cs" />
++  </ItemGroup>
++</Project>
+--- /dev/null
++++ b/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
+@@ -0,0 +1,67 @@
++using System.Numerics;
++using Luo.Engine;
++using LUO.Game;
++using Luo.Gameplay.Tests;
++
++static void Check(bool value, string message)
++{
++    if (!value) throw new Exception(message);
++}
++
++if (args.Length != 1) throw new ArgumentException("Pass Test1 level.json");
++using var world = new BoxTestWorld();
++var audio = new RecordingAudio();
++var level = LuoJson.Read<LevelData>(args[0]);
++var context = new GameContext
++{
++    Physics = world, Audio = audio, Level = level, Bodies = new Dictionary<uint, uint>(),
++    Saves = new EmptyStore(), RequestLevel = _ => { }, RequestExit = () => { }
++};
++var module = new Test1DiagnosticModule();
++module.Initialize(context);
++Check(context.Camera.Position == new Vector3(0, 1, -10), "camera position");
++Check(context.Camera.OrthographicSize == 5, "orthographic size");
++Check(context.Rendering.Main.SurfaceEffects.Count == 2, "surface count");
++Check(context.Rendering.Main.SurfaceEffects.Values.Any(e => e.Kind == SceneSurfaceEffectKind.Distort), "distort");
++Check(context.Rendering.Main.SurfaceEffects.Values.Any(e => e.Kind == SceneSurfaceEffectKind.Glitch), "glitch");
++Check(context.Rendering.Videos.Count == 1 && context.Rendering.Videos[0].Loop, "video loop");
++Check(context.Rendering.Main.CameraBackground?.Fit == SceneCameraBackgroundFit.FitHorizontally, "video fit");
++Check(audio.Loaded.EndsWith(".mp4", StringComparison.Ordinal) && audio.Looped, "audio start");
++module.Update(context, .5f);
++Check(context.Rendering.VideoTimeSeconds == .5 &&
++    context.Rendering.Main.SurfaceEffects.Values.All(e => e.TimeSeconds == .5f), "running clocks");
++module.Command(context, "pause");
++module.Update(context, .5f);
++Check(context.Rendering.VideoTimeSeconds == 1 &&
++    context.Rendering.Main.SurfaceEffects.Values.All(e => e.TimeSeconds == .5f), "paused clocks");
++module.Command(context, "pause");
++module.Update(context, .25f);
++Check(context.Rendering.VideoTimeSeconds == 1.25 &&
++    context.Rendering.Main.SurfaceEffects.Values.All(e => e.TimeSeconds == .75f), "resumed clocks");
++module.Shutdown(context);
++Check(audio.Stopped && audio.Unloaded && context.Rendering.Videos.Count == 0 &&
++    context.Rendering.Main.SurfaceEffects.Count == 0, "cleanup");
++Console.WriteLine("Test1 bridge producer checks passed");
++
++sealed class EmptyStore : ISaveStore
++{
++    public T? Read<T>(string key) => default;
++    public void Write<T>(string key, T value) { }
++}
++sealed class RecordingAudio : IAudioSystem
++{
++    public string Loaded = "";
++    public bool Looped, Stopped, Unloaded;
++    public uint Load(string asset) { Loaded = asset; return 1; }
++    public void Unload(uint sound) { Unloaded = sound == 1; }
++    public uint Play(uint sound, float volume = 1, bool loop = false, Vector3? position = null,
++        float maxDistance = 20, AudioBus bus = AudioBus.Effects, float pitch = 1)
++    { Looped = sound == 1 && loop; return 2; }
++    public void Stop(uint voice) { Stopped = voice == 2; }
++    public void SetVoicePosition(uint voice, Vector3 position) { }
++    public void SetVoiceVolume(uint voice, float volume) { }
++    public void SetListener(Vector3 position, Vector3 right) { }
++    public void SetBusVolume(AudioBus bus, float volume) { }
++    public void Update() { }
++    public void Dispose() { }
++}
+--- /dev/null
++++ b/Tests/Gameplay/BridgeParity/Test1Capture.csproj
+@@ -0,0 +1,20 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <PropertyGroup>
++    <OutputType>Exe</OutputType>
++    <TargetFramework>net8.0-windows</TargetFramework>
++    <UseWindowsForms>true</UseWindowsForms>
++    <EnableWindowsTargeting>true</EnableWindowsTargeting>
++    <PlatformTarget>x64</PlatformTarget>
++    <ImplicitUsings>enable</ImplicitUsings>
++    <Nullable>enable</Nullable>
++    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
++    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
++  </PropertyGroup>
++  <ItemGroup>
++    <ProjectReference Include="../../../Games/LUO/LUO.Game.csproj" />
++    <ProjectReference Include="../../../Engine/Managed/Luo.Rendering/Luo.Rendering.csproj" />
++    <Compile Include="../../../Apps/Player/RendererBridge.cs" />
++    <Compile Include="../BoxTestWorld.cs" />
++    <Compile Include="Test1Capture.cs.template" />
++  </ItemGroup>
++</Project>
+--- /dev/null
++++ b/Tests/Gameplay/BridgeParity/Test1Capture.cs.template
+@@ -0,0 +1,80 @@
++using System.Drawing;
++using System.Drawing.Imaging;
++using System.Reflection;
++using System.Runtime.InteropServices;
++using Luo.Engine;
++using Luo.Rendering;
++using LuoPlayer;
++using LUO.Game;
++using Luo.Gameplay.Tests;
++
++internal static class Program
++{
++    const int W=960,H=540;
++    [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
++    static extern nint CreateWindowExW(uint ex,string cls,string title,uint style,int x,int y,int w,int h,
++        nint parent,nint menu,nint instance,nint param);
++    [DllImport("user32.dll",ExactSpelling=true)]
++    [return: MarshalAs(UnmanagedType.Bool)] static extern bool DestroyWindow(nint window);
++    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int Arm(nint renderer);
++    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int AdapterName(nint renderer,nint data,nuint size);
++    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int Read(nint renderer,uint target,nint data,nuint size);
++    sealed class Store : ISaveStore
++    {
++        public T? Read<T>(string key) => default;
++        public void Write<T>(string key,T value) { }
++    }
++    static T Field<T>(object obj,string name) => (T)(obj.GetType().GetField(name,
++        BindingFlags.NonPublic|BindingFlags.Instance)?.GetValue(obj) ?? throw new MissingFieldException(name));
++    static void Check(bool ok,string msg) { if(!ok) throw new InvalidOperationException(msg); }
++    static unsafe void Save(string path,byte[] rgba)
++    {
++        byte[] bgra=(byte[])rgba.Clone();
++        for(int i=0;i<bgra.Length;i+=4) (bgra[i],bgra[i+2])=(bgra[i+2],bgra[i]);
++        using var bitmap=new Bitmap(W,H,PixelFormat.Format32bppArgb);
++        var data=bitmap.LockBits(new Rectangle(0,0,W,H),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);
++        try
++        {
++            Check(data.Stride==W*4,"unexpected stride");
++            Marshal.Copy(bgra,0,data.Scan0,bgra.Length);
++        }
++        finally { bitmap.UnlockBits(data); }
++        bitmap.Save(path,ImageFormat.Png);
++    }
++    static unsafe int Main(string[] args)
++    {
++        if(args.Length!=4 || (args[3]!="static" && args[3]!="video"))
++            throw new ArgumentException("capture dll, game root, output, static|video");
++        nint lib=NativeLibrary.Load(Path.GetFullPath(args[0]));
++        NativeLibrary.SetDllImportResolver(typeof(Renderer).Assembly,(n,a,p)=>n=="LuoNative" ? lib : 0);
++        var arm=Marshal.GetDelegateForFunctionPointer<Arm>(NativeLibrary.GetExport(lib,"LuoCaptureArmMainReadback"));
++        var read=Marshal.GetDelegateForFunctionPointer<Read>(NativeLibrary.GetExport(lib,"LuoCaptureReadback"));
++        nint window=CreateWindowExW(0,"STATIC","Test1 hidden capture",0x00cf0000,0,0,W,H,0,0,0,0);
++        Check(window!=0,"window");
++        try
++        {
++            using var bridge=new RendererBridge(window,W,H);
++            var renderer=Field<Renderer>(bridge,"renderer"); nint handle=Field<nint>(renderer,"handle");
++            var adapter=Marshal.GetDelegateForFunctionPointer<AdapterName>(NativeLibrary.GetExport(lib,"LuoCaptureAdapterName"));
++            char* name=stackalloc char[256]; Check(adapter(handle,(nint)name,256)==1,"adapter");
++            Console.WriteLine("GPU: "+new string(name));
++            using var world=new BoxTestWorld();
++            var level=LuoJson.Read<LevelData>(Path.Combine(args[1],"Diagnostics","Test1","level.json"));
++            var context=new GameContext { Physics=world,Level=level,Bodies=new Dictionary<uint,uint>(),Saves=new Store(),
++                RequestLevel=_=>{},RequestExit=()=>{} };
++            var module=new Test1DiagnosticModule();
++            module.Initialize(context);
++            module.Update(context,args[3]=="static" ? 0f : .5f);
++            if(args[3]=="static") context.Rendering.Main.CameraBackground=null;
++            Check(arm(handle)==1,"arm");
++            bridge.Render(context,args[1]);
++            byte[] pixels=new byte[W*H*4];
++            fixed(byte* p=pixels) Check(read(handle,0,(nint)p,(nuint)pixels.Length)==1,"read");
++            Save(args[2],pixels);
++            module.Shutdown(context);
++            Console.WriteLine("Saved hidden Test1 capture: "+args[2]);
++            return 0;
++        }
++        finally { DestroyWindow(window); }
++    }
++}

@@ -1,0 +1,90 @@
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using Luo.Engine;
+using Luo.Rendering;
+using LuoPlayer;
+using LUO.Game;
+using Luo.Gameplay.Tests;
+
+internal static class Program
+{
+    const int W=960,H=540;
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern nint CreateWindowExW(uint ex,string cls,string title,uint style,int x,int y,int w,int h,
+        nint parent,nint menu,nint instance,nint param);
+    [DllImport("user32.dll",ExactSpelling=true)]
+    [return: MarshalAs(UnmanagedType.Bool)] static extern bool DestroyWindow(nint window);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int Arm(nint renderer);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int AdapterName(nint renderer,nint data,nuint size);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int Read(nint renderer,uint target,nint data,nuint size);
+    sealed class Store : ISaveStore
+    {
+        public T? Read<T>(string key) => default;
+        public void Write<T>(string key,T value) { }
+    }
+    static T Field<T>(object obj,string name) => (T)(obj.GetType().GetField(name,
+        BindingFlags.NonPublic|BindingFlags.Instance)?.GetValue(obj) ?? throw new MissingFieldException(name));
+    static void Check(bool ok,string msg) { if(!ok) throw new InvalidOperationException(msg); }
+    static unsafe void Save(string path,byte[] rgba)
+    {
+        byte[] bgra=(byte[])rgba.Clone();
+        for(int i=0;i<bgra.Length;i+=4) (bgra[i],bgra[i+2])=(bgra[i+2],bgra[i]);
+        using var bitmap=new Bitmap(W,H,PixelFormat.Format32bppArgb);
+        var data=bitmap.LockBits(new Rectangle(0,0,W,H),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);
+        try
+        {
+            Check(data.Stride==W*4,"unexpected stride");
+            Marshal.Copy(bgra,0,data.Scan0,bgra.Length);
+        }
+        finally { bitmap.UnlockBits(data); }
+        bitmap.Save(path,ImageFormat.Png);
+    }
+    static unsafe int Main(string[] args)
+    {
+        if(args.Length!=4 || (args[3]!="static" && args[3]!="video"))
+            throw new ArgumentException("capture dll, game root, output, static|video");
+        nint lib=NativeLibrary.Load(Path.GetFullPath(args[0]));
+        NativeLibrary.SetDllImportResolver(typeof(Renderer).Assembly,(n,a,p)=>n=="LuoNative" ? lib : 0);
+        var arm=Marshal.GetDelegateForFunctionPointer<Arm>(NativeLibrary.GetExport(lib,"LuoCaptureArmMainReadback"));
+        var read=Marshal.GetDelegateForFunctionPointer<Read>(NativeLibrary.GetExport(lib,"LuoCaptureReadback"));
+        nint window=CreateWindowExW(0,"STATIC","Test1 hidden capture",0x00cf0000,0,0,W,H,0,0,0,0);
+        Check(window!=0,"window");
+        try
+        {
+            using var bridge=new RendererBridge(window,W,H);
+            var renderer=Field<Renderer>(bridge,"renderer"); nint handle=Field<nint>(renderer,"handle");
+            var adapter=Marshal.GetDelegateForFunctionPointer<AdapterName>(NativeLibrary.GetExport(lib,"LuoCaptureAdapterName"));
+            char* name=stackalloc char[256]; Check(adapter(handle,(nint)name,256)==1,"adapter");
+            Console.WriteLine("GPU: "+new string(name));
+            using var world=new BoxTestWorld();
+            var level=LuoJson.Read<LevelData>(Path.Combine(args[1],"Diagnostics","Test1","level.json"));
+            var context=new GameContext { Physics=world,Level=level,Bodies=new Dictionary<uint,uint>(),Saves=new Store(),
+                RequestLevel=_=>{},RequestExit=()=>{} };
+            double unscaled=0;
+            var module=new Test1DiagnosticModule(()=>unscaled);
+            module.Initialize(context);
+            unscaled=args[3]=="static" ? 0 : .5;
+            module.Update(context,(float)unscaled);
+            if(args[3]=="static") context.Rendering.Main.CameraBackground=null;
+            if(args[3]=="video")
+            {
+                // Capture a settled frame even when live playback uses progressive updates.
+                bridge.Render(context,args[1]);
+                var videos=Field<System.Collections.IDictionary>(bridge,"videos");
+                var entry=(System.Runtime.CompilerServices.ITuple)videos["test1-video"]!;
+                ((VideoTexture)entry[2]!).Update(.5);
+            }
+            Check(arm(handle)==1,"arm");
+            bridge.Render(context,args[1]);
+            byte[] pixels=new byte[W*H*4];
+            fixed(byte* p=pixels) Check(read(handle,0,(nint)p,(nuint)pixels.Length)==1,"read");
+            Save(args[2],pixels);
+            module.Shutdown(context);
+            Console.WriteLine("Saved hidden Test1 capture: "+args[2]);
+            return 0;
+        }
+        finally { DestroyWindow(window); }
+    }
+}

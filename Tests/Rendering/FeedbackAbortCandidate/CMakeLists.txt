@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.20)
+project(LuoFeedbackAbortCandidate LANGUAGES CXX)
+if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT DEFINED LUO_ROOT)
+    message(FATAL_ERROR "A Windows x64 source snapshot is required.")
+endif()
+add_library(LuoNative SHARED "${LUO_ROOT}/Engine/Native/src/renderer.cpp"
+    "${LUO_ROOT}/Engine/Native/src/media_foundation.cpp" Error.cpp)
+target_compile_features(LuoNative PRIVATE cxx_std_20)
+target_compile_definitions(LuoNative PRIVATE LUO_BUILD)
+target_include_directories(LuoNative PRIVATE "${LUO_ROOT}/Engine/Native/include" "${LUO_ROOT}/Engine/Native/src")
+target_link_libraries(LuoNative PRIVATE d3d11 dxgi d3dcompiler user32 gdi32 ole32 mfuuid)

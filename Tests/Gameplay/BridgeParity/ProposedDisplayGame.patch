@@ -1,0 +1,675 @@
+diff --git a/Games/LUO/Model.cs b/Games/LUO/Model.cs
+--- a/Games/LUO/Model.cs
++++ b/Games/LUO/Model.cs
+@@ -114,6 +114,7 @@
+     public int Version { get; set; } = 1;
+     public bool AutoSave { get; set; } = true;
+     public int MsaaSamples { get; set; } = 2;
++    public DisplayConfiguration? Display { get; set; }
+     public bool ShowCenterPanel { get; set; } = true;
+     public bool ShowTimeType { get; set; } = true;
+     public bool ShowSpeed { get; set; } = true;
+diff --git a/Games/LUO/Gameplay/SecondaryMenuLayout.cs b/Games/LUO/Gameplay/SecondaryMenuLayout.cs
+--- a/Games/LUO/Gameplay/SecondaryMenuLayout.cs
++++ b/Games/LUO/Gameplay/SecondaryMenuLayout.cs
+@@ -16,7 +16,8 @@
+     SettingsKeys, SettingsDeadStrafe, SettingsCheckpointMessages, SettingsStrafes, SettingsHighContrast,
+     SettingsReduceMotion, SettingsDiagnostics, SettingsInvalidate, SettingsOpenAudio, SettingsOpenInterface,
+     SettingsTimeType, SettingsControls, LibraryCategory, LibraryChapter, LibraryStatus, LibraryBack, LibraryFavorite, LibraryRelated, LibraryView,
+-    BindingSelect, BindingsReset, BindingsImport, BindingsBack
++    BindingSelect, BindingsReset, BindingsImport, BindingsBack,
++    SettingsWindowMode, SettingsResolution, SettingsRefreshRate, SettingsFrameRate, SettingsVSync
+ }
+ public readonly record struct SecondaryMenuFocus(SecondaryMenuRegion Region, int Index);
+ public sealed record SecondaryMenuItem(SecondaryMenuAction Action, string Label, bool Enabled = true,
+diff --git a/Games/LUO/Gameplay/DisplaySettings.cs b/Games/LUO/Gameplay/DisplaySettings.cs
+new file mode 100644
+--- /dev/null
++++ b/Games/LUO/Gameplay/DisplaySettings.cs
+@@ -0,0 +1,83 @@
++using Luo.Engine;
++
++namespace LUO.Game.Gameplay;
++
++public static class DisplaySettingsPolicy
++{
++    public static bool Valid(DisplayConfiguration value, DisplayCapabilities capabilities, DisplayConfiguration current)
++    {
++        if (!Enum.IsDefined(value.Mode) || !capabilities.WindowModes.Contains(value.Mode) || !value.Resolution.IsValid ||
++            (value.FrameRateLimit != -1 && value.FrameRateLimit <= 0)) return false;
++        if (!capabilities.SupportsVSync && value.VSync != current.VSync) return false;
++        if (!capabilities.SupportsFrameRateLimit && value.FrameRateLimit != current.FrameRateLimit) return false;
++        return value.Mode == DisplayWindowMode.Windowed || value.Resolution.Equivalent(current.Resolution) ||
++            capabilities.Resolutions.Any(r => r.Equivalent(value.Resolution));
++    }
++
++    public static bool SameVideoMode(DisplayConfiguration a, DisplayConfiguration b) =>
++        a.Mode == b.Mode && a.Resolution.Equivalent(b.Resolution);
++
++    public static DisplayResolution[] Resolutions(DisplayCapabilities capabilities, DisplayResolution current)
++    {
++        var result = new List<DisplayResolution>();
++        foreach (var r in capabilities.Resolutions.Append(current).Where(r => r.IsValid)
++            .OrderBy(r => r.Width).ThenBy(r => r.Height).ThenBy(r => r.Hertz))
++            if (!result.Any(x => x.Equivalent(r))) result.Add(r);
++        return result.ToArray();
++    }
++
++    public static DisplayResolution SelectSize(IEnumerable<DisplayResolution> choices, int width, int height,
++        DisplayResolution previous) => choices.Where(r => r.Width == width && r.Height == height)
++        .OrderBy(r => Math.Abs(r.Hertz - previous.Hertz)).ThenBy(r => r.Hertz).FirstOrDefault();
++
++    public static readonly IReadOnlyList<int> FrameLimits = Array.AsReadOnly(new[] { -1, 30, 60, 90, 120, 144, 165, 240, 360 });
++}
++
++// Preview lifetime is independent of the simulation pause state.
++public sealed class DisplayPreview
++{
++    public const float ConfirmSeconds = 15;
++    private readonly IDisplayControl host;
++    private bool timeoutIssued;
++    public DisplayConfiguration Original { get; }
++    public DisplayConfiguration Applied => host.Current;
++    public float Remaining { get; private set; } = ConfirmSeconds;
++    public bool Active { get; private set; } = true;
++
++    private DisplayPreview(IDisplayControl host, DisplayConfiguration original)
++    {
++        this.host = host; Original = original;
++    }
++
++    public static DisplayPreview? Begin(IDisplayControl host, DisplayConfiguration target, out string? error)
++    {
++        var original = host.Current;
++        if (!DisplaySettingsPolicy.Valid(target, host.Capabilities, original))
++        {
++            error = "Unsupported display configuration.";
++            return null;
++        }
++        if (!host.TryApply(target, out error)) return null;
++        return new(host, original);
++    }
++
++    public bool Advance(float dt)
++    {
++        if (!Active || timeoutIssued || !float.IsFinite(dt) || dt <= 0) return false;
++        Remaining = MathF.Max(0, Remaining - dt);
++        if (Remaining > 0) return false;
++        timeoutIssued = true;
++        return true;
++    }
++
++    public void Accept() => Active = false;
++
++    public bool Restore(out string? error)
++    {
++        error = null;
++        if (!Active) return true;
++        if (!host.TryApply(Original, out error)) return false;
++        Active = false;
++        return true;
++    }
++}
+diff --git a/Games/LUO/LuoGameModule.cs b/Games/LUO/LuoGameModule.cs
+--- a/Games/LUO/LuoGameModule.cs
++++ b/Games/LUO/LuoGameModule.cs
+@@ -98,6 +98,7 @@
+         if (!float.IsFinite(settings.DiagnosticToleranceHu) || settings.DiagnosticToleranceHu < 0) settings.DiagnosticToleranceHu = 8;
+         globalSettings = settings.Copy(); Tips.Reset(); hudKeys = default;
+         _ = GameCatalog.Entries.Count;
++        InitializeDisplay(context);
+         AudioLevels.Apply(context.Audio, settings);
+         elapsed = 0; finished = false; replayTruncated = false; cancelConfirmation = null; settingsDraft = null; Run.Reset(); Run.RestoreCourse(0, 0);
+         checkpointMenuVisible = true; checkpointMenuPaused = false; CheckpointPanel = null;
+@@ -298,6 +299,7 @@
+ 
+     public void Update(GameContext context, float dt)
+     {
++        UpdateDisplayPreview(context, dt);
+         if (screen == Screen.Main && float.IsFinite(dt) && dt >= 0) HomeMenu.Tick(dt);
+         if (float.IsFinite(dt) && dt > 0) jumpHudRemaining = MathF.Max(0, jumpHudRemaining - dt);
+         if (float.IsFinite(dt) && dt > 0) checkpointLockout = MathF.Max(0, checkpointLockout - dt);
+@@ -317,6 +319,11 @@
+     {
+         string name = command.TrimStart().Split(new[] { ' ', '\t', '\r', '\n' }, 2)[0]
+             .ToLowerInvariant().TrimStart('/');
++        if (displayPreview != null && name != "pause")
++        {
++            CancelDisplayPreview(context);
++            if (displayPreview != null) return;
++        }
+         bool previous = executingGokzCommand;
+         executingGokzCommand |= name is "gokz" or "start" or "stop" or "resume" or "cp" or "checkpoint" or
+             "tp" or "teleport" or "prev" or "startpos" or "returnstart" or "mode" or "replay" or
+@@ -465,6 +472,7 @@
+ 
+     public void Shutdown(GameContext context)
+     {
++        ShutdownDisplay(context);
+         Paint.Clear(); paintCommandHeld = false; Subtitles.Stop();
+         portalViews?.Dispose(); portalViews = null;
+         foreach (uint sound in sounds.Values) context.Audio.Unload(sound);
+diff --git a/Games/LUO/LuoGameModule.Settings.cs b/Games/LUO/LuoGameModule.Settings.cs
+--- a/Games/LUO/LuoGameModule.Settings.cs
++++ b/Games/LUO/LuoGameModule.Settings.cs
+@@ -15,6 +15,7 @@
+         settingsPreviewIndex = 0; settingsPositions.Clear(); settingsChoiceAction = null;
+         secondaryFocus.Remove(SecondaryMenuKind.Settings); secondaryScroll.Remove(SecondaryMenuKind.Settings);
+         settingsDraft = settings.Copy();
++        if (displayControl != null) settingsDraft.Display = displayControl.Current;
+         RenderSettings(context);
+     }
+ 
+@@ -34,6 +35,21 @@
+         void Toggle(string label, bool value, Action<GameSettings> change) =>
+             Button(context, label + (value ? " 开" : " 关"), () => Change(change));
+ 
++        if (displayControl != null && draft.Display is { } display)
++        {
++            void NextDisplay(SecondaryMenuAction action)
++            {
++                CycleDisplayChoice(action, 1);
++                RenderSettings(context);
++            }
++            Button(context, "窗口模式 " + WindowModeLabel(display.Mode), () => NextDisplay(SecondaryMenuAction.SettingsWindowMode));
++            Button(context, "分辨率 " + SizeLabel(display.Resolution), () => NextDisplay(SecondaryMenuAction.SettingsResolution));
++            Button(context, "刷新率 " + RateLabel(display.Resolution), () => NextDisplay(SecondaryMenuAction.SettingsRefreshRate));
++            if (displayControl.Capabilities.SupportsFrameRateLimit)
++                Button(context, "帧率限制 " + FrameLimitLabel(display.FrameRateLimit), () => NextDisplay(SecondaryMenuAction.SettingsFrameRate));
++            if (displayControl.Capabilities.SupportsVSync)
++                Toggle("垂直同步", display.VSync, s => s.Display = display with { VSync = !display.VSync });
++        }
+         Toggle("自动保存", draft.AutoSave, s => s.AutoSave = !s.AutoSave);
+         Toggle("中心面板", draft.ShowCenterPanel, s => s.ShowCenterPanel = !s.ShowCenterPanel);
+         Toggle("跑图类型标记", draft.ShowTimeType, s => s.ShowTimeType = !s.ShowTimeType);
+@@ -72,7 +88,7 @@
+         Button(context, "音频设置", () => RenderAudioSettings(context));
+         Button(context, "运动模式 " + draft.Mode,
+             () => Change(s => s.Mode = (MovementMode)(((int)s.Mode + 1) % 3)));
+-        Button(context, "恢复默认", () => { settingsDraft = new(); RenderSettings(context); });
++        Button(context, "恢复默认", () => ResetSettingsDraft(context));
+         Button(context, "应用更改", () => ApplySettingsDraft(context));
+         Button(context, "取消并返回", () => ReturnFromSettings(context));
+     }
+@@ -100,9 +116,22 @@
+         Button(context, "返回设置", () => RenderSettings(context));
+     }
+ 
++    private void ResetSettingsDraft(GameContext context)
++    {
++        settingsDraft = new();
++        if (displayControl != null) settingsDraft.Display = displayControl.Current;
++        RenderSettings(context);
++    }
++
+     private void ApplySettingsDraft(GameContext context)
+     {
+         if (settingsDraft == null) return;
++        ApplyDisplayDraft(context);
++    }
++
++    private bool CommitSettingsDraft(GameContext context)
++    {
++        if (settingsDraft == null) return false;
+         GameSettings previous = settings;
+         settings = settingsDraft.Copy();
+         if (!SaveSettings(context))
+@@ -113,7 +142,7 @@
+             if (!SaveSettings(context)) context.Log("设置恢复写入失败，部分存储值可能已更新。");
+             Notify(context, "设置保存失败，草稿已保留。");
+             RenderSettings(context);
+-            return;
++            return false;
+         }
+         context.Rendering.Samples = MsaaPolicy.RenderSamples(settings, current);
+         if (settings.Mode != previous.Mode) player?.SetMode(settings.Mode);
+@@ -127,6 +156,7 @@
+         settingsDraft = settings.Copy();
+         Notify(context, "设置已应用并保存。");
+         RenderSettings(context);
++        return true;
+     }
+ 
+     private void ReturnFromSettings(GameContext context)
+diff --git a/Games/LUO/LuoGameModule.SettingsMenu.cs b/Games/LUO/LuoGameModule.SettingsMenu.cs
+--- a/Games/LUO/LuoGameModule.SettingsMenu.cs
++++ b/Games/LUO/LuoGameModule.SettingsMenu.cs
+@@ -33,9 +33,26 @@
+         switch (settingsTab)
+         {
+             case SettingsMenuTab.Display:
+-                Add(SecondaryMenuAction.None, "显示设置", "Display settings", L("不可用", "Unavailable"),
+-                    "显示模式、分辨率、刷新率、帧率限制和垂直同步需要宿主窗口接口。",
+-                    "Display mode, resolution, refresh rate, frame limit and VSync require the host window interface.", false);
++                if (displayControl == null || s.Display is not { } display)
++                {
++                    Add(SecondaryMenuAction.None, "显示设置", "Display settings", L("不可用", "Unavailable"),
++                        "宿主未提供显示控制接口。", "The host does not provide display controls.", false);
++                    break;
++                }
++                void DisplayDropdown(SecondaryMenuAction action, string zh, string en, string value)
++                {
++                    var choices = DisplayChoices(action);
++                    Add(action, zh, en, value, "修改显示设置，应用后生效。", "Apply display changes from the settings page.",
++                        choices is { } c && c.Values.Length > 1, dropdown: true, adjustable: true);
++                }
++                DisplayDropdown(SecondaryMenuAction.SettingsWindowMode, "窗口模式", "Window mode", WindowModeLabel(display.Mode));
++                DisplayDropdown(SecondaryMenuAction.SettingsResolution, "分辨率", "Resolution", SizeLabel(display.Resolution));
++                DisplayDropdown(SecondaryMenuAction.SettingsRefreshRate, "刷新率", "Refresh rate", RateLabel(display.Resolution));
++                if (displayControl.Capabilities.SupportsFrameRateLimit)
++                    DisplayDropdown(SecondaryMenuAction.SettingsFrameRate, "帧率限制", "Frame rate limit", FrameLimitLabel(display.FrameRateLimit));
++                if (displayControl.Capabilities.SupportsVSync)
++                    Toggle(SecondaryMenuAction.SettingsVSync, "垂直同步", "VSync", display.VSync,
++                        "同步画面呈现。", "Synchronize presentation.");
+                 break;
+             case SettingsMenuTab.Graphics:
+                 int samples = MsaaPolicy.Normalize(current?.ForceAntiAliasing == true ? current.ForcedAntiAliasing : s.MsaaSamples);
+@@ -140,6 +157,8 @@
+         if (settingsDraft is not { } s) return null;
+         if (action == SecondaryMenuAction.SettingsMsaa)
+             return (English ? ["Off", "2×"] : ["关闭", "2×"], MsaaPolicy.Normalize(s.MsaaSamples) == 0 ? 0 : 1);
++        if (DisplayChoices(action) is { } display)
++            return (display.Labels, display.Selected);
+         if (action == SecondaryMenuAction.SettingsMode)
+         {
+             var modes = Enum.GetValues<MovementMode>();
+@@ -167,7 +186,7 @@
+             return false;
+         if (action == SecondaryMenuAction.SettingsMsaa) draft.MsaaSamples = settingsChoiceFocus == 0 ? 0 : 2;
+         else if (action == SecondaryMenuAction.SettingsMode) draft.Mode = Enum.GetValues<MovementMode>()[settingsChoiceFocus];
+-        else return false;
++        else if (!SelectDisplayChoice(action, settingsChoiceFocus)) return false;
+         settingsChoiceAction = null;
+         PlayCue(context, "Audio/ui.wav", AudioBus.Ui);
+         RenderSettings(context);
+@@ -177,8 +196,11 @@
+     private void ApplySettingsMenuChange(GameContext context, SecondaryMenuAction action, int direction)
+     {
+         if (settingsDraft is not { } s || direction == 0) return;
++        if (CycleDisplayChoice(action, direction)) { RenderSettings(context); return; }
+         switch (action)
+         {
++            case SecondaryMenuAction.SettingsVSync when s.Display is { } display:
++                s.Display = display with { VSync = !display.VSync }; break;
+             case SecondaryMenuAction.SettingsMsaa: s.MsaaSamples = MsaaPolicy.NextSelectable(s.MsaaSamples); break;
+             case SecondaryMenuAction.SettingsMode: s.Mode = (MovementMode)(((int)s.Mode + Math.Sign(direction) + 3) % 3); break;
+             case SecondaryMenuAction.SettingsSubtitles: s.ShowSubtitles = !s.ShowSubtitles; break;
+@@ -231,7 +253,7 @@
+         switch (action)
+         {
+             case SecondaryMenuAction.Back: ReturnFromSettings(context); return true;
+-            case SecondaryMenuAction.Defaults: settingsDraft = new(); RenderSettings(context); return true;
++            case SecondaryMenuAction.Defaults: ResetSettingsDraft(context); return true;
+             case SecondaryMenuAction.ApplySettings: ApplySettingsDraft(context); return true;
+             case SecondaryMenuAction.SettingsBindings: ShowBindings(context); return true;
+             case SecondaryMenuAction.SettingsImport:
+@@ -240,7 +262,11 @@
+             case SecondaryMenuAction.SettingsOpenAudio: return SelectSettingsTab(SettingsMenuTab.Audio);
+             case SecondaryMenuAction.SettingsOpenInterface: return SelectSettingsTab(SettingsMenuTab.Interface);
+             case SecondaryMenuAction.SettingsMsaa:
+-            case SecondaryMenuAction.SettingsMode: return OpenSettingsChoice(action);
++            case SecondaryMenuAction.SettingsMode:
++            case SecondaryMenuAction.SettingsWindowMode:
++            case SecondaryMenuAction.SettingsResolution:
++            case SecondaryMenuAction.SettingsRefreshRate:
++            case SecondaryMenuAction.SettingsFrameRate: return OpenSettingsChoice(action);
+             default:
+                 var row = SettingsMenuDefinition()?.Rows.FirstOrDefault(r => r.Action == action);
+                 if (row == null || !row.Enabled || !row.Adjustable || row.Slider.HasValue) return false;
+diff --git a/Games/LUO/LuoGameModule.Display.cs b/Games/LUO/LuoGameModule.Display.cs
+new file mode 100644
+--- /dev/null
++++ b/Games/LUO/LuoGameModule.Display.cs
+@@ -0,0 +1,163 @@
++using System.Globalization;
++using Luo.Engine;
++using LUO.Game.Gameplay;
++
++namespace LUO.Game;
++
++public sealed partial class LuoGameModule
++{
++    private IDisplayControl? displayControl;
++    private DisplayPreview? displayPreview;
++
++    private void InitializeDisplay(GameContext context)
++    {
++        displayPreview = null;
++        displayControl = context.Display;
++        if (displayControl == null || settings.Display is not { } saved) return;
++        var actual = displayControl.Current;
++        if (DisplaySettingsPolicy.SameVideoMode(saved, actual) && saved.VSync == actual.VSync &&
++            saved.FrameRateLimit == actual.FrameRateLimit) return;
++        if (!DisplaySettingsPolicy.Valid(saved, displayControl.Capabilities, actual))
++        { context.Log("已保存的显示设置在当前设备上不可用。"); return; }
++        if (!displayControl.TryApply(saved, out var error)) context.Log("显示设置应用失败：" + error);
++    }
++
++    private void ShutdownDisplay(GameContext context)
++    {
++        if (displayPreview is { } preview && !preview.Restore(out var error))
++            context.Log("退出时恢复显示设置失败：" + error);
++        displayPreview = null; displayControl = null;
++    }
++
++    private string WindowModeLabel(DisplayWindowMode mode) => (mode, English) switch
++    {
++        (DisplayWindowMode.Exclusive, false) => "独占全屏", (DisplayWindowMode.Exclusive, true) => "Exclusive fullscreen",
++        (DisplayWindowMode.Borderless, false) => "无边框全屏", (DisplayWindowMode.Borderless, true) => "Borderless fullscreen",
++        (DisplayWindowMode.Maximized, false) => "最大化窗口", (DisplayWindowMode.Maximized, true) => "Maximized window",
++        (DisplayWindowMode.Windowed, false) => "窗口化", (DisplayWindowMode.Windowed, true) => "Windowed",
++        _ => mode.ToString()
++    };
++
++    private string FrameLimitLabel(int value) => value == -1 ? (English ? "Unlimited" : "不限") : value.ToString(CultureInfo.InvariantCulture);
++    private static string SizeLabel(DisplayResolution r) => r.Width + " × " + r.Height;
++    private static string RateLabel(DisplayResolution r) => r.Hertz.ToString("0.###", CultureInfo.InvariantCulture) + " Hz";
++
++    private (string[] Labels, DisplayConfiguration[] Values, int Selected)? DisplayChoices(SecondaryMenuAction action)
++    {
++        if (displayControl == null || settingsDraft?.Display is not { } draft) return null;
++        var caps = displayControl.Capabilities;
++        var resolutions = DisplaySettingsPolicy.Resolutions(caps, displayControl.Current.Resolution);
++        List<(string Label, DisplayConfiguration Value, bool Selected)> choices = [];
++        switch (action)
++        {
++            case SecondaryMenuAction.SettingsWindowMode:
++                foreach (var mode in caps.WindowModes.Where(Enum.IsDefined).Distinct())
++                    choices.Add((WindowModeLabel(mode), draft with { Mode = mode }, mode == draft.Mode));
++                break;
++            case SecondaryMenuAction.SettingsResolution:
++                foreach (var group in resolutions.GroupBy(r => (r.Width, r.Height)))
++                {
++                    var r = DisplaySettingsPolicy.SelectSize(group, group.Key.Width, group.Key.Height, draft.Resolution);
++                    choices.Add((SizeLabel(r), draft with { Resolution = r },
++                        r.Width == draft.Resolution.Width && r.Height == draft.Resolution.Height));
++                }
++                break;
++            case SecondaryMenuAction.SettingsRefreshRate:
++                foreach (var r in resolutions.Where(r => r.Width == draft.Resolution.Width && r.Height == draft.Resolution.Height))
++                    choices.Add((RateLabel(r), draft with { Resolution = r }, r.Equivalent(draft.Resolution)));
++                break;
++            case SecondaryMenuAction.SettingsFrameRate when caps.SupportsFrameRateLimit:
++                foreach (int limit in DisplaySettingsPolicy.FrameLimits.Append(draft.FrameRateLimit).Distinct())
++                    choices.Add((FrameLimitLabel(limit), draft with { FrameRateLimit = limit }, limit == draft.FrameRateLimit));
++                break;
++            default: return null;
++        }
++        if (choices.Count == 0) return null;
++        return (choices.Select(c => c.Label).ToArray(), choices.Select(c => c.Value).ToArray(),
++            Math.Max(0, choices.FindIndex(c => c.Selected)));
++    }
++
++    private bool SelectDisplayChoice(SecondaryMenuAction action, int index)
++    {
++        if (settingsDraft == null || DisplayChoices(action) is not { } choices || index < 0 || index >= choices.Values.Length)
++            return false;
++        settingsDraft.Display = choices.Values[index]; return true;
++    }
++
++    private bool CycleDisplayChoice(SecondaryMenuAction action, int direction)
++    {
++        if (DisplayChoices(action) is not { } choices) return false;
++        int index = (choices.Selected + Math.Sign(direction) + choices.Values.Length) % choices.Values.Length;
++        return SelectDisplayChoice(action, index);
++    }
++
++    private void ApplyDisplayDraft(GameContext context)
++    {
++        if (settingsDraft is not { } draft || displayControl == null || draft.Display is not { } target)
++        { CommitSettingsDraft(context); return; }
++        var original = displayControl.Current;
++        bool sameVideo = DisplaySettingsPolicy.SameVideoMode(target, original);
++        if (sameVideo && target.VSync == original.VSync && target.FrameRateLimit == original.FrameRateLimit)
++        { CommitSettingsDraft(context); return; }
++        if (!DisplaySettingsPolicy.Valid(target, displayControl.Capabilities, original))
++        { Notify(context, "所选显示设置不可用。"); RenderSettings(context); return; }
++        if (!sameVideo)
++        {
++            displayPreview = DisplayPreview.Begin(displayControl, target, out var error);
++            if (displayPreview == null)
++            { context.Log("显示预览失败：" + error); Notify(context, "显示预览失败。"); RenderSettings(context); return; }
++            draft.Display = displayPreview.Applied;
++            ShowDisplayConfirmation(context);
++            return;
++        }
++        if (!displayControl.TryApply(target, out var applyError))
++        { context.Log("显示设置应用失败：" + applyError); Notify(context, "显示设置应用失败。"); RenderSettings(context); return; }
++        draft.Display = displayControl.Current;
++        if (!CommitSettingsDraft(context) && !displayControl.TryApply(original, out var restoreError))
++            context.Log("保存失败后恢复显示设置失败：" + restoreError);
++    }
++
++    private string DisplayCountdown(DisplayPreview preview) => English
++        ? "Keep this display mode? Reverting in " + MathF.Ceiling(preview.Remaining).ToString(CultureInfo.InvariantCulture) + " seconds."
++        : "保留当前显示模式？剩余 " + MathF.Ceiling(preview.Remaining).ToString(CultureInfo.InvariantCulture) + " 秒，超时还原。";
++
++    private void ShowDisplayConfirmation(GameContext context, bool restoreFailed = false)
++    {
++        if (displayPreview is not { } preview) return;
++        string message = restoreFailed ? (English ? "Restoring failed. Retry or keep this mode." : "恢复失败，请重试或保留当前模式。")
++            : DisplayCountdown(preview);
++        ConfirmAction(context, English ? "Confirm display" : "确认显示设置", message, () => AcceptDisplayPreview(context),
++            _ => CancelDisplayPreview(context));
++    }
++
++    private void AcceptDisplayPreview(GameContext context)
++    {
++        if (displayPreview is not { } preview || settingsDraft == null) return;
++        settingsDraft.Display = preview.Applied;
++        if (CommitSettingsDraft(context))
++        { preview.Accept(); displayPreview = null; }
++        else CancelDisplayPreview(context);
++    }
++
++    private void CancelDisplayPreview(GameContext context)
++    {
++        if (displayPreview is not { } preview) return;
++        if (!preview.Restore(out var error))
++        {
++            context.Log("显示设置恢复失败：" + error);
++            ShowDisplayConfirmation(context, true); return;
++        }
++        if (settingsDraft?.Display is { } draft)
++            settingsDraft.Display = draft with { Mode = preview.Original.Mode, Resolution = preview.Original.Resolution };
++        displayPreview = null;
++        RenderSettings(context);
++    }
++
++    private void UpdateDisplayPreview(GameContext context, float dt)
++    {
++        if (displayPreview is not { } preview || screen != Screen.Confirm) return;
++        if (preview.Advance(dt)) { CancelConfirmation(); return; }
++        if (preview.Remaining > 0 && context.Overlay.Lines.Count > 0)
++            context.Overlay.Lines[0] = DisplayCountdown(preview);
++    }
++}
+diff --git a/Tests/Gameplay/DisplaySettingsSuite.cs b/Tests/Gameplay/DisplaySettingsSuite.cs
+new file mode 100644
+--- /dev/null
++++ b/Tests/Gameplay/DisplaySettingsSuite.cs
+@@ -0,0 +1,71 @@
++using Luo.Engine;
++using LUO.Game.Gameplay;
++
++namespace Luo.Gameplay.Tests;
++
++public sealed class TestDisplayControl : IDisplayControl
++{
++    public static DisplayConfiguration Default => new(DisplayWindowMode.Windowed, new(1920, 1080, 60, 1), true, -1);
++    public DisplayConfiguration Current { get; private set; } = Default;
++    public DisplayCapabilities Capabilities { get; set; } = new(
++        [DisplayWindowMode.Windowed, DisplayWindowMode.Borderless, DisplayWindowMode.Maximized],
++        [new(1920, 1080, 60, 1), new(1920, 1080, 60000, 1001), new(1920, 1080, 120, 2),
++         new(1280, 720, 60, 1), new(1280, 720, 144, 1)], true, true);
++    public bool FailNext { get; set; }
++    public int Applies { get; private set; }
++
++    public bool TryApply(DisplayConfiguration configuration, out string? error)
++    {
++        Applies++;
++        if (FailNext) { FailNext = false; error = "Test rejection"; return false; }
++        if (!DisplaySettingsPolicy.Valid(configuration, Capabilities, Current))
++        { error = "Unsupported"; return false; }
++        Current = configuration; error = null; return true;
++    }
++}
++
++public static class DisplaySettingsSuite
++{
++    private static void Check(bool ok, string message)
++    {
++        if (!ok) throw new Exception(message);
++    }
++
++    public static void Run(Action<string, Action> run)
++    {
++        run("display modes preserve rational rates and capabilities", () =>
++        {
++            var host = new TestDisplayControl();
++            var choices = DisplaySettingsPolicy.Resolutions(host.Capabilities, host.Current.Resolution);
++            Check(choices.Length == 4 && choices.Count(r => r.Width == 1920) == 2, "rational deduplication");
++            Check(new DisplayResolution(1920, 1080, 60, 1).Equivalent(new(1920, 1080, 120, 2)) &&
++                !new DisplayResolution(1920, 1080, 60, 1).Equivalent(new(1920, 1080, 60000, 1001)), "rate equality");
++            var selected = DisplaySettingsPolicy.SelectSize(choices, 1280, 720, new(1920, 1080, 144, 1));
++            Check(selected.RefreshNumerator == 144, "nearest rate");
++            Check(!DisplaySettingsPolicy.Valid(host.Current with { Mode = DisplayWindowMode.Exclusive }, host.Capabilities, host.Current) &&
++                !DisplaySettingsPolicy.Valid(host.Current with { Resolution = new(1, 1, 0, 1) }, host.Capabilities, host.Current),
++                "unsupported configuration");
++            var limited = host.Capabilities with { SupportsVSync = false, SupportsFrameRateLimit = false };
++            Check(!DisplaySettingsPolicy.Valid(host.Current with { VSync = false }, limited, host.Current) &&
++                !DisplaySettingsPolicy.Valid(host.Current with { FrameRateLimit = 60 }, limited, host.Current), "optional controls");
++        });
++        run("display preview timeout and failed restore", () =>
++        {
++            var host = new TestDisplayControl();
++            var original = host.Current;
++            var target = original with { Mode = DisplayWindowMode.Borderless, Resolution = new(1280, 720, 60, 1) };
++            host.FailNext = true;
++            Check(DisplayPreview.Begin(host, target, out _) == null && host.Current == original, "failed begin");
++            var preview = DisplayPreview.Begin(host, target, out _)!;
++            Check(preview != null && host.Current == target && !preview.Advance(float.NaN) && !preview.Advance(14), "preview");
++            Check(preview.Advance(1) && !preview.Advance(20), "timeout once");
++            host.FailNext = true;
++            Check(!preview.Restore(out _) && preview.Active && host.Current == target, "restore failure retained");
++            Check(preview.Restore(out _) && !preview.Active && host.Current == original, "restore retry");
++            preview = DisplayPreview.Begin(host, target, out _)!;
++            int count = host.Applies;
++            preview.Accept();
++            Check(!preview.Active && preview.Restore(out _) && host.Current == target && host.Applies == count, "accepted preview");
++        });
++    }
++}
+diff --git a/Tests/Gameplay/Program.cs b/Tests/Gameplay/Program.cs
+--- a/Tests/Gameplay/Program.cs
++++ b/Tests/Gameplay/Program.cs
+@@ -534,14 +534,14 @@
+         public readonly LuoGameModule Game = new();
+         public string? Requested;
+         public bool Exit;
+-        public Fixture(Func<IPhysicsWorld> create, MemoryStore saves, LevelData level, IAudioSystem? audio = null)
++        public Fixture(Func<IPhysicsWorld> create, MemoryStore saves, LevelData level, IAudioSystem? audio = null, IDisplayControl? display = null)
+         {
+             World = create();
+             Dictionary<uint, uint> bodies = [];
+             foreach (var obj in level.Objects)
+                 if (obj.Collider is { Kind: not ShapeKind.None } col)
+                     bodies.Add(obj.Id, World.AddBody(col, obj.Position, obj.Rotation, obj.Scale, obj.Id));
+-            Context = new GameContext { Physics = World, Audio = audio ?? SilentAudioSystem.Instance, Level = level, Bodies = bodies, Saves = saves,
++            Context = new GameContext { Physics = World, Audio = audio ?? SilentAudioSystem.Instance, Display = display, Level = level, Bodies = bodies, Saves = saves,
+                 RequestLevel = id => Requested = id, RequestExit = () => Exit = true, Log = _ => {} };
+             Game.Initialize(Context);
+         }
+@@ -1564,6 +1564,82 @@
+             level.Context.Overlay.Buttons.Single(b => b.Text == "确认").Action();
+             Check(level.Exit, "pause quit");
+         }
++    }
++
++    private static void DisplayMenuFlowTest()
++    {
++        var host = new TestDisplayControl();
++        var original = host.Current;
++        var store = new MemoryStore();
++        using (var f = new Fixture(() => new BoxTestWorld(), store, new LevelData { Id = LuoGameModule.MenuLevel }, display: host))
++        {
++            SecondaryMenuView View() => f.Game.BuildSecondaryMenuView((s, size) => s.Length * size / 2)!;
++            void Focus(SecondaryMenuRegion region, int index) =>
++                Check(f.Game.FocusSecondaryMenu(new(region, index)), "display focus " + region + index);
++            void Activate() => Check(f.Game.ActivateSecondaryMenuFocus(f.Context), "display activate");
++            void Choose(SecondaryMenuAction action, string label)
++            {
++                var row = View().Rows.Single(r => r.Item.Action == action);
++                Focus(SecondaryMenuRegion.Rows, row.Index); Activate();
++                var choice = View().Choice!;
++                int index = choice.Options.Single(o => o.Label == label).Index;
++                Focus(SecondaryMenuRegion.Choice, index); Activate();
++            }
++            Check(f.Game.ActivateHomeMenu(f.Context, 4), "settings");
++            Focus(SecondaryMenuRegion.Tabs, (int)SettingsMenuTab.Display); Activate();
++            Check(View().Rows.Any(r => r.Item.Action == SecondaryMenuAction.SettingsVSync), "display controls");
++            Choose(SecondaryMenuAction.SettingsResolution, "1280 × 720");
++            Check(host.Current == original && f.Game.Settings.Display == null, "draft only");
++            Check(f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.ApplySettings), "preview");
++            Check(host.Current.Resolution.Width == 1280 && f.Context.Overlay.Title == "确认显示设置" && store.Writes == 0, "live preview");
++            f.Game.Update(f.Context, 14.1f);
++            Check(f.Context.Overlay.Lines[0].Contains("1 秒"), "countdown");
++            f.Game.Update(f.Context, 1);
++            Check(host.Current == original && View().Kind == SecondaryMenuKind.Settings && store.Writes == 0, "timeout reverts");
++            Choose(SecondaryMenuAction.SettingsResolution, "1280 × 720");
++            Check(f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.ApplySettings), "preview again");
++            f.Context.Overlay.Buttons.Single(b => b.Text == "确认").Action();
++            Check(host.Current.Resolution.Width == 1280 && f.Game.Settings.Display?.Resolution.Width == 1280 && store.Writes > 0,
++                "confirmed and saved");
++            var confirmed = host.Current;
++            Choose(SecondaryMenuAction.SettingsWindowMode, "无边框全屏");
++            Check(f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.ApplySettings), "mode preview");
++            store.FailNextKey = "luo.settings.v1";
++            f.Context.Overlay.Buttons.Single(b => b.Text == "确认").Action();
++            Check(host.Current == confirmed && f.Game.Settings.Display == confirmed, "save failure reverts");
++            Choose(SecondaryMenuAction.SettingsWindowMode, "无边框全屏");
++            Check(f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.ApplySettings), "retry preview");
++            host.FailNext = true; f.Game.Command(f.Context, "pause");
++            Check(f.Context.Overlay.Lines[0].Contains("恢复失败"), "restore failure shown");
++            f.Game.Command(f.Context, "pause");
++            Check(host.Current == confirmed, "restore retry");
++            Check(f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.SettingsVSync), "vsync draft");
++            Check(f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.ApplySettings), "vsync apply");
++            Check(!host.Current.VSync && f.Game.Settings.Display?.VSync == false && View().Kind == SecondaryMenuKind.Settings,
++                "non-video change applies directly");
++        }
++        var fresh = new TestDisplayControl();
++        using (var f = new Fixture(() => new BoxTestWorld(), store, new LevelData { Id = LuoGameModule.MenuLevel }, display: fresh))
++            Check(fresh.Current.Resolution.Width == 1280 && !fresh.Current.VSync, "saved settings restored on startup");
++    }
++
++    private static void DisplayShutdownTest()
++    {
++        var host = new TestDisplayControl();
++        var original = host.Current;
++        using (var f = new Fixture(() => new BoxTestWorld(), new MemoryStore(), new LevelData { Id = LuoGameModule.MenuLevel }, display: host))
++        {
++            Check(f.Game.ActivateHomeMenu(f.Context, 4), "settings");
++            Check(f.Game.FocusSecondaryMenu(new(SecondaryMenuRegion.Tabs, (int)SettingsMenuTab.Display)) &&
++                f.Game.ActivateSecondaryMenuFocus(f.Context), "display tab");
++            var view = f.Game.BuildSecondaryMenuView((s, size) => s.Length * size / 2)!;
++            int row = view.Rows.Single(r => r.Item.Action == SecondaryMenuAction.SettingsWindowMode).Index;
++            Check(f.Game.FocusSecondaryMenu(new(SecondaryMenuRegion.Rows, row)) && f.Game.ActivateSecondaryMenuFocus(f.Context), "mode choice");
++            Check(f.Game.FocusSecondaryMenu(new(SecondaryMenuRegion.Choice, 1)) && f.Game.ActivateSecondaryMenuFocus(f.Context), "select mode");
++            Check(f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.ApplySettings) && host.Current != original,
++                "preview active");
++        }
++        Check(host.Current == original, "shutdown restores preview");
+     }
+ 
+     private static void BindingMenuFlowTest()
+@@ -3409,6 +3485,9 @@
+         SecondaryMenuSuite.Run(Run);
+         LibraryMenuSuite.Run(Run);
+         PlayerControlSuite.Run(Run);
++        DisplaySettingsSuite.Run(Run);
++        Run("display settings menu preview, rollback and persistence", DisplayMenuFlowTest);
++        Run("display preview restored on shutdown", DisplayShutdownTest);
+         Run("library menu navigation and persistence", LibraryMenuFlowTest);
+         Run("shortcut menu draft, selection and reset", BindingMenuFlowTest);
+         Run("player binding menu persistence and runtime input", PlayerBindingRuntimeTest);

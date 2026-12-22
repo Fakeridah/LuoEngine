@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "sceneSha256": "7d9e5a3a39d12c4ffcb6a79621494fbb80c556f86292334d68c92f836b5e187e",
+  "sourceSampleSha256": "989fb89e629a28215ee4aa366d857655e3eadbfe4788dfb16e1b7ecf54612c37",
+  "sourceManifestSha256": "a8e3f281390d4663a12c56943fde605bc41ea07b7ec722d1d677eca596b12aac",
+  "sourceBatchSha256": "16a4a87b27efed63cac5ba2c33d62a687aa579e801279870fb3f1a8225d67d23",
+  "scope": "Static scene surface scalars only. Texture content and identities are excluded.",
+  "objects": [
+    {
+      "name": "Cube (1)",
+      "position": {
+        "x": -17.593130111694336,
+        "y": 0.5,
+        "z": 17.332300186157227
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 13.591817855834961,
+        "z": 4.659999847412109
+      },
+      "shader": "GLTFUtility/URP/Standard (Metallic)",
+      "baseColorLinear": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "metallic": 1.0,
+      "smoothness": 0.0,
+      "textureProperties": [
+        "_BumpMap",
+        "_MetallicGlossMap"
+      ]
+    },
+    {
+      "name": "Cube (2)",
+      "position": {
+        "x": -24.020000457763672,
+        "y": 0.5,
+        "z": 17.332300186157227
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 13.591815948486328,
+        "z": 4.659999847412109
+      },
+      "shader": "GLTFUtility/URP/Standard (Metallic)",
+      "baseColorLinear": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "metallic": 1.0,
+      "smoothness": 0.0,
+      "textureProperties": [
+        "_BumpMap",
+        "_MetallicGlossMap"
+      ]
+    },
+    {
+      "name": "Cube (4)",
+      "position": {
+        "x": -17.593130111694336,
+        "y": 0.5,
+        "z": 11.34000015258789
+      },
+      "scale": {
+        "x": 0.9999999403953552,
+        "y": 13.591814994812012,
+        "z": 4.659999847412109
+      },
+      "shader": "GLTFUtility/URP/Standard (Metallic)",
+      "baseColorLinear": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "metallic": 1.0,
+      "smoothness": 0.0,
+      "textureProperties": [
+        "_BumpMap",
+        "_MetallicGlossMap"
+      ]
+    },
+    {
+      "name": "Cube (5)",
+      "position": {
+        "x": -24.020000457763672,
+        "y": 0.5,
+        "z": 17.332300186157227
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 13.591815948486328,
+        "z": 4.659999847412109
+      },
+      "shader": "GLTFUtility/URP/Standard (Metallic)",
+      "baseColorLinear": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "metallic": 1.0,
+      "smoothness": 0.0,
+      "textureProperties": [
+        "_BumpMap",
+        "_MetallicGlossMap"
+      ]
+    },
+    {
+      "name": "Plane",
+      "position": {
+        "x": -23.867769241333008,
+        "y": -2.4700000286102295,
+        "z": -5.761439800262451
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.000000238418579,
+        "z": 1.000000238418579
+      },
+      "shader": "GLTFUtility/URP/Standard (Metallic)",
+      "baseColorLinear": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "metallic": 1.0,
+      "smoothness": 0.0,
+      "textureProperties": [
+        "_MainTex",
+        "_BumpMap",
+        "_MetallicGlossMap",
+        "_OcclusionMap"
+      ]
+    },
+    {
+      "name": "Plane (1)",
+      "position": {
+        "x": -9.529999732971191,
+        "y": 0.44999998807907104,
+        "z": -5.760000228881836
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "shader": "GLTFUtility/URP/Standard (Metallic)",
+      "baseColorLinear": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+      },
+      "metallic": 1.0,
+      "smoothness": 0.0,
+      "textureProperties": [
+        "_MainTex",
+        "_BumpMap",
+        "_MetallicGlossMap",
+        "_OcclusionMap"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+# 发布产物与源码快照（体积大、可重建）
+Out/
+**/bin/
+**/obj/
+**/build/
+**/TestResults/
+**/artifacts/
+.vs/
+.vscode/
+*.user
+*.suo
+*.log
+ThirdParty/*.tar.gz
+
+# 测试证据产物：png/json 截图与回读，量大且可重建
+# 源码（*.cs / *.cpp / *.h / *.hlsl / *.py / *.ps1）不受影响
+Tests/**/Evidence/
+Tests/**/Captures/
+Tests/**/captures/
+Tests/**/Evidence-*/
+Tests/**/Evidence*/
+Tests/**/Screenshots/
+Tests/**/snapshots/
+Tests/**/*.png
+Tests/**/*.bmp
+Tests/**/*.json
+
+# 诊断残留（哈希命名的临时截图）
+Games/LUO/Diagnostics/
+
+# 引擎中间产物
+**/Generated/
+**/Intermediate/
+**/*.pdb
+**/*.cache
+**/*.tmp
+
+# 例外：游戏必要资产必须保留（UI、材质贴图）
+!Games/LUO/Content/**/*.png
+!Games/LUO/Content/**/*.jpg
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 说明：
+# - Out/ 已覆盖所有预览包、发布包、源码快照、批次证据（94GB 的来源）。
+# - 上面 Tests 的证据规则排除截图/回读，但保留测试源码与 README。
+# - 若某个证据 JSON 是验收必须随仓库分发的，请放在非 Tests 路径并用 ! 例外规则。

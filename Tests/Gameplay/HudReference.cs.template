@@ -1,0 +1,116 @@
+// Source HUD methods are inserted with small Unity math and state adapters.
+using System.Globalization;
+using System.Text.RegularExpressions;
+using LUO.Game.Gameplay;
+using LUO.Game.Movement;
+using NVector3 = System.Numerics.Vector3;
+using Vector3 = HudVector;
+
+readonly record struct HudVector(float x, float y, float z)
+{
+    public static HudVector up => new(0, 1, 0);
+    public static HudVector down => new(0, -1, 0);
+    public static float Dot(HudVector a, HudVector b) => a.x*b.x + a.y*b.y + a.z*b.z;
+}
+static class Mathf { public static float Max(float a, float b) => MathF.Max(a, b); }
+static class SourceMovementCore { public const float HammerUnitsPerUnityUnit = 52.4934383202f; }
+enum Color { White, DeadStrafeRed, PerfGreen, KeyOverlapRed }
+static class ColorUtility
+{
+    public static string ToHtmlStringRGB(Color color) => color == Color.KeyOverlapRed ? "FF0000" : "FFFFFF";
+}
+sealed class MoveData
+{
+    public bool underwater, moveLeft, moveForward, moveBack, moveRight, crouching, wishJump, jumpHeld;
+    public float reverseGravity = 1;
+    public HudVector Velocity;
+}
+sealed class Player { public readonly MoveData MoveData = new(); }
+sealed class Profile { public bool DeadStrafe; }
+
+sealed class HudReference
+{
+    private bool preciseTimer, _lastJumpWasPerfect, showDeadStrafeColor;
+    private Profile? _profile;
+    private readonly Player player = new();
+    private const Color White = Color.White, DeadStrafeRed = Color.DeadStrafeRed, PerfGreen = Color.PerfGreen,
+        KeyOverlapRed = Color.KeyOverlapRed;
+
+    // FORMAT_SECONDS
+
+    // SPEED_COLOR
+    // FORMAT_KEYS
+    // COLORIZE
+
+    public void Test()
+    {
+        var random = new Random(62201220);
+        int times = 0, colors = 0;
+        foreach (bool precise in new[] { false, true })
+        {
+            preciseTimer = precise;
+            foreach (float seconds in new[] { -3f, 0f, .009999f, .999f, 59.999f, 60f, 3599.999f, 3600f, 123456f })
+                CompareTime(seconds, precise, ref times);
+            for (int i = 0; i < 10000; i++)
+                CompareTime((float)(random.NextDouble() * 500000 - 10), precise, ref times);
+        }
+        foreach (bool grounded in new[] { false, true })
+        foreach (bool underwater in new[] { false, true })
+        foreach (int gravity in new[] { -1, 1 })
+        foreach (bool perfect in new[] { false, true })
+        foreach (bool dead in new[] { false, true })
+        foreach (bool useProfile in new[] { false, true })
+        foreach (float hu in new[] { -500f, -1f, 0f, .01f, 139f, 140f, 141f, 500f })
+        {
+            _lastJumpWasPerfect = perfect;
+            showDeadStrafeColor = useProfile ? !dead : dead;
+            _profile = useProfile ? new Profile { DeadStrafe = dead } : null;
+            player.MoveData.underwater = underwater;
+            player.MoveData.reverseGravity = gravity;
+            float vertical = hu * SourcePlayer.UnitPerHu * gravity;
+            player.MoveData.Velocity = new(0, vertical, 0);
+            Color actual = GetSpeedColor(grounded);
+            var candidate = PlayerHud.SpeedStyle(grounded, underwater ? WaterLevel.Waist : WaterLevel.None,
+                new NVector3(0, vertical, 0), NVector3.UnitY * gravity, perfect, dead);
+            var expected = actual switch
+            {
+                Color.DeadStrafeRed => SpeedIndicator.DeadStrafe,
+                Color.PerfGreen => SpeedIndicator.Perfect,
+                _ => SpeedIndicator.Normal
+            };
+            if (candidate != expected)
+                throw new Exception($"Color mismatch grounded={grounded} water={underwater} gravity={gravity} hu={hu}: {candidate} != {expected}");
+            colors++;
+        }
+        int keys = 0;
+        for (int mask = 0; mask < 64; mask++)
+        {
+            bool Bit(int n) => (mask & (1 << n)) != 0;
+            var move = player.MoveData;
+            move.moveLeft = Bit(0); move.moveForward = Bit(1); move.moveBack = Bit(2);
+            move.moveRight = Bit(3); move.crouching = Bit(4); move.wishJump = Bit(5); move.jumpHeld = false;
+            string expected = FormatKeys();
+            var input = new HudKeys(Bit(0), Bit(1), Bit(2), Bit(3), Bit(4), Bit(5));
+            var data = new GokzHudData(true, false, false, true, RunState.Stopped, 0, 0, 0, true,
+                false, false, SpeedIndicator.Normal, input, .5f, null, null);
+            var view = HudScreenPresentation.Build(data, 1920, 1080, (s, size) => new(s.Length * size * .5f, size));
+            string actual = string.Concat(view.Texts.Select(t => t.Text));
+            string plain = Regex.Replace(expected, "<[^>]+>", "");
+            int expectedRed = Regex.Matches(expected, "<color=#FF0000>").Count;
+            int actualRed = view.Texts.Count(t => t.Color.X == 1 && t.Color.Y == 0 && t.Color.Z == 0);
+            if (actual != plain || actualRed != expectedRed)
+                throw new Exception($"Key mismatch mask={mask}: {actual} != {expected}");
+            keys++;
+        }
+        Console.WriteLine($"HUD source comparison passed {times} timer samples, {colors} color samples and {keys} key combinations");
+    }
+
+    private void CompareTime(float seconds, bool precise, ref int count)
+    {
+        string expected = FormatSeconds(seconds);
+        string actual = PlayerHud.FormatRunTime(seconds, precise);
+        if (actual != expected) throw new Exception($"Timer mismatch {seconds:R}: {actual} != {expected}");
+        count++;
+    }
+}
+static class Program { static void Main() => new HudReference().Test(); }

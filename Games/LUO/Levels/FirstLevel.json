@@ -1,0 +1,598 @@
+{
+  "id": "luo.first-level",
+  "name": "第一关",
+  "spawnPosition": {
+    "x": -4.23061,
+    "y": -0.0,
+    "z": 0.48611
+  },
+  "spawnRotation": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "w": 1.0
+  },
+  "ambient": {
+    "x": 0.212,
+    "y": 0.227,
+    "z": 0.259
+  },
+  "lightDirection": {
+    "x": -0.3213937660622072,
+    "y": -0.7660444011712928,
+    "z": 0.5566704553460065
+  },
+  "lightColor": {
+    "x": 1.0,
+    "y": 0.9046611849094459,
+    "z": 0.672443181729193
+  },
+  "lightIntensity": 1.0,
+  "clearColor": {
+    "x": 0.212,
+    "y": 0.227,
+    "z": 0.259,
+    "w": 1.0
+  },
+  "objects": [
+    {
+      "id": 3565654693,
+      "name": "Cube",
+      "position": {
+        "x": 3.30417,
+        "y": 0.0,
+        "z": 3.65273
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 100.0,
+        "y": 1.0,
+        "z": 100.0
+      },
+      "mesh": "cube",
+      "layer": 8,
+      "tag": "Untagged",
+      "visible": true,
+      "material": {
+        "baseColor": {
+          "x": 0.6038274168968201,
+          "y": 0.13590189814567566,
+          "z": 0.0006114550633355975,
+          "w": 1.0
+        },
+        "smoothness": 0.5
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "layer": 8,
+        "sensor": false,
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "properties": {
+        "sourceMaterialGuid": "edb8c1304fde72a408b5cf816d478f15",
+        "materialStatus": "sampled-base-color"
+      }
+    },
+    {
+      "id": 469638819,
+      "name": "Cube (1)",
+      "position": {
+        "x": -17.59313,
+        "y": 0.5,
+        "z": 17.3323
+      },
+      "rotation": {
+        "x": -0.0,
+        "y": -0.0,
+        "z": -0.3527247,
+        "w": 0.93572724
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 13.591816,
+        "z": 4.66
+      },
+      "mesh": "cube",
+      "layer": 8,
+      "tag": "Untagged",
+      "visible": true,
+      "material": {
+        "baseColor": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0,
+          "w": 1.0
+        },
+        "metallic": 1.0,
+        "smoothness": 1,
+        "normalStrength": 1,
+        "baseTexture": "",
+        "normalTexture": "Content/FirstLevelSurfaces/surface-1-normal.png",
+        "metalSmoothTexture": "Content/FirstLevelSurfaces/surface-1-metal.png",
+        "occlusionTexture": ""
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "layer": 8,
+        "sensor": false,
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "properties": {
+        "sourceMaterialGuid": "a4275ecca745df54e91a6fdb27a58b30",
+        "materialStatus": "converted-static-surface"
+      }
+    },
+    {
+      "id": 2565000710,
+      "name": "Cube (2)",
+      "position": {
+        "x": -24.02,
+        "y": 0.5,
+        "z": 17.3323
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 13.591816,
+        "z": 4.66
+      },
+      "mesh": "cube",
+      "layer": 8,
+      "tag": "Untagged",
+      "visible": true,
+      "material": {
+        "baseColor": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0,
+          "w": 1.0
+        },
+        "metallic": 1.0,
+        "smoothness": 1,
+        "normalStrength": 1,
+        "baseTexture": "",
+        "normalTexture": "Content/FirstLevelSurfaces/surface-1-normal.png",
+        "metalSmoothTexture": "Content/FirstLevelSurfaces/surface-1-metal.png",
+        "occlusionTexture": ""
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "layer": 8,
+        "sensor": false,
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "properties": {
+        "sourceMaterialGuid": "a4275ecca745df54e91a6fdb27a58b30",
+        "materialStatus": "converted-static-surface"
+      }
+    },
+    {
+      "id": 634193780,
+      "name": "Cube (3)",
+      "position": {
+        "x": -25.7,
+        "y": 2.13,
+        "z": 19.04
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "mesh": "cube",
+      "layer": 7,
+      "tag": "Untagged",
+      "visible": true,
+      "material": {
+        "baseColor": {
+          "x": 0.21404114048223255,
+          "y": 0.21404114048223255,
+          "z": 0.21404114048223255,
+          "w": 1.0
+        },
+        "metallic": 0.0,
+        "smoothness": 0.5,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "layer": 7,
+        "sensor": false,
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "properties": {
+        "sourceMaterialGuid": "31321ba15b8f8eb4c954353edc038b1d",
+        "materialStatus": "resolved-urp-package"
+      }
+    },
+    {
+      "id": 2409014821,
+      "name": "Cube (4)",
+      "position": {
+        "x": -17.59313,
+        "y": 0.5,
+        "z": 11.34
+      },
+      "rotation": {
+        "x": -0.0,
+        "y": -0.0,
+        "z": -0.57509524,
+        "w": 0.81808645
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 13.591816,
+        "z": 4.66
+      },
+      "mesh": "cube",
+      "layer": 8,
+      "tag": "Untagged",
+      "visible": true,
+      "material": {
+        "baseColor": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0,
+          "w": 1.0
+        },
+        "metallic": 1.0,
+        "smoothness": 1,
+        "normalStrength": 1,
+        "baseTexture": "",
+        "normalTexture": "Content/FirstLevelSurfaces/surface-1-normal.png",
+        "metalSmoothTexture": "Content/FirstLevelSurfaces/surface-1-metal.png",
+        "occlusionTexture": ""
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "layer": 8,
+        "sensor": false,
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "properties": {
+        "sourceMaterialGuid": "a4275ecca745df54e91a6fdb27a58b30",
+        "materialStatus": "converted-static-surface"
+      }
+    },
+    {
+      "id": 2605529605,
+      "name": "Cube (5)",
+      "position": {
+        "x": -24.02,
+        "y": 0.5,
+        "z": 17.3323
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 13.591816,
+        "z": 4.66
+      },
+      "mesh": "cube",
+      "layer": 8,
+      "tag": "Untagged",
+      "visible": true,
+      "material": {
+        "baseColor": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0,
+          "w": 1.0
+        },
+        "metallic": 1.0,
+        "smoothness": 1,
+        "normalStrength": 1,
+        "baseTexture": "",
+        "normalTexture": "Content/FirstLevelSurfaces/surface-1-normal.png",
+        "metalSmoothTexture": "Content/FirstLevelSurfaces/surface-1-metal.png",
+        "occlusionTexture": ""
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "layer": 8,
+        "sensor": false,
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "properties": {
+        "sourceMaterialGuid": "a4275ecca745df54e91a6fdb27a58b30",
+        "materialStatus": "converted-static-surface"
+      }
+    },
+    {
+      "id": 3100891842,
+      "name": "Cube (6)",
+      "position": {
+        "x": -28.45,
+        "y": 0.5,
+        "z": 17.3323
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 13.591816,
+        "z": 4.66
+      },
+      "mesh": "cube",
+      "layer": 8,
+      "tag": "Untagged",
+      "visible": true,
+      "material": {
+        "baseColor": {
+          "x": 0.6038274168968201,
+          "y": 0.13590189814567566,
+          "z": 0.0006114550633355975,
+          "w": 1.0
+        },
+        "smoothness": 0.5
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "layer": 8,
+        "sensor": false,
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "properties": {
+        "sourceMaterialGuid": "edb8c1304fde72a408b5cf816d478f15",
+        "materialStatus": "sampled-base-color"
+      }
+    },
+    {
+      "id": 3091494737,
+      "name": "Plane",
+      "position": {
+        "x": -23.86777,
+        "y": -2.47,
+        "z": -5.76144
+      },
+      "rotation": {
+        "x": 0.7071068,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.7071068
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "mesh": "plane",
+      "layer": 0,
+      "tag": "Untagged",
+      "visible": true,
+      "material": {
+        "baseColor": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0,
+          "w": 1.0
+        },
+        "metallic": 1.0,
+        "smoothness": 1,
+        "normalStrength": 1,
+        "baseTexture": "Content/FirstLevelSurfaces/surface-7-base.png",
+        "normalTexture": "Content/FirstLevelSurfaces/surface-7-normal.png",
+        "metalSmoothTexture": "Content/FirstLevelSurfaces/surface-7-metal.png",
+        "occlusionTexture": "Content/FirstLevelSurfaces/surface-7-ao.png"
+      },
+      "collider": {
+        "kind": "Mesh",
+        "motion": "Static",
+        "layer": 0,
+        "sensor": false,
+        "meshVertices": [
+          {
+            "x": -5,
+            "y": 0,
+            "z": -5
+          },
+          {
+            "x": -5,
+            "y": 0,
+            "z": 5
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "z": 5
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "z": -5
+          }
+        ],
+        "meshIndices": [
+          0,
+          1,
+          2,
+          0,
+          2,
+          3
+        ]
+      },
+      "properties": {
+        "sourceMaterialGuid": "a5f1982a5e9928947896d92ce8d24a3a",
+        "materialStatus": "converted-static-surface"
+      }
+    },
+    {
+      "id": 362187284,
+      "name": "Plane (1)",
+      "position": {
+        "x": -9.53,
+        "y": 0.45,
+        "z": -5.76
+      },
+      "rotation": {
+        "x": 0.4496581,
+        "y": -0.0,
+        "z": -0.0,
+        "w": 0.89320076
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "mesh": "plane",
+      "layer": 0,
+      "tag": "Untagged",
+      "visible": true,
+      "material": {
+        "baseColor": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0,
+          "w": 1.0
+        },
+        "metallic": 1.0,
+        "smoothness": 1,
+        "normalStrength": 1,
+        "baseTexture": "Content/FirstLevelSurfaces/surface-7-base.png",
+        "normalTexture": "Content/FirstLevelSurfaces/surface-7-normal.png",
+        "metalSmoothTexture": "Content/FirstLevelSurfaces/surface-7-metal.png",
+        "occlusionTexture": "Content/FirstLevelSurfaces/surface-7-ao.png"
+      },
+      "collider": {
+        "kind": "Mesh",
+        "motion": "Static",
+        "layer": 0,
+        "sensor": false,
+        "meshVertices": [
+          {
+            "x": -5,
+            "y": 0,
+            "z": -5
+          },
+          {
+            "x": -5,
+            "y": 0,
+            "z": 5
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "z": 5
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "z": -5
+          }
+        ],
+        "meshIndices": [
+          0,
+          1,
+          2,
+          0,
+          2,
+          3
+        ]
+      },
+      "properties": {
+        "sourceMaterialGuid": "a5f1982a5e9928947896d92ce8d24a3a",
+        "materialStatus": "converted-static-surface"
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+--- a/Engine/Managed/Luo.Engine/RenderContracts.cs
++++ b/Engine/Managed/Luo.Engine/RenderContracts.cs
+@@ -70,7 +70,7 @@
+     public SceneRenderFeatures Features { get; } = new();
+     public ScenePostProcess? PostProcess { get; set; }
+ }
+-public enum SceneUpscalingMode { Linear = 0, Fsr1 = 1 }
++public enum SceneUpscalingMode { Linear = 0, Fsr1 = 1, Temporal = 2 }
+ public sealed class SceneRenderPlan
+ {
+     // Use a target name as a material's BaseTexture to sample it.

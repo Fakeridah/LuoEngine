@@ -1,0 +1,72 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+public static class LuoFirstLevelIsolationCapture
+{
+    [Serializable] class Pose
+    {
+        public Vector3 position;
+        public Quaternion rotation;
+        public float verticalFov,near,far;
+    }
+    static string Arg(string name)
+    {
+        var args=Environment.GetCommandLineArgs(); int i=Array.IndexOf(args,name);
+        if(i<0 || i+1>=args.Length) throw new ArgumentException(name);
+        return args[i+1];
+    }
+    public static void Run()
+    {
+        try { Capture(); EditorApplication.Exit(0); }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+    static void Capture()
+    {
+        string root=Path.GetFullPath(Path.Combine(Application.dataPath,".."));
+        if(!Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode ||
+            SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null ||
+            File.ReadAllText(Path.Combine(root,".luo-reference-sandbox")).Trim()!="LUO_REFERENCE_SANDBOX_V1" ||
+            string.Equals(root,@"D:\Unity\LUO",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("An isolated edit-mode graphics sandbox is required.");
+        string output=Path.GetFullPath(Arg("-luoIsolationOutput"));
+        if(!Directory.Exists(output) || File.Exists(Path.Combine(output,"normal.png")))
+            throw new IOException("A new output directory is required.");
+        var pose=JsonUtility.FromJson<Pose>(File.ReadAllText(Arg("-luoIsolationPose")));
+        var scene=EditorSceneManager.OpenScene("Assets/_Recovery/0.unity",OpenSceneMode.Single);
+        var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Ridah/RidahPlayer/RidahFPS.prefab");
+        var camera=Array.Find(prefab.GetComponentsInChildren<Camera>(true),c=>c.name=="Main Camera");
+        if(camera==null) throw new InvalidOperationException("Missing camera template.");
+        var data=camera.GetComponent<UniversalAdditionalCameraData>();
+        var method=typeof(LuoReferenceCapture).GetMethod("CaptureView",BindingFlags.NonPublic|BindingFlags.Static)
+            ?? throw new MissingMethodException("CaptureView");
+        var record=new LuoReferenceCapture.CameraRecord {
+            position=pose.position,rotation=pose.rotation,verticalFov=pose.verticalFov,near=pose.near,far=pose.far
+        };
+        void Render(string normal,string noPost)
+        {
+            method.Invoke(null,new object[] { camera,data,record,640,360,
+                Path.Combine(output,normal),Path.Combine(output,noPost) });
+        }
+        Render("normal.png","no-post.png");
+        var renderers=new System.Collections.Generic.List<Renderer>();
+        foreach(var rootObject in scene.GetRootGameObjects())
+            renderers.AddRange(rootObject.GetComponentsInChildren<Renderer>(true));
+        var states=new bool[renderers.Count];
+        for(int i=0;i<renderers.Count;i++) { states[i]=renderers[i].enabled; renderers[i].enabled=false; }
+        try { Render("no-geometry.png","no-geometry-no-post.png"); }
+        finally { for(int i=0;i<renderers.Count;i++) if(renderers[i]!=null) renderers[i].enabled=states[i]; }
+        File.WriteAllText(Path.Combine(output,"isolation-info.json"),
+            JsonUtility.ToJson(new Info {rendererCount=renderers.Count,unityVersion=Application.unityVersion,
+                graphicsDevice=SystemInfo.graphicsDeviceName},true));
+    }
+    [Serializable] class Info { public int rendererCount; public string unityVersion,graphicsDevice; }
+}
+#endif
+

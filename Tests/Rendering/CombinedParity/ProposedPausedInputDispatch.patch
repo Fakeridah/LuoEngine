@@ -1,0 +1,110 @@
+diff --git a/Engine/Managed/Luo.Engine/Contracts.cs b/Engine/Managed/Luo.Engine/Contracts.cs
+--- a/Engine/Managed/Luo.Engine/Contracts.cs
++++ b/Engine/Managed/Luo.Engine/Contracts.cs
+@@ -164,6 +164,8 @@
+ {
+     void Initialize(GameContext context);
+     void FixedUpdate(GameContext context, InputState input, float dt);
++    // Return true when a key has been consumed while the game is paused.
++    bool HandlePausedKey(GameContext context, string key) => false;
+     void Update(GameContext context, float dt);
+     void Command(GameContext context, string command);
+     void Shutdown(GameContext context);
+diff --git a/Engine/Managed/Luo.Runtime/GameSession.cs b/Engine/Managed/Luo.Runtime/GameSession.cs
+--- a/Engine/Managed/Luo.Runtime/GameSession.cs
++++ b/Engine/Managed/Luo.Runtime/GameSession.cs
+@@ -87,6 +87,7 @@
+         audio!.SetListener(camera.Position, Vector3.Transform(Vector3.UnitX, camera.Rotation));
+         audio.Update();
+     }
++    public bool HandlePausedKey(string key) => Context.Paused && !ExitRequested && module!.HandlePausedKey(Context, key);
+     public void Command(string command) => module!.Command(Context, command);
+     private void ReleaseLevel()
+     {
+diff --git a/Apps/Player/PlayerForm.cs b/Apps/Player/PlayerForm.cs
+--- a/Apps/Player/PlayerForm.cs
++++ b/Apps/Player/PlayerForm.cs
+@@ -76,6 +76,14 @@
+     {
+         base.OnKeyDown(e);
+         if (!held.Add(e.KeyCode)) return;
++        if (session is { } game && game.Context.Paused)
++        {
++            try
++            {
++                if (game.HandlePausedKey(e.KeyCode.ToString())) { e.SuppressKeyPress = true; return; }
++            }
++            catch (Exception ex) { Fail(ex); return; }
++        }
+         if (e.KeyCode == Keys.Escape && session != null && (session.Context.Paused || session.Context.Overlay.Visible))
+         {
+             try { session.Command("pause"); } catch (Exception ex) { Fail(ex); }
+diff --git a/Games/LUO/LuoGameModule.cs b/Games/LUO/LuoGameModule.cs
+--- a/Games/LUO/LuoGameModule.cs
++++ b/Games/LUO/LuoGameModule.cs
+@@ -199,6 +199,15 @@
+         UpdateHud(context);
+         if (saveRecovery.Warnings.Count > 0) Notify(context, "存档需要检查，详情见日志。");
+         Emit("level-start", context.Level.Id);
++    }
++
++    public bool HandlePausedKey(GameContext context, string key)
++    {
++        if (screen != Screen.Pause || !PlayerControlBindings.Pressed(
++            new HashSet<string>(StringComparer.Ordinal) { key }, settings.ControlKeys, PlayerControlAction.Pause))
++            return false;
++        Resume(context);
++        return true;
+     }
+ 
+     public void FixedUpdate(GameContext context, InputState input, float dt)
+diff --git a/Games/LUO/Test1DiagnosticModule.cs b/Games/LUO/Test1DiagnosticModule.cs
+--- a/Games/LUO/Test1DiagnosticModule.cs
++++ b/Games/LUO/Test1DiagnosticModule.cs
+@@ -137,7 +137,10 @@
+         }
+     }
+ 
+-    public void FixedUpdate(GameContext context, InputState input, float dt) { }
++    public void FixedUpdate(GameContext context, InputState input, float dt)
++    {
++        if (!context.Paused && input.Pressed.Contains("Escape")) Command(context, "pause");
++    }
+ 
+     public void Update(GameContext context, float dt)
+     {
+diff --git a/Tests/Gameplay/BridgeParity/Test1Probe.cs.template b/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
+--- a/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
++++ b/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
+@@ -53,6 +53,10 @@
+ unscaled = double.NaN;
+ module.Update(context, 0);
+ Check(context.Rendering.VideoTimeSeconds == 4.25, "clock moved backwards or became invalid");
++module.FixedUpdate(context, new InputState { Pressed = new HashSet<string> { "Escape" } }, 1f / 128);
++Check(context.Paused, "Test1 Escape pauses");
++module.Command(context, "pause");
++Check(!context.Paused, "Test1 pause resumes");
+ module.Shutdown(context);
+ Check(audio.Stopped && audio.Unloaded && context.Rendering.Videos.Count == 0 &&
+     context.Rendering.Main.SurfaceEffects.Count == 0, "cleanup");
+diff --git a/Tests/Gameplay/Program.cs b/Tests/Gameplay/Program.cs
+--- a/Tests/Gameplay/Program.cs
++++ b/Tests/Gameplay/Program.cs
+@@ -3580,6 +3580,17 @@
+         CatalogBrowserSuite.Run(Run);
+         SecondaryMenuSuite.Run(Run);
+         LibraryMenuSuite.Run(Run);
++        Run("paused key dispatch respects the configured binding", () =>
++        {
++            using var f = new Fixture(() => new BoxTestWorld(), new MemoryStore(), Synthetic());
++            Check(PlayerControlBindings.TrySet(f.Game.Settings.ControlKeys, PlayerControlAction.Pause, "J",
++                f.Game.Settings.ShortcutKeys), "set pause binding");
++            f.Step(new InputState { Pressed = new HashSet<string> { "J" } });
++            Check(f.Context.Paused, "configured key did not pause");
++            IGameModule module = f.Game;
++            Check(!module.HandlePausedKey(f.Context, "K") && f.Context.Paused, "unrelated key resumed");
++            Check(module.HandlePausedKey(f.Context, "J") && !f.Context.Paused, "configured key did not resume");
++        });
+         PlayerControlSuite.Run(Run);
+         DisplaySettingsSuite.Run(Run);
+         Run("display settings menu preview, rollback and persistence", DisplayMenuFlowTest);

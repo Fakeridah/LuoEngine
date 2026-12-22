@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>LUO.Game</AssemblyName>
+    <RootNamespace>LUO.Game</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Engine/Managed/Luo.Engine/Luo.Engine.csproj" />
+    <EmbeddedResource Include="Content/first-level-camera.json" LogicalName="LUO.Game.first-level-camera.json" />
+    <EmbeddedResource Include="Content/first-level-hud-timer.json" LogicalName="LUO.Game.first-level-hud-timer.json" />
+    <EmbeddedResource Include="Content/first-level-player-features.json" LogicalName="LUO.Game.first-level-player-features.json" />
+    <EmbeddedResource Include="Content/first-level-player-spawn.json" LogicalName="LUO.Game.first-level-player-spawn.json" />
+    <EmbeddedResource Include="Content/first-level-player-tips.json" LogicalName="LUO.Game.first-level-player-tips.json" />
+    <EmbeddedResource Include="Content/first-level-player-profile.json" LogicalName="LUO.Game.first-level-player-profile.json" />
+    <EmbeddedResource Include="Content/catalog.json" LogicalName="LUO.Game.catalog.json" />
+    <EmbeddedResource Include="Diagnostics/Test1/scene.json" LogicalName="LUO.Game.Test1.scene.json" />
+    <EmbeddedResource Include="Content/atlas.json" LogicalName="LUO.Game.atlas.json" />
+    <EmbeddedResource Include="Content/UnityAmbientProbe.json" LogicalName="LUO.Game.UnityAmbientProbe.json" />
+  </ItemGroup>
+</Project>

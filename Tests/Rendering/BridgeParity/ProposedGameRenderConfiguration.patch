@@ -1,0 +1,33 @@
+--- a/Games/LUO/Gameplay/UnityTestEnvironment.cs
++++ b/Games/LUO/Gameplay/UnityTestEnvironment.cs
+@@ -40,5 +40,10 @@
+         bool supported = Supports(level.Id);
+         plan.Skybox = supported ? new SceneSkybox(SkyTexture) : null;
+         plan.ImageBasedLighting = supported ? new SceneImageBasedLighting(SkyTexture, PreserveSceneAmbient: false) : null;
++        plan.Main.AmbientProbe = supported ? CreateProbe() : null;
++        plan.PostProcess = supported ? new ScenePostProcess(0,0,1,0,false)
++        {
++            FastApproximateAntialiasing = true, Dithering = true
++        } : null;
+     }
+ }
+--- a/Games/LUO/Gameplay/PortalViews.cs
++++ b/Games/LUO/Gameplay/PortalViews.cs
+@@ -50,7 +50,7 @@
+         string BuildView(Node? parent, PortalPassage passage, string path, int remaining)
+         {
+             string target = "luo.portal." + path;
+-            var view = new SceneRenderView { Target = target, Camera = new CameraState() };
++            var view = new SceneRenderView { Target = target, Camera = new CameraState(), MatchMainViewportAspect = true };
+             SceneLighting.Apply(worldObjects, view.Features);
+             var frames = new List<(uint, PortalFrame)>();
+             var node = new Node(parent, passage, view, frames);
+@@ -135,6 +135,8 @@
+             dest.Position = node.Passage.Link.MapPoint(source.Position);
+             dest.Rotation = node.Passage.Link.MapRotation(source.Rotation);
+             dest.VerticalFov = source.VerticalFov; dest.Near = source.Near; dest.Far = source.Far;
++            dest.OrthographicSize = source.OrthographicSize;
++            node.View.Features.AmbientProbe = context.Rendering.Main.AmbientProbe;
+             SetVisibility(node.View.Features, node.Surfaces, dest.Position);
+         }
+         SetVisibility(context.Rendering.Main, mainFrames, camera.Position);

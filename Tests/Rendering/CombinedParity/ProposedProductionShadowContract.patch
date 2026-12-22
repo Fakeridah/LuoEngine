@@ -1,0 +1,41 @@
+--- a/Engine/Managed/Luo.Engine/RenderContracts.cs
++++ b/Engine/Managed/Luo.Engine/RenderContracts.cs
+@@ -76,6 +76,8 @@
+     public SceneRenderFeatures Main { get; } = new();
+     public Vector4 MainClipPlane { get; set; }
+     public int Samples { get; set; } = 1;
++    // Directional shadow map resolution in pixels.
++    public int ShadowResolution { get; set; } = 2048;
+     public bool AnisotropicFiltering { get; set; } = true;
+     // Imported texture paths relative to the content root, with authored levels from 1 through 16.
+     public Dictionary<string,int> TextureAnisotropy { get; } = new(StringComparer.OrdinalIgnoreCase);
+@@ -87,6 +89,6 @@
+     public ScenePostProcess? PostProcess { get; set; }
+     public void Clear()
+     {
+-        Targets.Clear(); Videos.Clear(); VideoTimeSeconds=0; Views.Clear(); Main.Clear(); MainClipPlane = default; PostProcess = null; Samples = 1; AnisotropicFiltering = true; TextureAnisotropy.Clear(); AmbientOcclusion = null; LocalLights.Clear(); Skybox = null; ImageBasedLighting = null;
++        Targets.Clear(); Videos.Clear(); VideoTimeSeconds=0; Views.Clear(); Main.Clear(); MainClipPlane = default; PostProcess = null; Samples = 1; ShadowResolution = 2048; AnisotropicFiltering = true; TextureAnisotropy.Clear(); AmbientOcclusion = null; LocalLights.Clear(); Skybox = null; ImageBasedLighting = null;
+     }
+ }
+--- a/Apps/Player/RendererBridge.cs
++++ b/Apps/Player/RendererBridge.cs
+@@ -10,6 +10,7 @@
+     private readonly Dictionary<string,(SceneVideoTexture Spec,string Path,VideoTexture Video)> videos = new(StringComparer.Ordinal);
+     private ScenePostProcess? currentPost;
+     private int? currentSamples;
++    private int? currentShadowResolution;
+     private bool? currentAnisotropicFiltering;
+     private readonly Dictionary<string,int> currentTextureAnisotropy = new(StringComparer.OrdinalIgnoreCase);
+     private SceneAmbientOcclusion? currentAo;
+@@ -108,6 +109,11 @@
+     private void Quality(SceneRenderPlan plan, string root)
+     {
+         if (currentSamples != plan.Samples) { renderer.SetSamples(plan.Samples); currentSamples = plan.Samples; }
++        if (currentShadowResolution != plan.ShadowResolution)
++        {
++            renderer.SetShadowResolution(plan.ShadowResolution);
++            currentShadowResolution = plan.ShadowResolution;
++        }
+         if (currentAnisotropicFiltering != plan.AnisotropicFiltering)
+         {
+             renderer.SetMaterialAnisotropy(plan.AnisotropicFiltering ? 16 : 1);

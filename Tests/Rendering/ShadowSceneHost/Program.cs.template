@@ -1,0 +1,181 @@
+using System.Collections;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Numerics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Luo.Engine;
+using Luo.Rendering;
+using Luo.Runtime;
+using LuoPlayer;
+
+internal static class Program
+{
+    const int W=960,H=540;
+    const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
+    sealed class Reference { public List<ReferenceScene> Scenes {get;set;}=[]; }
+    sealed class ReferenceScene
+    {
+        public string SceneName {get;set;}="";
+        public string Scene {get;set;}="";
+        public CameraState Camera {get;set;}=new();
+        public CameraState DetailCamera {get;set;}=new();
+    }
+    sealed class Saves : ISaveStore
+    {
+        public T? Read<T>(string key)=>default;
+        public void Write<T>(string key,T value) {}
+    }
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern nint CreateWindowExW(uint ex,string cls,string title,uint style,int x,int y,int w,int h,
+        nint parent,nint menu,nint instance,nint param);
+    [DllImport("user32.dll",ExactSpelling=true)]
+    [return:MarshalAs(UnmanagedType.Bool)] static extern bool DestroyWindow(nint window);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int Arm(nint renderer);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int Read(nint renderer,uint target,nint data,nuint size);
+    static void Check(bool condition,string message) { if(!condition) throw new InvalidOperationException(message); }
+    static T Field<T>(object obj,string name) => (T)(obj.GetType().GetField(name,Private)?.GetValue(obj)
+        ?? throw new MissingFieldException(name));
+    static void Camera(CameraState target,CameraState source)
+    {
+        target.Position=source.Position; target.Rotation=source.Rotation; target.VerticalFov=source.VerticalFov;
+        target.Near=source.Near; target.Far=source.Far; target.OrthographicSize=source.OrthographicSize;
+    }
+    static void CopyFeatures(SceneRenderFeatures source,SceneRenderFeatures target)
+    {
+        foreach(var p in typeof(SceneRenderFeatures).GetProperties(BindingFlags.Instance|BindingFlags.Public))
+        {
+            object? value=p.GetValue(source);
+            if(p.SetMethod?.IsPublic==true) { p.SetValue(target,value); continue; }
+            object? dest=p.GetValue(target);
+            if(value is ISet<uint> set && dest is ISet<uint> dstSet) { dstSet.UnionWith(set); continue; }
+            if(value is IDictionary map && dest is IDictionary dstMap)
+            { foreach(DictionaryEntry item in map) dstMap.Add(item.Key,item.Value); continue; }
+            if(value is IList list && dest is IList dstList)
+            { foreach(object? item in list) dstList.Add(item); continue; }
+            throw new InvalidOperationException("Cannot copy feature "+p.Name);
+        }
+    }
+    static int Difference(byte[] a,byte[] b,int tolerance)
+    {
+        int count=0;
+        for(int i=0;i<a.Length;i+=4)
+            if(Math.Max(Math.Abs(a[i]-b[i]),Math.Max(Math.Abs(a[i+1]-b[i+1]),Math.Abs(a[i+2]-b[i+2])))>tolerance) count++;
+        return count;
+    }
+    static void Save(string path,byte[] rgba)
+    {
+        byte[] bgra=(byte[])rgba.Clone();
+        for(int i=0;i<bgra.Length;i+=4) (bgra[i],bgra[i+2])=(bgra[i+2],bgra[i]);
+        using var bitmap=new Bitmap(W,H,PixelFormat.Format32bppArgb);
+        var data=bitmap.LockBits(new Rectangle(0,0,W,H),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);
+        try { Marshal.Copy(bgra,0,data.Scan0,bgra.Length); } finally { bitmap.UnlockBits(data); }
+        bitmap.Save(path,ImageFormat.Png);
+    }
+    static unsafe int Main(string[] args)
+    {
+        if(args.Length!=5) throw new ArgumentException("project, reference, capture native, shaders, output");
+        var project=ProjectFile.Open(args[0]);
+        var reference=LuoJson.Read<Reference>(args[1]);
+        nint lib=NativeLibrary.Load(Path.GetFullPath(args[2]));
+        NativeLibrary.SetDllImportResolver(typeof(Renderer).Assembly,(n,a,p)=>n=="LuoNative" ? lib : 0);
+        var arm=Marshal.GetDelegateForFunctionPointer<Arm>(NativeLibrary.GetExport(lib,"LuoCaptureArmMainReadback"));
+        var read=Marshal.GetDelegateForFunctionPointer<Read>(NativeLibrary.GetExport(lib,"LuoCaptureReadback"));
+        Environment.SetEnvironmentVariable("LUO_SHADER_PATH",Path.Combine(Path.GetFullPath(args[3]),"Lit.hlsl"));
+        nint window=CreateWindowExW(0,"STATIC","Luo shadow scene",0x00cf0000,0,0,W,H,0,0,0,0);
+        Check(window!=0,"Hidden window");
+        Directory.CreateDirectory(args[4]);
+        try
+        {
+            using var bridge=new RendererBridge(window,W,H);
+            var renderer=Field<Renderer>(bridge,"renderer"); nint handle=Field<nint>(renderer,"handle");
+            var results=new List<object>(); int totalChanged=0;
+            foreach(var scene in reference.Scenes)
+            {
+                var entry=project.Data.Levels.Single(kv=>Path.GetFileNameWithoutExtension(kv.Value)==scene.Scene);
+                using var game=new GameSession(project,entry.Key,new Saves(),_=>{}); game.Update(0);
+                var ctx=game.Context; var plan=ctx.Rendering;
+                plan.PostProcess=null; plan.RenderScalePercent=100; plan.Upscaling=SceneUpscalingMode.Linear;
+                var original=new HashSet<uint>(plan.Main.NonShadowCasters);
+                Check(original.Count>0,"Missing imported shadow flags");
+                Check(ctx.Level.Objects.Where(o=>o.Visible && !string.IsNullOrWhiteSpace(o.Mesh)).All(o=>original.Contains(o.Id)),
+                    "Expected the scene's visible static meshes to retain their authored no-shadow flags");
+                foreach(var (pose,viewName) in new[] {(scene.Camera,"spawn"),(scene.DetailCamera,"detail")})
+                {
+                    Camera(ctx.Camera,pose);
+                    (byte[] Main,byte[] Mirror) Capture(int resolution,bool shadows)
+                    {
+                        plan.ShadowResolution=resolution; plan.Main.NonShadowCasters.Clear();
+                        if(!shadows) plan.Main.NonShadowCasters.UnionWith(original);
+                        const string name="__shadow_scene_mirror";
+                        Check(!plan.Targets.Any(t=>t.Name==name) && !plan.Views.Any(v=>v.Target==name),"Target collision");
+                        var view=new SceneRenderView {Target=name,Camera=ctx.Camera,ClipPlane=plan.MainClipPlane,PostProcess=null};
+                        CopyFeatures(plan.Main,view.Features);
+                        plan.Targets.Add(new SceneRenderTarget(name,W,H)); plan.Views.Add(view);
+                        try
+                        {
+                            Check(arm(handle)==1,"Arm main readback"); bridge.Render(ctx,project.Root);
+                            var targets=Field<Dictionary<string,(int Width,int Height,uint Id)>>(bridge,"targets");
+                            byte[] main=new byte[W*H*4], mirror=new byte[W*H*4];
+                            fixed(byte* p=main) Check(read(handle,0,(nint)p,(nuint)main.Length)==1,"Read main");
+                            fixed(byte* p=mirror) Check(read(handle,targets[name].Id,(nint)p,(nuint)mirror.Length)==1,"Read mirror");
+                            return (main,mirror);
+                        }
+                        finally { plan.Views.Remove(view); plan.Targets.RemoveAt(plan.Targets.Count-1); }
+                    }
+                    var offLow=Capture(1024,false); var offMid=Capture(2048,false); var offHigh=Capture(4096,false);
+                    Check(Difference(offLow.Main,offMid.Main,1)==0 && Difference(offMid.Main,offHigh.Main,1)==0,"No-shadow resolution changed the scene");
+                    Check(Difference(offMid.Main,offMid.Mirror,1)==0,"Main and mirror no-shadow views differ");
+                    var onLow=Capture(1024,true); var onMid=Capture(2048,true); var onHigh=Capture(4096,true);
+                    Check(Difference(onMid.Main,onMid.Mirror,1)==0,"Main and mirror shadow views differ");
+                    var repeat=Capture(2048,true);
+                    Check(Difference(onMid.Main,repeat.Main,1)==0,"Shadow frame is unstable");
+                    int changed=Difference(offMid.Main,onMid.Main,8), resolution=Difference(onLow.Main,onHigh.Main,8);
+                    totalChanged+=changed;
+                    if(viewName=="spawn")
+                    {
+                        Save(Path.Combine(args[4],scene.Scene+"-off.png"),offMid.Main);
+                        Save(Path.Combine(args[4],scene.Scene+"-on.png"),onMid.Main);
+                    }
+                    results.Add(new {scene=scene.Scene,view=viewName,nonShadowCasters=original.Count,
+                        offResolutionPixelsOver1=0,mirrorPixelsOver1=0,repeatPixelsOver1=0,
+                        shadowPixelsOver8=changed,resolutionPixelsOver8=resolution});
+                }
+                plan.Main.NonShadowCasters.Clear(); plan.Main.NonShadowCasters.UnionWith(original);
+            }
+            Check(totalChanged>100,"Forced shadows did not affect the fixed views");
+            var portalProject=ProjectFile.Open(Path.Combine(project.Root,"PortalLab.luoproject"));
+            using var portalGame=new GameSession(portalProject,"luo.portal-lab",new Saves(),_=>{}); portalGame.Update(0);
+            var portal=portalGame.Context;
+            // Portal surfaces are marked as non-casters by the production portal planner.
+            var staticFlags=new HashSet<uint>(portal.Rendering.Main.NonShadowCasters);
+            Check(staticFlags.Count>0 && portal.Rendering.Views.Count>=2,"Portal scene shadow flags or views missing");
+            int portalChecks=0;
+            foreach(var view in portal.Rendering.Views)
+            {
+                var objects=view.Level?.Objects ?? portal.Level.Objects;
+                foreach(var obj in objects.Where(o=>staticFlags.Contains(o.Id)))
+                {
+                    Check(portal.Rendering.Main.NonShadowCasters.Contains(obj.Id)
+                        && view.Features.NonShadowCasters.Contains(obj.Id),"Portal shadow flags differ from the main view");
+                    portalChecks++;
+                }
+            }
+            Check(portalChecks>0,"Portal views contain no shared shadow flags");
+            portal.Rendering.PostProcess=null; portal.Rendering.ShadowResolution=2048;
+            Check(arm(handle)==1,"Arm portal readback"); bridge.Render(portal,portalProject.Root);
+            var portalTargets=Field<Dictionary<string,(int Width,int Height,uint Id)>>(bridge,"targets");
+            foreach(var view in portal.Rendering.Views)
+            {
+                var target=portalTargets[view.Target]; byte[] pixels=new byte[target.Width*target.Height*4];
+                fixed(byte* p=pixels) Check(read(handle,target.Id,(nint)p,(nuint)pixels.Length)==1,"Read portal shadow view");
+            }
+            File.WriteAllText(Path.Combine(args[4],"results.json"),JsonSerializer.Serialize(new {
+                scenes=results,portalViews=portal.Rendering.Views.Count,portalSharedFlags=portalChecks
+            },new JsonSerializerOptions {WriteIndented=true}));
+            Console.WriteLine("Shadow scene checks passed."); return 0;
+        }
+        finally { DestroyWindow(window); }
+    }
+}

@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.20)
+project(LuoTextureFilterParity LANGUAGES CXX)
+if(NOT DEFINED LUO_ROOT OR NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "A Windows x64 LUO source snapshot is required.")
+endif()
+add_executable(LuoFilterParity Native.cpp)
+target_compile_features(LuoFilterParity PRIVATE cxx_std_20)
+target_compile_definitions(LuoFilterParity PRIVATE LUO_BUILD)
+target_include_directories(LuoFilterParity PRIVATE "${LUO_ROOT}/Engine/Native/include"
+    "${LUO_ROOT}/Engine/Native/src" "${LUO_ROOT}/Tests/Rendering")
+target_link_libraries(LuoFilterParity PRIVATE d3d11 dxgi d3dcompiler user32 gdi32 mfplat mfreadwrite mfuuid ole32)

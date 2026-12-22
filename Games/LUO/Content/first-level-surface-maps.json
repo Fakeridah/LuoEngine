@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "sceneSha256": "7d9e5a3a39d12c4ffcb6a79621494fbb80c556f86292334d68c92f836b5e187e",
+  "scalarSourceSha256": "36ebadc7e3cfea484d14af3b7cb5b28c7568a119cad5cc2f1ea497a475198086",
+  "bakeSourceManifestSha256": "8b029ff6597306be85a2798749b1ca5fc925e1dbcbb415f2836258dbd02da41e",
+  "bakeBatchSha256": "68d245338cfafa3ba3acc42946369f499b3cde8d8dce99b63ff7608d490691f7",
+  "bakeMapsSha256": "23d2d989b0678895e31817099b400dd2dddc3519ba39e12c5fcd682d467c786d",
+  "normalEncoding": "Unity unpacked tangent normal, Y flipped for native primitive UV",
+  "surfaces": {
+    "Cube (1)": {
+      "family": "GLTF-Standard",
+      "metallic": 1.0,
+      "roughness": 1.0,
+      "normalScale": 1.0,
+      "baseMap": "",
+      "normalMap": "Content/FirstLevelSurfaces/surface-1-normal.png",
+      "metalMap": "Content/FirstLevelSurfaces/surface-1-metal.png",
+      "occlusionMap": ""
+    },
+    "Cube (2)": {
+      "family": "GLTF-Standard",
+      "metallic": 1.0,
+      "roughness": 1.0,
+      "normalScale": 1.0,
+      "baseMap": "",
+      "normalMap": "Content/FirstLevelSurfaces/surface-1-normal.png",
+      "metalMap": "Content/FirstLevelSurfaces/surface-1-metal.png",
+      "occlusionMap": ""
+    },
+    "Cube (4)": {
+      "family": "GLTF-Standard",
+      "metallic": 1.0,
+      "roughness": 1.0,
+      "normalScale": 1.0,
+      "baseMap": "",
+      "normalMap": "Content/FirstLevelSurfaces/surface-1-normal.png",
+      "metalMap": "Content/FirstLevelSurfaces/surface-1-metal.png",
+      "occlusionMap": ""
+    },
+    "Cube (5)": {
+      "family": "GLTF-Standard",
+      "metallic": 1.0,
+      "roughness": 1.0,
+      "normalScale": 1.0,
+      "baseMap": "",
+      "normalMap": "Content/FirstLevelSurfaces/surface-1-normal.png",
+      "metalMap": "Content/FirstLevelSurfaces/surface-1-metal.png",
+      "occlusionMap": ""
+    },
+    "Plane": {
+      "family": "GLTF-Standard",
+      "metallic": 1.0,
+      "roughness": 1.0,
+      "normalScale": 1.0,
+      "baseMap": "Content/FirstLevelSurfaces/surface-7-base.png",
+      "normalMap": "Content/FirstLevelSurfaces/surface-7-normal.png",
+      "metalMap": "Content/FirstLevelSurfaces/surface-7-metal.png",
+      "occlusionMap": "Content/FirstLevelSurfaces/surface-7-ao.png"
+    },
+    "Plane (1)": {
+      "family": "GLTF-Standard",
+      "metallic": 1.0,
+      "roughness": 1.0,
+      "normalScale": 1.0,
+      "baseMap": "Content/FirstLevelSurfaces/surface-7-base.png",
+      "normalMap": "Content/FirstLevelSurfaces/surface-7-normal.png",
+      "metalMap": "Content/FirstLevelSurfaces/surface-7-metal.png",
+      "occlusionMap": "Content/FirstLevelSurfaces/surface-7-ao.png"
+    }
+  },
+  "assets": {
+    "Content/FirstLevelSurfaces/surface-1-normal.png": "3804bdc9dbeed1b681db4b2949525c73cc1a39968a77ecfba4d35bd110f65b30",
+    "Content/FirstLevelSurfaces/surface-1-metal.png": "b9e8e1786ab6ce6bb75612f3b536a76bb6527bf0b2291566a6d0b1ad71725923",
+    "Content/FirstLevelSurfaces/surface-7-base.png": "8d58b8321a9a678257bd3297b513d7e02986273363e51dbe051c5080bae28b27",
+    "Content/FirstLevelSurfaces/surface-7-normal.png": "1a77895a6c994e8fc7439e2e376535a1763e36c12d9028f7d8b8b4d41e7ab9fa",
+    "Content/FirstLevelSurfaces/surface-7-metal.png": "cae602a3bac6bcecc42b79047391aca761618533377f7b16395182a7cc0695f1",
+    "Content/FirstLevelSurfaces/surface-7-ao.png": "24ba81bd2b1c0ec2dc871b1a261bb42ebd548924dec97e2b42bb66eb38e3790b"
+  }
+}

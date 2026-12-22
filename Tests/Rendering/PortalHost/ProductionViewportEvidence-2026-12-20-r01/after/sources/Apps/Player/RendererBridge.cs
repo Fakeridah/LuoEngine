@@ -1,0 +1,183 @@
+using Luo.Engine;
+using Luo.Rendering;
+
+namespace LuoPlayer;
+
+internal sealed class RendererBridge : IDisposable
+{
+    private readonly Renderer renderer;
+    private readonly Dictionary<string, (int Width, int Height, uint Id)> targets = new(StringComparer.Ordinal);
+    private readonly Dictionary<string,(SceneVideoTexture Spec,string Path,VideoTexture Video)> videos = new(StringComparer.Ordinal);
+    private ScenePostProcess? currentPost;
+    private int? currentSamples;
+    private SceneAmbientOcclusion? currentAo;
+    private SceneSkybox? currentSkybox;
+    private SceneImageBasedLighting? currentEnvironment;
+    private SceneLocalLight[]? currentLights;
+    public RendererBridge(IntPtr hwnd, int width, int height)
+    {
+        string shader = Environment.GetEnvironmentVariable("LUO_SHADER_PATH") ??
+            Path.Combine(AppContext.BaseDirectory, "Shaders", "Lit.hlsl");
+        renderer = new Renderer(hwnd, width, height, shader);
+    }
+    public void Resize(int width, int height) => renderer.Resize(width, height);
+    public float MeasureText(string text, float size, string? file, bool bold, string root) =>
+        renderer.MeasureTextWidth(text, size, file == null ? null : Path.GetFullPath(Path.Combine(root, file)), bold: bold);
+    public System.Numerics.Vector2 MeasureTextSize(string text, float size, string? file, string family, bool bold, string root) =>
+        renderer.MeasureText(text, size, file == null ? null : Path.GetFullPath(Path.Combine(root, file)), family, bold);
+    private void SyncTargets(IEnumerable<SceneRenderTarget> requested)
+    {
+        var desired = new Dictionary<string, SceneRenderTarget>(StringComparer.Ordinal);
+        foreach (var target in requested)
+        {
+            if (string.IsNullOrWhiteSpace(target.Name) || target.Width <= 0 || target.Height <= 0 || !desired.TryAdd(target.Name, target))
+                throw new InvalidDataException("Invalid or duplicate render target: " + target.Name);
+        }
+        foreach (string name in targets.Keys.ToArray())
+        {
+            var current = targets[name];
+            if (!desired.TryGetValue(name, out var spec) || spec.Width != current.Width || spec.Height != current.Height)
+            {
+                renderer.DestroyTarget(current.Id); targets.Remove(name);
+            }
+        }
+        foreach (var (name, spec) in desired)
+        {
+            if (targets.ContainsKey(name)) continue;
+            uint id = renderer.CreateTarget(spec.Width, spec.Height);
+            renderer.BindTarget(name, id);
+            targets.Add(name, (spec.Width, spec.Height, id));
+        }
+    }
+    private Dictionary<string,(SceneVideoTexture Spec,string Path)> VideoPlan(SceneRenderPlan plan,string root)
+    {
+        if (!double.IsFinite(plan.VideoTimeSeconds) || plan.VideoTimeSeconds<0)
+            throw new InvalidDataException("Invalid video clock.");
+        string basePath=Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        string prefix=basePath+Path.DirectorySeparatorChar;
+        var names=plan.Targets.Select(t=>t.Name).ToHashSet(StringComparer.Ordinal);
+        var result=new Dictionary<string,(SceneVideoTexture,string)>(StringComparer.Ordinal);
+        foreach (var spec in plan.Videos)
+        {
+            if (string.IsNullOrWhiteSpace(spec.Name) || string.IsNullOrWhiteSpace(spec.Path) ||
+                !double.IsFinite(spec.StartSeconds) || spec.StartSeconds<0 || !names.Add(spec.Name) || Path.IsPathRooted(spec.Path))
+                throw new InvalidDataException("Invalid or duplicate video: "+spec.Name);
+            string path=Path.GetFullPath(Path.Combine(basePath,spec.Path));
+            if (!path.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Video path leaves project: "+spec.Path);
+            result.Add(spec.Name,(spec,path));
+        }
+        return result;
+    }
+    private void PruneVideos(Dictionary<string,(SceneVideoTexture Spec,string Path)> desired)
+    {
+        foreach (string name in videos.Keys.ToArray())
+        {
+            var current=videos[name];
+            if (!desired.TryGetValue(name,out var next) || current.Spec!=next.Spec ||
+                !string.Equals(current.Path,next.Path,StringComparison.OrdinalIgnoreCase))
+            {
+                current.Video.Dispose(); videos.Remove(name);
+            }
+        }
+    }
+    private void SyncVideos(Dictionary<string,(SceneVideoTexture Spec,string Path)> desired,double time)
+    {
+        foreach (var (name,entry) in desired)
+        {
+            if (!videos.TryGetValue(name,out var current))
+            {
+                current=(entry.Spec,entry.Path,renderer.OpenVideo(name,entry.Path,entry.Spec.Loop));
+                videos.Add(name,current);
+            }
+            double elapsed=Math.Max(0,time-entry.Spec.StartSeconds);
+            if(entry.Spec.NonBlocking) current.Video.UpdateAvailable(elapsed);
+            else current.Video.Update(elapsed);
+        }
+    }
+    private void Post(ScenePostProcess? settings)
+    {
+        if (currentPost == settings) return;
+        renderer.SetPostProcess(settings is { } p
+            ? new PostSettings(p.Exposure, p.BloomIntensity, p.BloomThreshold, p.Vignette, p.ToneMapping, (BloomFilter)p.BloomFilter, p.FastApproximateAntialiasing, p.Dithering)
+            : null);
+        currentPost = settings;
+    }
+    private void Quality(SceneRenderPlan plan, string root)
+    {
+        if (currentSamples != plan.Samples) { renderer.SetSamples(plan.Samples); currentSamples = plan.Samples; }
+        if (currentAo != plan.AmbientOcclusion)
+        {
+            renderer.SetAmbientOcclusion(plan.AmbientOcclusion is { } ao
+                ? new AmbientOcclusionSettings(ao.Radius, ao.Intensity, ao.Bias, ao.Samples) : null);
+            currentAo = plan.AmbientOcclusion;
+        }
+        if (currentSkybox != plan.Skybox)
+        {
+            renderer.SetSkybox(plan.Skybox?.Texture, plan.Skybox?.RotationDegrees ?? 0,
+                plan.Skybox?.Exposure ?? 0, plan.Skybox?.Tint, root);
+            currentSkybox = plan.Skybox;
+        }
+        
+        if (currentEnvironment != plan.ImageBasedLighting)
+        {
+            renderer.SetImageBasedLighting(plan.ImageBasedLighting?.Texture, plan.ImageBasedLighting?.RotationDegrees ?? 0,
+                plan.ImageBasedLighting?.Intensity ?? 1, plan.ImageBasedLighting?.Tint, root);
+            currentEnvironment = plan.ImageBasedLighting;
+        }
+        SceneLocalLight[] lights = plan.LocalLights.ToArray();
+        if (currentLights is null || !currentLights.AsSpan().SequenceEqual(lights))
+        {
+            renderer.SetLocalLights(lights.Select(l => new LocalLight(l.Position, l.Range, l.Color, l.Intensity,
+                l.Direction, l.CosOuter, l.CosInner, (LocalLightKind)l.Kind)).ToArray());
+            currentLights = lights;
+        }
+    }
+    private static RenderOptions Options(SceneRenderFeatures features, bool matchMainViewportAspect=false, float? orthographicSize=null) => new()
+    {
+        MatchMainViewportAspect=matchMainViewportAspect,
+        OrthographicSize=orthographicSize,
+        AmbientProbe=features.AmbientProbe,
+        CameraBackground=features.CameraBackground is { } b
+            ? new CameraBackground(b.Texture,b.Opacity,b.Rect,b.Uv,(CameraBackgroundFit)b.Fit,b.SourceSize) : null,
+        SurfaceEffects=features.SurfaceEffects.ToDictionary(p=>p.Key,p=>new SurfaceEffect(
+            (SurfaceEffectKind)p.Value.Kind,p.Value.TimeSeconds,p.Value.TextureScaleOffset)),
+        ScreenSprites=features.ScreenSprites.Select(s=>new ScreenSprite(s.Rect,s.Color,s.Texture,s.Uv,s.DesignSize,s.CornerOpacity,s.FadeOutsideDesign,s.ClipRect)).ToArray(),
+        ScreenTexts=features.ScreenTexts.Select(t=>new ScreenText(t.Text,t.Rect,t.Color,t.FontSize,t.FontFile,t.FontFamily,t.Bold,(ScreenTextAlign)t.Horizontal,(ScreenTextAlign)t.Vertical,t.DesignSize,t.BaselineOffsetEm,(ScreenTextLayout)t.Layout,t.ClipRect)).ToArray(),
+        UnlitObjects = features.UnlitObjects, NonShadowCasters = features.NonShadowCasters,
+        Decals = features.Decals.Select(d => new ProjectedDecal(d.WorldToLocal, d.Color, d.Texture)).ToArray(),
+        Overlays = features.Overlays.Select(o => new OverlayObject(o.Object, o.Camera, o.Unlit, o.Camera.OrthographicSize)).ToArray()
+    };
+    private static LevelData Filter(LevelData level, SceneRenderFeatures features, bool suppressAmbient = false)
+    {
+        if (features.HiddenObjects.Count == 0 && !suppressAmbient) return level;
+        return new LevelData
+        {
+            Id = level.Id, Name = level.Name, SpawnPosition = level.SpawnPosition, SpawnRotation = level.SpawnRotation,
+            Ambient = suppressAmbient ? System.Numerics.Vector3.Zero : level.Ambient, LightDirection = level.LightDirection, LightColor = level.LightColor,
+            LightIntensity = level.LightIntensity, ClearColor = level.ClearColor,
+            Objects = level.Objects.Where(o => !features.HiddenObjects.Contains(o.Id)).ToList()
+        };
+    }
+    public void Render(GameContext context, string root)
+    {
+        var plan = context.Rendering;
+        var desired=VideoPlan(plan,root);
+        PruneVideos(desired);
+        SyncTargets(plan.Targets);
+        SyncVideos(desired,plan.VideoTimeSeconds);
+        Quality(plan, root);
+        foreach (var view in plan.Views)
+        {
+            if (!targets.TryGetValue(view.Target, out var target))
+                throw new InvalidDataException("Unknown render target: " + view.Target);
+            Post(view.PostProcess);
+            renderer.RenderView(Filter(view.Level ?? context.Level, view.Features, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), view.Camera, root,
+                target.Id, view.ClipPlane, Options(view.Features,view.MatchMainViewportAspect,view.Camera.OrthographicSize));
+        }
+        Post(plan.PostProcess);
+        renderer.RenderView(Filter(context.Level, plan.Main, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), context.Camera, root, 0, plan.MainClipPlane, Options(plan.Main,orthographicSize:context.Camera.OrthographicSize));
+        renderer.Present();
+    }
+    public void Dispose() => renderer.Dispose();
+}

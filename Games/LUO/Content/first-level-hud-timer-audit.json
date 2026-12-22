@@ -1,0 +1,14 @@
+{
+  "sourceSha256": {
+    "Assets/_Recovery/0.unity": "7d9e5a3a39d12c4ffcb6a79621494fbb80c556f86292334d68c92f836b5e187e",
+    "Assets/Ridah/RidahPlayer/Prefabs/Player.prefab": "1e37714480649b4fb3005cd51e6d499e0288d7093ddbb87d5f47ef40a8baa6e9",
+    "Assets/Ridah/RidahPlayer/Movement/GokzHud.cs": "abfeffb0212a83c5de5f6b214b9415102d7851aadf452f2be76dda8072899b9a",
+    "Assets/Ridah/RidahPlayer/Movement/GokzHud.cs.meta": "8d0e10dc8a4800a57b8c0ace96639ae79616f096dee6da4cbf1e2282027ea605"
+  },
+  "componentFileId": 7868330125164679878,
+  "settings": {
+    "version": 1,
+    "preciseTimer": false,
+    "showStoppedTimer": true
+  }
+}

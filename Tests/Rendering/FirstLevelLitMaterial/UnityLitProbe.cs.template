@@ -1,0 +1,52 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.PackageManager;
+using UnityEngine;
+
+public static class UnityLitProbe
+{
+    [Serializable] private class Result
+    {
+        public string guid,assetPath,packageVersion,colorSpace,shader,graphicsDevice;
+        public long localId;
+        public float[] materialColor,gpuColor;
+    }
+    public static void Configure()
+    {
+        PlayerSettings.colorSpace=ColorSpace.Linear;
+        AssetDatabase.SaveAssets();
+    }
+    public static void Export()
+    {
+        if (QualitySettings.activeColorSpace!=ColorSpace.Linear) throw new Exception("Linear color space required.");
+        const string guid="31321ba15b8f8eb4c954353edc038b1d";
+        string path=AssetDatabase.GUIDToAssetPath(guid);
+        Material material=AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material==null || !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(material,out string actual,out long id) ||
+            actual!=guid || id!=2100000 || !material.HasProperty("_BaseColor"))
+            throw new Exception("Expected generic Lit material was not found.");
+        var package=UnityEditor.PackageManager.PackageInfo.FindForAssetPath(path);
+        if (package==null || package.version!="17.6.0") throw new Exception("Unexpected URP version.");
+        Shader shader=Shader.Find("Hidden/Luo/ReadBaseColor");
+        if (shader==null || !shader.isSupported) throw new Exception("Probe shader unavailable.");
+        var probe=new Material(shader);
+        probe.CopyPropertiesFromMaterial(material);
+        var target=new RenderTexture(1,1,0,RenderTextureFormat.ARGBFloat,RenderTextureReadWrite.Linear);
+        target.Create();
+        Graphics.Blit(Texture2D.whiteTexture,target,probe);
+        var previous=RenderTexture.active; RenderTexture.active=target;
+        var read=new Texture2D(1,1,TextureFormat.RGBAFloat,false,true);
+        read.ReadPixels(new Rect(0,0,1,1),0,0); read.Apply();
+        Color gpu=read.GetPixel(0,0), cpu=material.GetColor("_BaseColor");
+        var result=new Result { guid=actual,localId=id,assetPath=path,packageVersion=package.version,
+            colorSpace=QualitySettings.activeColorSpace.ToString(),shader=material.shader.name,
+            graphicsDevice=SystemInfo.graphicsDeviceName,materialColor=new[]{cpu.r,cpu.g,cpu.b,cpu.a},
+            gpuColor=new[]{gpu.r,gpu.g,gpu.b,gpu.a} };
+        string output=Environment.GetEnvironmentVariable("LUO_LIT_PROBE_OUTPUT");
+        File.WriteAllText(output,JsonUtility.ToJson(result,true));
+        RenderTexture.active=previous;
+        UnityEngine.Object.DestroyImmediate(read); target.Release(); UnityEngine.Object.DestroyImmediate(target);
+        UnityEngine.Object.DestroyImmediate(probe);
+    }
+}

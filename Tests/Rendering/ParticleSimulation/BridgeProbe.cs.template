@@ -1,0 +1,98 @@
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Numerics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Luo.Engine;
+using Luo.Rendering;
+using Luo.Gameplay.Tests;
+using LuoPlayer;
+
+internal static class Program
+{
+    const int W=512,H=384;
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern nint CreateWindowExW(uint ex,string cls,string title,uint style,int x,int y,int w,int h,
+        nint parent,nint menu,nint instance,nint param);
+    [DllImport("user32.dll",ExactSpelling=true)]
+    [return:MarshalAs(UnmanagedType.Bool)] static extern bool DestroyWindow(nint window);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int Arm(nint renderer);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int Read(nint renderer,uint target,nint data,nuint size);
+    sealed class Saves : ISaveStore
+    {
+        public T? Read<T>(string key) => default;
+        public void Write<T>(string key,T value) { }
+    }
+    static T Field<T>(object o,string name) => (T)(o.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)
+        ?.GetValue(o) ?? throw new MissingFieldException(name));
+    static void Check(bool value,string message) { if(!value) throw new InvalidOperationException(message); }
+    static void Save(string path,byte[] rgba)
+    {
+        byte[] bgra=(byte[])rgba.Clone();
+        for(int i=0;i<bgra.Length;i+=4) (bgra[i],bgra[i+2])=(bgra[i+2],bgra[i]);
+        using var bitmap=new Bitmap(W,H,PixelFormat.Format32bppArgb);
+        var data=bitmap.LockBits(new Rectangle(0,0,W,H),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);
+        try { Marshal.Copy(bgra,0,data.Scan0,bgra.Length); }
+        finally { bitmap.UnlockBits(data); }
+        bitmap.Save(path,ImageFormat.Png);
+    }
+    static unsafe int Main(string[] args)
+    {
+        if(args.Length!=3) throw new ArgumentException("native capture, shaders, output");
+        nint lib=NativeLibrary.Load(Path.GetFullPath(args[0]));
+        NativeLibrary.SetDllImportResolver(typeof(Renderer).Assembly,(n,a,p)=>n=="LuoNative" ? lib : 0);
+        var arm=Marshal.GetDelegateForFunctionPointer<Arm>(NativeLibrary.GetExport(lib,"LuoCaptureArmMainReadback"));
+        var read=Marshal.GetDelegateForFunctionPointer<Read>(NativeLibrary.GetExport(lib,"LuoCaptureReadback"));
+        Environment.SetEnvironmentVariable("LUO_SHADER_PATH",Path.Combine(Path.GetFullPath(args[1]),"Lit.hlsl"));
+        nint window=CreateWindowExW(0,"STATIC","Luo particle bridge",0x00cf0000,0,0,W,H,0,0,0,0);
+        Check(window!=0,"Hidden window");
+        try
+        {
+            using var world=new BoxTestWorld();
+            var level=new LevelData { ClearColor=new(0,0,0,1) };
+            var context=new GameContext { Physics=world,Level=level,Bodies=new Dictionary<uint,uint>(),
+                Saves=new Saves(),RequestLevel=_=>{},RequestExit=()=>{} };
+            context.Camera.Position=new(0,0,-6); context.Camera.Rotation=Quaternion.Identity;
+            context.Camera.VerticalFov=60;context.Camera.Near=.1f;context.Camera.Far=100;
+            var emitter=new SceneParticleEmitter(new SceneParticleEmitterSettings {
+                RatePerSecond=0,Bursts=[new(0,16)],LifetimeSeconds=new(2,2),Speed=new(1,2),
+                Shape=SceneParticleShape.Sphere,ShapeExtents=new(.7f),Gravity=new(0,-2,0),
+                StartSize=new(.45f,.45f),StartColor=new(1,.3f,.1f,1),
+                ColorOverLife=new(new(0,Vector4.One),new(1,new(1,1,1,0))),Seed=73 });
+            Matrix4x4 pose=Matrix4x4.CreateTranslation(0,0,3);
+            emitter.Advance(0,pose);
+            context.Rendering.Main.ParticleBatches.Add(emitter.BuildBatch(pose));
+            using var bridge=new RendererBridge(window,W,H);
+            var renderer=Field<Renderer>(bridge,"renderer"); nint handle=Field<nint>(renderer,"handle");
+            byte[] Capture()
+            {
+                Check(arm(handle)==1,"Arm"); bridge.Render(context,Environment.CurrentDirectory);
+                byte[] bytes=new byte[W*H*4];
+                fixed(byte* p=bytes) Check(read(handle,0,(nint)p,(nuint)bytes.Length)==1,"Readback");
+                return bytes;
+            }
+            byte[] first=Capture();
+            Save(Path.Combine(args[2],"particles-start.png"),first);
+            emitter.Advance(.75,pose);
+            context.Rendering.Main.ParticleBatches.Clear();
+            context.Rendering.Main.ParticleBatches.Add(emitter.BuildBatch(pose));
+            byte[] later=Capture(); Save(Path.Combine(args[2],"particles-later.png"),later);
+            int changed=0, visible=0;
+            for(int i=0;i<first.Length;i+=4) {
+                if(first[i]>20 || first[i+1]>20 || first[i+2]>20) visible++;
+                if(Math.Max(Math.Abs(first[i]-later[i]),Math.Max(Math.Abs(first[i+1]-later[i+1]),Math.Abs(first[i+2]-later[i+2])))>8) changed++;
+            }
+            Check(visible>100 && changed>100,"Particle simulation did not reach GPU");
+            emitter.Advance(2,pose);
+            context.Rendering.Main.ParticleBatches.Clear();
+            context.Rendering.Main.ParticleBatches.Add(emitter.BuildBatch(pose));
+            byte[] expired=Capture();
+            context.Rendering.Clear(); Check(expired.SequenceEqual(Capture()),"Expired particles remain visible");
+            Check(context.Rendering.Main.ParticleBatches.Count==0,"Plan reset");
+            Console.WriteLine(JsonSerializer.Serialize(new {visiblePixels=visible,pixelsOver8=changed,expired=true,planReset=true}));
+            return 0;
+        }
+        finally { DestroyWindow(window); }
+    }
+}

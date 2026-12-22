@@ -1,0 +1,195 @@
+// Generated comparison adapter. UNITY_METHODS and UNITY_TYPES come from the saved source.
+using LUO.Game.Gameplay;
+using LUO.Game.Movement;
+using NVector = System.Numerics.Vector3;
+
+// UNITY_TYPES
+
+struct Vector3
+{
+    private NVector v;
+    public Vector3(NVector value) { v = value; }
+    public static Vector3 up => new(NVector.UnitY);
+    public static Vector3 down => new(-NVector.UnitY);
+    public float magnitude => v.Length();
+    public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.v - b.v);
+    public static float Dot(Vector3 a, Vector3 b) => NVector.Dot(a.v, b.v);
+    public static Vector3 ProjectOnPlane(Vector3 a, Vector3 n) =>
+        new(a.v - n.v * (NVector.Dot(a.v, n.v) / NVector.Dot(n.v, n.v)));
+}
+static class Mathf
+{
+    public static float Max(float a, float b) => MathF.Max(a, b);
+    public static float Abs(float a) => MathF.Abs(a);
+}
+static class SourceMovementCore
+{
+    public const float HammerUnitsPerUnityUnit = 52.4934383202f;
+    public const float EffectiveTickInterval = 1f / 128f;
+}
+enum GokzMode { Vanilla, SimpleKz, KzTimer }
+sealed class Runtime { public GokzMode Mode; }
+sealed class GokzProfile
+{
+    public static GokzProfile? Instance => null;
+    public bool JumpstatsEnabled => true;
+}
+sealed class Transform { public Vector3 position; }
+sealed class MoveData
+{
+    public Vector3 Velocity;
+    public float reverseGravity;
+    public bool antiJumpstats, grounded;
+}
+sealed class Player
+{
+    public Transform transform = new();
+    public MoveData MoveData = new();
+    public int GokzJumpCount;
+    public bool GokzGrounded, GokzLastJumpWasPerfect, GokzLastJumpWasDuck;
+    public float GokzLastTakeoffSpeed;
+}
+
+sealed class Reference
+{
+    private readonly Player player = new();
+    private readonly Runtime runtime = new();
+    private readonly bool jumpStatsEnabled = true;
+    private int _lastJumpCount, _jumpTicks, _syncTicks, _strafes, _strafeDirection;
+    private bool _wasGrounded, _hasActiveJump, _takeoffPerfect, _takeoffDucked;
+    private readonly List<GokzStrafeResult> _activeStrafes = [];
+    private float _previousSpeedHu, _maxSpeedHu, _takeoffSpeed;
+    private Vector3 _takeoffPosition;
+    private GokzJumpResult LastJump { get; set; }
+    private event Action<GokzJumpResult>? JumpStarted, JumpCompleted;
+    public bool Started { get; private set; }
+    public GokzJumpResult? Completed { get; private set; }
+
+    public Reference(MovementMode mode)
+    {
+        runtime.Mode = Enum.Parse<GokzMode>(mode.ToString());
+        JumpStarted += _ => Started = true;
+        JumpCompleted += result => Completed = result;
+    }
+    public GokzJumpTier Tier(JumpKind kind, float distance) =>
+        GetJumpTier(kind == JumpKind.LongJump ? GokzJumpType.LongJump : GokzJumpType.Bhop, distance);
+    public void Step(in JumpFrame frame, bool enabled)
+    {
+        player.MoveData.antiJumpstats = !enabled;
+        Started = false; Completed = null;
+        player.GokzJumpCount = frame.Count;
+        player.GokzGrounded = player.MoveData.grounded = frame.Grounded;
+        player.GokzLastTakeoffSpeed = frame.TakeoffSpeedHu;
+        player.GokzLastJumpWasPerfect = frame.Perfect;
+        player.GokzLastJumpWasDuck = frame.Ducked;
+        player.transform.position = new(frame.Position);
+        player.MoveData.Velocity = new(frame.Velocity);
+        player.MoveData.reverseGravity = frame.Up.Y < 0 ? -1 : 1;
+        RecordMovementTick(new(frame.PositionBefore), new(frame.VelocityBefore), frame.YawDeltaDegrees);
+    }
+
+    // UNITY_METHODS
+}
+
+static class Program
+{
+    private static bool Near(float a, float b) => a == b || MathF.Abs(a-b) <= .0002f;
+    private static bool Same(JumpResult a, GokzJumpResult b)
+    {
+        if (a.Number != b.number || (int)a.Kind != (int)b.type || (int)a.Tier != (int)b.tier ||
+            !Near(a.TakeoffSpeedHu, b.takeoffSpeed) || !Near(a.MaxSpeedHu, b.maxSpeed) ||
+            !Near(a.LandingSpeedHu, b.landingSpeed) || !Near(a.Airtime, b.airtime) ||
+            !Near(a.DistanceHu, b.distance) || a.Strafes != b.strafes ||
+            !Near(a.SyncPercent, b.sync) || a.Perfect != b.perfect || a.Ducked != b.ducked ||
+            a.Deadstrafed != b.deadstrafed || a.StrafeStats.Count != b.strafeStats.Length) return false;
+        for (int i = 0; i < a.StrafeStats.Count; i++)
+        {
+            var x = a.StrafeStats[i]; var y = b.strafeStats[i];
+            if (x.Direction != y.direction || x.Ticks != y.ticks || x.GainTicks != y.gainTicks ||
+                !Near(x.GainHu, y.gain) || !Near(x.LossHu, y.loss) || !Near(x.SyncPercent, y.sync))
+                return false;
+        }
+        return true;
+    }
+    private static bool Run(MovementMode mode, int scenario)
+    {
+        var reference = new Reference(mode);
+        var target = new JumpStatistics();
+        NVector position = NVector.Zero, velocity = NVector.Zero;
+        bool wasGrounded = false;
+        int count = 0, completed = 0;
+        const float dt = SourcePlayer.TickInterval;
+        NVector up = scenario == 5 ? -NVector.UnitY : NVector.UnitY;
+        for (int tick = 0; tick < 1200; tick++)
+        {
+            int phase = tick % 100;
+            bool ground = phase < 5 || phase >= 91;
+            if (phase == 5) count++;
+            float speed = scenario switch
+            {
+                0 => 250,
+                1 => 250 + MathF.Sin(tick * .12f) * 20,
+                2 => 250 + (tick % 3 - 1) * .000001f,
+                3 => 330 + (tick % 31) * .5f,
+                4 => 280 - tick % 50,
+                _ => 260 + MathF.Cos(tick * .07f) * 12
+            };
+            float yaw = scenario switch
+            {
+                0 => 0,
+                1 => tick % 16 < 8 ? .4f : -.4f,
+                2 => tick % 4 == 0 ? .001f : tick % 4 == 1 ? -.001f : .0011f,
+                3 => tick % 7 < 3 ? -.2f : .2f,
+                4 => tick % 13 == 0 ? -1 : 0,
+                _ => tick % 18 < 9 ? -.3f : .3f
+            };
+            float vertical = ground ? (scenario == 4 ? 100 : scenario == 5 ? 180 : 0)
+                : 160 * MathF.Sin(phase * .04f);
+            float beforeSpeed = (velocity - up * NVector.Dot(velocity, up)).Length() * SourcePlayer.HuPerUnit;
+            NVector nextVelocity = new NVector(0, 0, speed * SourcePlayer.UnitPerHu) + up * (vertical * SourcePlayer.UnitPerHu);
+            var frame = new JumpFrame(count, position, position + nextVelocity * dt, velocity, nextVelocity,
+                up, wasGrounded, ground, beforeSpeed, count % 2 == 0, count % 3 == 0, yaw, dt, mode);
+            bool enabled = scenario switch
+            {
+                6 => phase < 40 || phase >= 70,
+                7 => phase >= 20 && (phase < 89 || phase >= 96),
+                8 => phase < 5 || phase >= 91,
+                _ => true
+            };
+            reference.Step(frame, enabled);
+            var actual = target.Observe(frame, enabled);
+            if (actual.Started != reference.Started || (actual.Completed != null) != reference.Completed.HasValue ||
+                (actual.Completed is { } a && reference.Completed is { } b && !Same(a, b)))
+            {
+                Console.WriteLine($"FAIL {mode} scenario={scenario} tick={tick+1} " +
+                    $"started={actual.Started}/{reference.Started} complete={actual.Completed != null}/{reference.Completed.HasValue}");
+                return false;
+            }
+            if (actual.Completed != null) completed++;
+            position = frame.Position; velocity = frame.Velocity; wasGrounded = ground;
+        }
+        if (completed != (scenario == 8 ? 0 : 12)) { Console.WriteLine($"FAIL completion count {completed}"); return false; }
+        return true;
+    }
+    static int Main()
+    {
+        foreach (var mode in Enum.GetValues<MovementMode>())
+        {
+            var reference = new Reference(mode);
+            foreach (var kind in Enum.GetValues<JumpKind>())
+            {
+                float[] limits = kind == JumpKind.LongJump
+                    ? mode == MovementMode.Vanilla ? [210, 235, 240, 245, 248, 250] : [215, 265, 270, 275, 280, 282]
+                    : mode == MovementMode.Vanilla ? [150, 230, 233, 235, 238, 240]
+                    : mode == MovementMode.SimpleKz ? [215, 265, 270, 275, 280, 282] : [215, 340, 345, 350, 355, 357];
+                foreach (float limit in limits)
+                    foreach (float distance in new[] { MathF.BitDecrement(limit), limit, MathF.BitIncrement(limit) })
+                        if ((int)JumpStatistics.Tier(kind, mode, distance) != (int)reference.Tier(kind, distance))
+                        { Console.WriteLine($"FAIL tier {mode} {kind} {distance:R}"); return 1; }
+            }
+            for (int scenario = 0; scenario < 9; scenario++) if (!Run(mode, scenario)) return 1;
+        }
+        Console.WriteLine("PASS 32400 source-method jump-stat ticks and 108 tier boundaries");
+        return 0;
+    }
+}

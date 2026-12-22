@@ -1,0 +1,48 @@
+{
+  "scope": "Pinned first-level PlayerAiming and its nested camera",
+  "sourceSha256": {
+    "Assets/Ridah/RidahPlayer/Prefabs/Player.prefab": "1e37714480649b4fb3005cd51e6d499e0288d7093ddbb87d5f47ef40a8baa6e9",
+    "Assets/Ridah/RidahPlayer/RidahFPS.prefab": "ced196542f101820ce1fe5dc32c2e3889a1b0988a2a70fa557a5ee959175f660",
+    "Assets/Ridah/RidahPlayer/PlayerAiming.cs": "faabb27bde650a552092ace9d4bc31ec77d206cfd2d59cc7f896bac2655fb816",
+    "Assets/_Recovery/0.unity": "7d9e5a3a39d12c4ffcb6a79621494fbb80c556f86292334d68c92f836b5e187e",
+    "Assets/Ridah/RidahPlayer/RidahFPS.prefab.meta": "a37fef05d36e608c4aef346ebad07ad435246db6a887480f23be365bf491cd0b",
+    "Assets/Ridah/RidahPlayer/PlayerAiming.cs.meta": "02f6909a50c8d7268afd1aae28374a0258adb4060a739113f47fac87f30dc314",
+    "ProjectSettings/InputManager.asset": "2d0e466af1c7cbcca00c298a52dca5e684d37408b5e3ee2f983a9257325af8a6",
+    "Assets/Ridah/GameFramework/LuoProgressAndSettings.cs": "69ea1ed1664b84f561bcaa99e5f2b20e29b2369e71aebff7f080fd891d6bd671"
+  },
+  "settings": {
+    "verticalFov": 73.73979,
+    "near": 0.01,
+    "portalNear": 0.01905,
+    "far": 1000.0,
+    "initialViewEulerDegrees": {
+      "x": 0.0,
+      "y": 90.0,
+      "z": 0.0
+    },
+    "horizontalSensitivity": 1.0,
+    "verticalSensitivity": 1.0,
+    "minYRotation": -90.0,
+    "maxYRotation": 90.0,
+    "lockView": false
+  },
+  "legacyMouseAxes": {
+    "Mouse X": {
+      "sensitivity": 0.1,
+      "axis": 0
+    },
+    "Mouse Y": {
+      "sensitivity": 0.1,
+      "axis": 1
+    }
+  },
+  "globalSensitivityDefault": 0.3,
+  "cameraSerializedFov": 65.0,
+  "effectiveFovSource": "PlayerAiming.ApplySourceCameraSettings",
+  "initialViewSource": "PlayerAiming.realRotation, applied to body and view in Update",
+  "scrollZoom": "MiddleMouseScrollScale call is commented out",
+  "limitations": [
+    "Physical Unity mouse-axis units are not measured.",
+    "Prefab and scene overrides of mapped fields require explicit mapping."
+  ]
+}

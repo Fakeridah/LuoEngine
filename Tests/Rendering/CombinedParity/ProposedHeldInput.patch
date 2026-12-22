@@ -1,0 +1,34 @@
+diff --git a/Engine/Managed/Luo.Engine/Contracts.cs b/Engine/Managed/Luo.Engine/Contracts.cs
+--- a/Engine/Managed/Luo.Engine/Contracts.cs
++++ b/Engine/Managed/Luo.Engine/Contracts.cs
+@@ -126,6 +126,8 @@
+     public bool Crouch { get; set; }
+     public bool Sprint { get; set; }
+     public IReadOnlySet<string> Pressed { get; set; } = new HashSet<string>();
++    // Null means that the host does not provide held-key snapshots.
++    public IReadOnlySet<string>? Held { get; set; }
+ }
+ public sealed record UiButton(string Text, Action Action);
+ public sealed class GameOverlay
+diff --git a/Apps/Player/PlayerForm.cs b/Apps/Player/PlayerForm.cs
+--- a/Apps/Player/PlayerForm.cs
++++ b/Apps/Player/PlayerForm.cs
+@@ -76,7 +76,7 @@
+     {
+         base.OnKeyDown(e);
+         if (!held.Add(e.KeyCode)) return;
+-        if (e.KeyCode == Keys.Escape && session != null)
++        if (e.KeyCode == Keys.Escape && session != null && (session.Context.Paused || session.Context.Overlay.Visible))
+         {
+             try { session.Command("pause"); } catch (Exception ex) { Fail(ex); }
+             e.SuppressKeyPress = true;
+@@ -112,7 +112,8 @@
+         {
+             Move = move, Look = mouseLook, JumpPressed = pressed.Contains(nameof(Keys.Space)),
+             JumpHeld = held.Contains(Keys.Space), Crouch = held.Contains(Keys.ControlKey) || held.Contains(Keys.C),
+-            Sprint = held.Contains(Keys.ShiftKey), Pressed = new HashSet<string>(pressed, StringComparer.Ordinal)
++            Sprint = held.Contains(Keys.ShiftKey), Pressed = new HashSet<string>(pressed, StringComparer.Ordinal),
++            Held = new HashSet<string>(held.Select(key => key.ToString()), StringComparer.Ordinal)
+         };
+         pressed.Clear(); mouseLook = Vector2.Zero;
+         return input;

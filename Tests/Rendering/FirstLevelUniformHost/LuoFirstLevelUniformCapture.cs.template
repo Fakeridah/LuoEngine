@@ -1,0 +1,85 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+public static class LuoFirstLevelUniformCapture
+{
+    [Serializable] class Pose { public Vector3 position; public Quaternion rotation; public float verticalFov,near,far; }
+    [Serializable] class Result { public float[] gpuColor; public int objectCount,rendererCount; public string graphicsDevice; }
+    static string Arg(string name)
+    {
+        var args=Environment.GetCommandLineArgs(); int i=Array.IndexOf(args,name);
+        if(i<0 || i+1>=args.Length) throw new ArgumentException(name); return args[i+1];
+    }
+    public static void Run()
+    {
+        try { Capture(); EditorApplication.Exit(0); }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+    static void Capture()
+    {
+        string root=Path.GetFullPath(Path.Combine(Application.dataPath,".."));
+        if(!Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode ||
+            SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null || QualitySettings.activeColorSpace!=ColorSpace.Linear ||
+            File.ReadAllText(Path.Combine(root,".luo-reference-sandbox")).Trim()!="LUO_REFERENCE_SANDBOX_V1" ||
+            string.Equals(root,@"D:\Unity\LUO",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("An isolated linear edit-mode graphics sandbox is required.");
+        string output=Path.GetFullPath(Arg("-luoUniformOutput"));
+        if(!Directory.Exists(output) || File.Exists(Path.Combine(output,"unity-uniform.png"))) throw new IOException("New output required.");
+        var pose=JsonUtility.FromJson<Pose>(File.ReadAllText(Arg("-luoUniformPose")));
+        var scene=EditorSceneManager.OpenScene("Assets/_Recovery/0.unity",OpenSceneMode.Single);
+        var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Ridah/RidahPlayer/RidahFPS.prefab");
+        var camera=Array.Find(prefab.GetComponentsInChildren<Camera>(true),c=>c.name=="Main Camera");
+        if(camera==null) throw new InvalidOperationException("Missing camera.");
+        var data=camera.GetComponent<UniversalAdditionalCameraData>();
+        var method=typeof(LuoReferenceCapture).GetMethod("CaptureView",BindingFlags.NonPublic|BindingFlags.Static)
+            ?? throw new MissingMethodException("CaptureView");
+        var record=new LuoReferenceCapture.CameraRecord { position=pose.position,rotation=pose.rotation,
+            verticalFov=pose.verticalFov,near=pose.near,far=pose.far };
+        void Render(string name) => method.Invoke(null,new object[] {camera,data,record,640,360,Path.Combine(output,name),null});
+        Render("unity-baseline.png");
+        var shader=Shader.Find("Universal Render Pipeline/Lit");
+        if(shader==null || !shader.isSupported) throw new InvalidOperationException("Lit shader unavailable.");
+        var material=new Material(shader); material.SetColor("_BaseColor",new Color(.5f,.5f,.5f,1));
+        material.SetFloat("_Metallic",0); material.SetFloat("_Smoothness",.5f);
+        var readShader=Shader.Find("Hidden/Luo/UniformReadColor");
+        if(readShader==null || !readShader.isSupported) throw new InvalidOperationException("Color probe unavailable.");
+        var probe=new Material(readShader); probe.CopyPropertiesFromMaterial(material);
+        var target=new RenderTexture(1,1,0,RenderTextureFormat.ARGBFloat,RenderTextureReadWrite.Linear); target.Create();
+        Graphics.Blit(Texture2D.whiteTexture,target,probe);
+        var previous=RenderTexture.active; RenderTexture.active=target;
+        var read=new Texture2D(1,1,TextureFormat.RGBAFloat,false,true);
+        read.ReadPixels(new Rect(0,0,1,1),0,0); read.Apply(); Color color=read.GetPixel(0,0);
+        RenderTexture.active=previous;
+        UnityEngine.Object.DestroyImmediate(read); target.Release(); UnityEngine.Object.DestroyImmediate(target);
+        UnityEngine.Object.DestroyImmediate(probe);
+        if(Mathf.Abs(color.r-.21404114f)>.0001f || Mathf.Abs(color.g-.21404114f)>.0001f || Mathf.Abs(color.b-.21404114f)>.0001f)
+            throw new InvalidOperationException("Unexpected GPU color "+color);
+        var names=new System.Collections.Generic.HashSet<string> {"Plane","Plane (1)","Cube","Cube (1)","Cube (2)","Cube (3)","Cube (4)","Cube (5)","Cube (6)"};
+        int objects=0,renderers=0;
+        foreach(var obj in scene.GetRootGameObjects())
+        {
+            if(!names.Contains(obj.name)) continue;
+            objects++;
+            foreach(var r in obj.GetComponentsInChildren<Renderer>(true))
+            {
+                var slots=new Material[r.sharedMaterials.Length];
+                for(int i=0;i<slots.Length;i++) slots[i]=material;
+                r.sharedMaterials=slots; renderers++;
+            }
+        }
+        if(objects!=9 || renderers!=9) throw new InvalidOperationException("Unexpected static scene geometry.");
+        Render("unity-uniform.png");
+        File.WriteAllText(Path.Combine(output,"unity-info.json"),JsonUtility.ToJson(new Result {
+            gpuColor=new[]{color.r,color.g,color.b,color.a},objectCount=objects,rendererCount=renderers,
+            graphicsDevice=SystemInfo.graphicsDeviceName },true));
+        UnityEngine.Object.DestroyImmediate(material);
+    }
+}
+#endif

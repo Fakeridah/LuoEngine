@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "tolerance": 2e-05,
+  "materialEncoding": "sRGB RGB decoded once to linear; alpha unchanged",
+  "lightEncoding": "sRGB RGB decoded once to linear; intensity unchanged",
+  "skySha256": "bce8734f6d9f76e124f08ee92ed7131a77d65b5fb5cc4942038df42c27522fd3",
+  "ambientProbeSha256": "f7e925e92994e36258a4f68f735c08638ace02736ee33de3aca8c22f1eb2216b",
+  "scope": "saved test scenes and editor diagnostics; nonzero emission and HDR not verified",
+  "scenes": [
+    {
+      "scene": "Test_A",
+      "unitySceneSha256": "065c351717865ce6cbb56b20fd3a9f5236f801509bdf838c07990efb8828a9c7",
+      "levelSha256": "ee9b29563c233cf5e58f3cc4763fa135d8215dcb8cd498e5a3038d4659e976ec",
+      "diagnosticSha256": "ce56ab1b09c1e11b75de605b8c3be8e21fb2d7b8514c504e022bb5d981312bf7",
+      "visibleObjects": 7,
+      "maxLinearRgbError": 9.342773443776764e-08,
+      "maxAlphaError": 0.0,
+      "maxLinearLightColorOrIntensityError": 5.2659455573866865e-08,
+      "emission": "all zero"
+    },
+    {
+      "scene": "Test_B",
+      "unitySceneSha256": "4a09fd9fcc5b13ca578b1ae8357eca51ae7895d8afbf6cbd28190320b2dbf067",
+      "levelSha256": "e68bb7d6c29c18299f3b1ef05b54b6b29c7a57021a675940d1b34c39422b2012",
+      "diagnosticSha256": "3ecff2adcf40b87abac585ee58669992ea1f141aa29d8c2c1f268eff945a2508",
+      "visibleObjects": 6,
+      "maxLinearRgbError": 7.009752650555257e-08,
+      "maxAlphaError": 0.0,
+      "maxLinearLightColorOrIntensityError": 5.2659455573866865e-08,
+      "emission": "all zero"
+    },
+    {
+      "scene": "Test_C",
+      "unitySceneSha256": "bd2a8e5ff47fe636772678c91a9e51582c496ad9897306a074d288ff772cba5b",
+      "levelSha256": "fe3bb88968f6dfafbbe55cf42c88f1ecd58f293c3d3de45c81df678f9175c665",
+      "diagnosticSha256": "935b47bc372f6a78e69d255ac0bb66a0a556ee5e4352012b06525e527800e8ef",
+      "visibleObjects": 6,
+      "maxLinearRgbError": 7.009752650555257e-08,
+      "maxAlphaError": 0.0,
+      "maxLinearLightColorOrIntensityError": 5.2659455573866865e-08,
+      "emission": "all zero"
+    }
+  ]
+}

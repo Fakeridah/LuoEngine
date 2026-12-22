@@ -1,0 +1,22 @@
+{
+  "source": "Assets/Ridah/GameFramework/Resources/LuoGameCatalog.asset",
+  "sha256": "9fe883db16ebbd78bd49dfef18db28f4731d0e486642d83aa5a7936f62a458b1",
+  "counts": {
+    "category": {
+      "entries": 35,
+      "previewImage": 35,
+      "loadingBackground": 0
+    },
+    "chapter": {
+      "entries": 849,
+      "previewImage": 849,
+      "loadingBackground": 0
+    },
+    "level": {
+      "entries": 851,
+      "previewImage": 851,
+      "loadingBackground": 851
+    }
+  },
+  "assigned": []
+}

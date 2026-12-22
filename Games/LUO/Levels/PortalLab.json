@@ -1,0 +1,807 @@
+{
+  "id": "luo.portal-lab",
+  "name": "传送门实验场",
+  "spawnPosition": {
+    "x": 0,
+    "y": 0,
+    "z": -3
+  },
+  "spawnRotation": {
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 1
+  },
+  "ambient": {
+    "x": 0.24,
+    "y": 0.26,
+    "z": 0.3
+  },
+  "lightDirection": {
+    "x": -0.33,
+    "y": -0.74,
+    "z": 0.58
+  },
+  "lightColor": {
+    "x": 0.82,
+    "y": 0.91,
+    "z": 1
+  },
+  "lightIntensity": 1.15,
+  "clearColor": {
+    "x": 0.12,
+    "y": 0.16,
+    "z": 0.22,
+    "w": 1
+  },
+  "objects": [
+    {
+      "id": 1,
+      "name": "Floor",
+      "position": {
+        "x": 5,
+        "y": -0.2,
+        "z": -1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 24,
+        "y": 0.4,
+        "z": 14
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.24,
+          "y": 0.28,
+          "z": 0.34,
+          "w": 1
+        },
+        "smoothness": 0.35
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      }
+    },
+    {
+      "id": 2,
+      "name": "West wall",
+      "position": {
+        "x": 0,
+        "y": 2,
+        "z": 1.1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 6,
+        "y": 4,
+        "z": 0.2
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.19,
+          "y": 0.34,
+          "z": 0.5,
+          "w": 1
+        },
+        "smoothness": 0.35
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      }
+    },
+    {
+      "id": 3,
+      "name": "East wall",
+      "position": {
+        "x": 10,
+        "y": 2,
+        "z": 1.1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 6,
+        "y": 4,
+        "z": 0.2
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.42,
+          "y": 0.26,
+          "z": 0.18,
+          "w": 1
+        },
+        "smoothness": 0.35
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      }
+    },
+    {
+      "id": 11,
+      "name": "Portal 11",
+      "role": "portal",
+      "visible": false,
+      "position": {
+        "x": 0,
+        "y": 1,
+        "z": 1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1,
+        "z": 0,
+        "w": 0
+      },
+      "properties": {
+        "targetId": "12",
+        "surfaceId": "2",
+        "halfWidth": ".7",
+        "halfHeight": "1.2"
+      }
+    },
+    {
+      "id": 12,
+      "name": "Portal 12",
+      "role": "portal",
+      "visible": false,
+      "position": {
+        "x": 10,
+        "y": 1,
+        "z": 1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 1,
+        "z": 0,
+        "w": 0
+      },
+      "properties": {
+        "targetId": "11",
+        "surfaceId": "3",
+        "halfWidth": ".7",
+        "halfHeight": "1.2"
+      }
+    },
+    {
+      "id": 20,
+      "name": "West left rim",
+      "position": {
+        "x": -0.76,
+        "y": 1,
+        "z": 0.98
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.08,
+        "y": 2.45,
+        "z": 0.04
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.1,
+          "y": 0.7,
+          "z": 1,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 21,
+      "name": "West right rim",
+      "position": {
+        "x": 0.76,
+        "y": 1,
+        "z": 0.98
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.08,
+        "y": 2.45,
+        "z": 0.04
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.1,
+          "y": 0.7,
+          "z": 1,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 22,
+      "name": "West top rim",
+      "position": {
+        "x": 0,
+        "y": 2.23,
+        "z": 0.98
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 1.6,
+        "y": 0.08,
+        "z": 0.04
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.1,
+          "y": 0.7,
+          "z": 1,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 23,
+      "name": "East left rim",
+      "position": {
+        "x": 9.24,
+        "y": 1,
+        "z": 0.98
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.08,
+        "y": 2.45,
+        "z": 0.04
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 1,
+          "y": 0.42,
+          "z": 0.12,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 24,
+      "name": "East right rim",
+      "position": {
+        "x": 10.76,
+        "y": 1,
+        "z": 0.98
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.08,
+        "y": 2.45,
+        "z": 0.04
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 1,
+          "y": 0.42,
+          "z": 0.12,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 25,
+      "name": "East top rim",
+      "position": {
+        "x": 10,
+        "y": 2.23,
+        "z": 0.98
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 1.6,
+        "y": 0.08,
+        "z": 0.04
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 1,
+          "y": 0.42,
+          "z": 0.12,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 30,
+      "name": "West landmark",
+      "position": {
+        "x": -2,
+        "y": 1,
+        "z": -4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.3,
+        "y": 2,
+        "z": 0.3
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.1,
+          "y": 0.7,
+          "z": 1,
+          "w": 1
+        },
+        "smoothness": 0.35
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      }
+    },
+    {
+      "id": 31,
+      "name": "East landmark",
+      "position": {
+        "x": 12,
+        "y": 1,
+        "z": -4
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.3,
+        "y": 2,
+        "z": 0.3
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 1,
+          "y": 0.42,
+          "z": 0.12,
+          "w": 1
+        },
+        "smoothness": 0.35
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      }
+    },
+    {
+      "id": 40,
+      "name": "Finish",
+      "role": "finish",
+      "visible": false,
+      "position": {
+        "x": 10,
+        "y": 1,
+        "z": -5
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "sensor": true,
+        "halfExtents": {
+          "x": 1,
+          "y": 1,
+          "z": 0.35
+        }
+      }
+    },
+    {
+      "id": 50,
+      "name": "Destination wall",
+      "position": {
+        "x": 10,
+        "y": 2,
+        "z": -6.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 6,
+        "y": 4,
+        "z": 0.2
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.55,
+          "y": 0.19,
+          "z": 0.035,
+          "w": 1
+        },
+        "smoothness": 0.35
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      }
+    },
+    {
+      "id": 51,
+      "name": "Destination left pillar",
+      "position": {
+        "x": 7.25,
+        "y": 1.55,
+        "z": -2.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.22,
+        "y": 3.1,
+        "z": 0.22
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.19,
+          "y": 0.055,
+          "z": 0.018,
+          "w": 1
+        },
+        "smoothness": 0.35
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      }
+    },
+    {
+      "id": 52,
+      "name": "Destination right pillar",
+      "position": {
+        "x": 12.75,
+        "y": 1.55,
+        "z": -2.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.22,
+        "y": 3.1,
+        "z": 0.22
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.19,
+          "y": 0.055,
+          "z": 0.018,
+          "w": 1
+        },
+        "smoothness": 0.35
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      }
+    },
+    {
+      "id": 53,
+      "name": "Destination overhead beam",
+      "position": {
+        "x": 10,
+        "y": 3.15,
+        "z": -2.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 5.7,
+        "y": 0.22,
+        "z": 0.22
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 1,
+          "y": 0.48,
+          "z": 0.08,
+          "w": 1
+        },
+        "smoothness": 0.35
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      }
+    },
+    {
+      "id": 54,
+      "name": "Destination panel",
+      "position": {
+        "x": 10,
+        "y": 2,
+        "z": -6.365
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 2,
+        "y": 1.5,
+        "z": 0.06
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.06,
+          "y": 0.65,
+          "z": 1,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 55,
+      "name": "Destination panel edge 55",
+      "position": {
+        "x": 8.95,
+        "y": 2,
+        "z": -6.32
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.09,
+        "y": 1.7,
+        "z": 0.08
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 1,
+          "y": 0.48,
+          "z": 0.08,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 56,
+      "name": "Destination panel edge 56",
+      "position": {
+        "x": 11.05,
+        "y": 2,
+        "z": -6.32
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.09,
+        "y": 1.7,
+        "z": 0.08
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 1,
+          "y": 0.48,
+          "z": 0.08,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 57,
+      "name": "Destination floor guide 57",
+      "position": {
+        "x": 9.1,
+        "y": 0.012,
+        "z": -2.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.06,
+        "y": 0.02,
+        "z": 5.6
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 1,
+          "y": 0.48,
+          "z": 0.08,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 58,
+      "name": "Destination floor guide 58",
+      "position": {
+        "x": 10.9,
+        "y": 0.012,
+        "z": -2.6
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "scale": {
+        "x": 0.06,
+        "y": 0.02,
+        "z": 5.6
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 1,
+          "y": 0.48,
+          "z": 0.08,
+          "w": 1
+        },
+        "smoothness": 0.35
+      }
+    },
+    {
+      "id": 60,
+      "name": "出口观察角色",
+      "role": "player",
+      "visible": false,
+      "position": { "x": 10.56, "y": 0.685, "z": 0.5 },
+      "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 },
+      "scale": { "x": 1, "y": 1, "z": 1 },
+      "collider": {
+        "kind": "Capsule",
+        "motion": "Kinematic",
+        "radius": 0.23,
+        "height": 1.37
+      },
+      "properties": {
+        "characterVisual": "primitive",
+        "characterTravel": "0.1",
+        "characterPeriodSeconds": "2.4"
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "movementLayer": 9,
+  "sceneRootPosition": {
+    "x": -4.23061,
+    "y": -0.0,
+    "z": 0.48611
+  },
+  "sceneRootRotation": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "w": 1.0
+  },
+  "sceneRootScale": {
+    "x": 1.0,
+    "y": 1.0,
+    "z": 1.0
+  },
+  "movementLocalPosition": {
+    "x": -18.047,
+    "y": 0.786,
+    "z": 6.687
+  },
+  "movementLocalRotation": {
+    "x": 0.0,
+    "y": -0.2940404,
+    "z": 0.0,
+    "w": 0.955793
+  },
+  "movementPosition": {
+    "x": -22.27761,
+    "y": 0.786,
+    "z": 7.17311
+  },
+  "movementRotation": {
+    "x": 0.0,
+    "y": -0.2940404,
+    "z": 0.0,
+    "w": 0.955793
+  }
+}

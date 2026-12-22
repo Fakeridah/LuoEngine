@@ -1,0 +1,123 @@
+{
+  "formatVersion": 1,
+  "scope": "Assets text scenes, prefabs, assets and C# lexical references",
+  "binaryAssetsSkipped": 2,
+  "runtimeVerified": false,
+  "limitations": [
+    "Binary assets, packages, reflection and runtime creation are not verified.",
+    "A code reference can be a declaration, comment or conditional lookup."
+  ],
+  "components": {
+    "GokzJumpStats": {
+      "source": "Assets/Ridah/RidahPlayer/Movement/GokzJumpStats.cs",
+      "sourceSha256": "fe2d20a8255db3d2c11843ab4c8f15e8ba484c15766380ea29565cd4908cdc66",
+      "metaSha256": "3d33971974edd789c5dc8611447f64d9a52b6629360dfbe51cfea69cc893a729",
+      "guid": "c3bcf11eb5267f94c9c427b429aa46fa",
+      "serializedReferences": [],
+      "codeReferences": [
+        {
+          "path": "Assets/Ridah/RidahPlayer/Movement/GokzJumpStats.cs",
+          "sha256": "fe2d20a8255db3d2c11843ab4c8f15e8ba484c15766380ea29565cd4908cdc66"
+        }
+      ]
+    },
+    "GokzLocalRecords": {
+      "source": "Assets/Ridah/RidahPlayer/Movement/GokzLocalRecords.cs",
+      "sourceSha256": "4a7a8d786c1c3b1cc1ed16cf7a64f976725a386dafeec31123bf24b3d320b156",
+      "metaSha256": "2d3949810e98da2de44e90e32a62a83227e71d388520a2d6573dadbd5310a4d1",
+      "guid": "907bf7aae7551b048af92bbcfd7db24b",
+      "serializedReferences": [],
+      "codeReferences": [
+        {
+          "path": "Assets/Ridah/RidahPlayer/Movement/GokzLocalRecords.cs",
+          "sha256": "4a7a8d786c1c3b1cc1ed16cf7a64f976725a386dafeec31123bf24b3d320b156"
+        }
+      ]
+    },
+    "GokzRaceSession": {
+      "source": "Assets/Ridah/RidahPlayer/Movement/GokzRaceSession.cs",
+      "sourceSha256": "aac08fdd58e24dabc2d0288ffdfd36028fbb6fb317a9b0971e8519151d40be06",
+      "metaSha256": "e563c5990c216945831ee7e2d6a9e28c831bb69c127b87e4f095e48120fc2989",
+      "guid": "ab14e7278847c834b99685cc1abf9c86",
+      "serializedReferences": [],
+      "codeReferences": [
+        {
+          "path": "Assets/Ridah/RidahPlayer/Movement/GokzRaceSession.cs",
+          "sha256": "aac08fdd58e24dabc2d0288ffdfd36028fbb6fb317a9b0971e8519151d40be06"
+        }
+      ]
+    },
+    "GokzZone": {
+      "source": "Assets/Ridah/RidahPlayer/Movement/GokzZone.cs",
+      "sourceSha256": "d0dda1bdbd8c84b5f016d582deabbd258135a2fa1de643e6a4aa70003addcaa7",
+      "metaSha256": "02835796f27f19ea0e7e558859c11113973516475ec6c1687c4d07b51fd20bb4",
+      "guid": "ed0ff6c9275ce9a4296b923e5fc80ffa",
+      "serializedReferences": [],
+      "codeReferences": [
+        {
+          "path": "Assets/Ridah/RidahPlayer/Movement/GokzPortManifest.cs",
+          "sha256": "8b2744fab97f7439909c50d971134eadd5b7ae7b5e600722954cd3391120cdb0"
+        },
+        {
+          "path": "Assets/Ridah/RidahPlayer/Movement/GokzRuntime.cs",
+          "sha256": "a53964732cc4a6966a557c78fa9c1772f956023bbe7baa9c7c2a2795de4607b0"
+        },
+        {
+          "path": "Assets/Ridah/RidahPlayer/Movement/GokzZone.cs",
+          "sha256": "d0dda1bdbd8c84b5f016d582deabbd258135a2fa1de643e6a4aa70003addcaa7"
+        }
+      ]
+    },
+    "TimeKeeper": {
+      "source": "Assets/Ridah/RidahGameplay/Time/TimeKeeper.cs",
+      "sourceSha256": "7b0d51a853da710996de5cfa4f9090b52fe9a98c9326a7a80d718a5301956c19",
+      "metaSha256": "dfe4a9249c2000939dd014c06f40d75e3f9dc09c660c395dea59d8f22c091f7d",
+      "guid": "cad44a151c7e6844baea436164642dad",
+      "serializedReferences": [],
+      "codeReferences": [
+        {
+          "path": "Assets/Ridah/RidahGameplay/Time/TimeKeeper.cs",
+          "sha256": "7b0d51a853da710996de5cfa4f9090b52fe9a98c9326a7a80d718a5301956c19"
+        },
+        {
+          "path": "Assets/Ridah/RidahGameplay/Time/TimeKeeperAction.cs",
+          "sha256": "0ad915d86fbeeb5dd7495cf4774afaff70cfd137315c438fe3edb4a9a1090f45"
+        },
+        {
+          "path": "Assets/Ridah/RidahGameplay/Time/TimeKeeperDisplay.cs",
+          "sha256": "32486c8b3030ffb2ca97aa15ebbcdeed0762d415d7ddeef56cb1b71730bc80ff"
+        },
+        {
+          "path": "Assets/Ridah/RidahPlayer/Movement/GokzHud.cs",
+          "sha256": "abfeffb0212a83c5de5f6b214b9415102d7851aadf452f2be76dda8072899b9a"
+        }
+      ]
+    },
+    "TimeKeeperAction": {
+      "source": "Assets/Ridah/RidahGameplay/Time/TimeKeeperAction.cs",
+      "sourceSha256": "0ad915d86fbeeb5dd7495cf4774afaff70cfd137315c438fe3edb4a9a1090f45",
+      "metaSha256": "b10fd74c3672eaba2306887f34bf0b749ed249a723d0b64ec22abdf40a37fd90",
+      "guid": "6997c8797e909f242b07fbd81b19915d",
+      "serializedReferences": [],
+      "codeReferences": [
+        {
+          "path": "Assets/Ridah/RidahGameplay/Time/TimeKeeperAction.cs",
+          "sha256": "0ad915d86fbeeb5dd7495cf4774afaff70cfd137315c438fe3edb4a9a1090f45"
+        }
+      ]
+    },
+    "TimeKeeperDisplay": {
+      "source": "Assets/Ridah/RidahGameplay/Time/TimeKeeperDisplay.cs",
+      "sourceSha256": "32486c8b3030ffb2ca97aa15ebbcdeed0762d415d7ddeef56cb1b71730bc80ff",
+      "metaSha256": "0cd0cffaa4aa63848c4e8944a5618b45b7cd66889241a1ef594fc6380c0db65e",
+      "guid": "86a7275dfe3978a40b70b2cede4c8bca",
+      "serializedReferences": [],
+      "codeReferences": [
+        {
+          "path": "Assets/Ridah/RidahGameplay/Time/TimeKeeperDisplay.cs",
+          "sha256": "32486c8b3030ffb2ca97aa15ebbcdeed0762d415d7ddeef56cb1b71730bc80ff"
+        }
+      ]
+    }
+  }
+}
