@@ -6,8 +6,8 @@
   "entryLevel": "diagnostic.test1",
   "tickRate": 128,
   "mouseRadiansPerPixel": {
-    "x": 0.0017453292519943296,
-    "y": 0.0017453292519943296
+    "x": 0.0008726646259971648,
+    "y": 0.0008726646259971648
   },
   "levels": {
     "diagnostic.test1": "Diagnostics/Test1/level.json"

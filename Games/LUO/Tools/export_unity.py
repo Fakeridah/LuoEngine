@@ -108,8 +108,21 @@ def read_layer_tags(root: Path) -> dict:
             "tags": tags, "collisionMasks": masks}
 
 
+# Unity 6000.6.8f1 legacy Input: one raw WM_INPUT count advances
+# Input.GetAxisRaw("Mouse X") by 0.5 * axis.sensitivity (measured 2026-12-22:
+# 1000 injected counts -> 50.0 at sensitivity 0.1).
+UNITY_AXIS_UNITS_PER_RAW_COUNT = 0.5
+
+
 def read_mouse_radians(root: Path) -> dict:
-    """Convert saved mouse-axis degrees to radians per simulated desktop pixel."""
+    """Convert saved mouse-axis degrees to radians per raw mouse count.
+
+    Measured on Unity 6000.6.8f1 (same editor version as this project): with
+    Cursor.lockState = Locked and a default Mouse X/Y axis (sensitivity 0.1),
+    injecting 1000 raw counts yields Input.GetAxisRaw total 50.0, i.e. 0.5 axis
+    units per raw count (0.05 at sensitivity 0.1). The engine consumes raw
+    WM_INPUT counts, so the conversion is radians(axis sensitivity * 0.5).
+    """
     text = read(root / "ProjectSettings/InputManager.asset")
     values = {}
     for index, axis in enumerate(("X", "Y")):
@@ -126,7 +139,7 @@ def read_mouse_radians(root: Path) -> dict:
         sensitivity = float(axis_field("sensitivity"))
         if not math.isfinite(sensitivity) or sensitivity <= 0:
             raise ValueError(f"Invalid Mouse {axis} sensitivity")
-        values[axis.lower()] = math.radians(sensitivity)
+        values[axis.lower()] = math.radians(sensitivity * UNITY_AXIS_UNITS_PER_RAW_COUNT)
     return values
 
 
