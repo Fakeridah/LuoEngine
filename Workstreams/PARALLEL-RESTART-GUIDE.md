@@ -41,6 +41,15 @@
 - 至少 PortalGun / PortalPlacement、MagnetGun / Magnetor、LaserWeapon / Glow / LaserSpark 可切换、手持、开火/放门。
 - 玩家自己用左/右键放两个门并穿越：250 UU 射线、PlacementMask、贴墙朝向、overhang/intersect/overlap 检查、成对才开洞、RT 门面穿越。
 
+原项目参考源码（只读事实来源，逐项照此实现，不要猜）：
+- RingMenu: `D:\Unity\LUO\Assets\Ridah\RidahUI\RadialMenu\ThirdParty\LegoGame-master\Assets\Scripts\UI\RingMenu.cs`（含 RingMenu.prefab 同目录上级）
+- PickupAction: `D:\Unity\LUO\Assets\Ridah\RidahGameplay\CustomTrick\Actions\PickupAction.cs`
+- PortalPlacement: `D:\Unity\LUO\Assets\Ridah\RidahWeapons\Portal\Scripts\PortalPlacement.cs`
+- LaserWeapon: `D:\Unity\LUO\Assets\Ridah\RidahWeapons\Laser\Assets\scripts\LaserWeapon.cs`
+- MagnetGun: `D:\Unity\LUO\Assets\Ridah\RidahWeapons\Magnet\UnityMagnets-master\Assets\Scripts\Magnet\MagnetGun.cs`
+- PortalGun prefab: `D:\Unity\LUO\Assets\Ridah\RidahWeapons\DecalWeapon\PortalGun Variant.prefab`
+- 按 D28 来源优先级：原 Unity 项目 > Source 源码 > 冻结文档 > 当前代码。逐项读源码后再动手，拿不准就记录差异，不要跳过。
+
 规则：
 - 先读 AGENTS.md、DECISIONS.md、FIRST_VERSION_SCOPE.md，按里面的证据分级执行（默认 L1，只有签收用 L2）。
 - 只改你 worktree 内的文件；不要碰其他 worktree，不要等别人交还。
