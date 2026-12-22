@@ -33,6 +33,9 @@ public sealed class SourcePlayer
     private const uint DefaultRaycastLayers = uint.MaxValue & ~(1u << 2);
     private uint SolidMask => DefaultRaycastLayers & (layerTags?.CollisionMasks[playerLayer] ?? uint.MaxValue);
     public PortalNetwork Portals { get; }
+    // D33: portal hull checks use the same Source brush world as movement when
+    // it exists; tests without an entity->body map keep the Jolt query world.
+    private IHullQuery HullQuery => brushWorld is not null ? brushWorld : physics;
     public event Action<PortalPassage>? PortalTraversed;
     private bool oldJump, oldDuck, oldGokzDuck, oldGokzJump, ducking, effectiveDuck;
     private bool jumpAwaitingLanding;
@@ -79,8 +82,12 @@ public sealed class SourcePlayer
     private SourceSurfaceData groundSurface = SourceSurfaceData.Default;
     private float lastGroundSpeedFactor = 1f;
     private readonly HashSet<uint> nonBrushEntities;
-    private readonly HashSet<uint> brushBodies;
     private readonly SourceBrushWorld? brushWorld;
+    // Bodies that can move (Dynamic/Kinematic) when the brush world is active.
+    // Static ground poses come from scene data, so CarryGround never asks Jolt
+    // for a static body.
+    private readonly HashSet<uint> movingBodies = [];
+    internal SourceBrushWorld? SolidWorld => brushWorld;
     private readonly Dictionary<uint, MeshShellRecovery.Shell> meshShells;
     private Vector3 ladderNormal, waterJumpVelocity;
     private long ladderEntered;
@@ -124,23 +131,22 @@ public sealed class SourcePlayer
             (o.Role == "ladder" || surfaces[o.Id].Climbable)).Select(o => o.Id).ToHashSet();
         nonBrushEntities = objects.Where(o => o.Collider?.Motion == MotionKind.Dynamic || o.Role is "player" or "enemy")
             .Select(o => o.Id).ToHashSet();
-        // D33: static world collision uses Source brush trace, not Jolt ShapeCast.
-        // Build the brush world only when the entity->body map is available; the
-        // map comes from GameContext.Bodies in the real game. Tests without the
-        // map keep the legacy Jolt path so existing contracts stay valid.
+        // D33: all solid collision (static world and moving bodies) uses Source
+        // brush trace/overlap, not Jolt hull queries. Build the brush world only
+        // when the entity->body map is available; it comes from GameContext.Bodies
+        // in the real game. Tests without the map keep the legacy Jolt path so
+        // existing contracts stay valid.
         if (entityBodies is not null)
         {
             brushWorld = SourceBrushWorld.Create(objects, (uint)playerLayer, layerTags, entityBodies);
-            brushBodies = objects
-                .Where(o => o.Collider is { Motion: MotionKind.Static, Sensor: false, Kind: ShapeKind.Box or ShapeKind.Mesh })
-                .Select(o => entityBodies.TryGetValue(o.Id, out uint b) ? b : 0)
-                .Where(b => b != 0).ToHashSet();
+            brushWorld.RefreshDynamic(physics);
+            foreach (var obj in objects)
+                if (obj.Collider is { Motion: not MotionKind.Static, Sensor: false } &&
+                    entityBodies.TryGetValue(obj.Id, out uint moving))
+                    movingBodies.Add(moving);
         }
         else
-        {
             brushWorld = null;
-            brushBodies = [];
-        }
         meshShells = MeshShellRecovery.Create(objects);
         Reset(feet, rotation);
     }
@@ -257,7 +263,7 @@ public sealed class SourcePlayer
         float height = crouched ? CrouchingHeight : StandingHeight;
         var up = Vector3.UnitY * (sign < 0 ? -1 : 1);
         Vector3 center = feet + up * (height * .5f);
-        return Portals.Any ? Portals.IsHullClear(physics, center, Half(height), Skin, SolidMask) :
+        return Portals.Any ? Portals.IsHullClear(HullQuery, center, Half(height), Skin, SolidMask) :
             !Overlap(center, Half(height)).Any(h => h.Penetration > Skin);
     }
 
@@ -370,13 +376,12 @@ public sealed class SourcePlayer
     private bool IsStuckCommandBlocked()
     {
         if (!MoveEnabled || (stuckOffsetIndex == 0 && stuckCommand % 128 != 0)) return false;
-        // Probe non-convex back faces before Jolt's two-sided penetration
-        // sends them through the ordinary solid recovery path.
+        // Probe non-convex shell back faces ahead of ordinary solid recovery.
         if (meshShells.Count != 0)
         {
             Vector3 half = new(Radius, Height * .5f, Radius);
             var overlaps = Overlap(Center(Feet, Height), Half(Height));
-            if (MeshShellRecovery.TryRecover(physics, meshShells, overlaps, Feet, Up, half,
+            if (MeshShellRecovery.TryRecover(brushWorld is null ? physics : null, meshShells, overlaps, Feet, Up, half,
                 IsShellCandidateClear, out var shellRecovered))
             {
                 Feet = shellRecovered;
@@ -409,6 +414,9 @@ public sealed class SourcePlayer
             throw new ArgumentOutOfRangeException(nameof(dt));
         if (!float.IsFinite(lookScale) || lookScale <= 0)
             throw new ArgumentOutOfRangeException(nameof(lookScale));
+        // Moving bodies are refreshed from the last Jolt pose snapshot before
+        // any trace or overlap in this step.
+        brushWorld?.RefreshDynamic(physics);
         Feet = FiniteComponents(Feet);
         Velocity = FiniteComponents(Velocity);
         Tick++;
@@ -662,8 +670,13 @@ public sealed class SourcePlayer
         Water = WaterLevel.None; waterIsSlime = false;
         if (waterVolumes.Count == 0) return;
         const float pointRadius = .0001f;
-        HashSet<uint> At(Vector3 point) => physics.OverlapBox(point, new Vector3(pointRadius),
-            Quaternion.Identity, sensors: true).Where(h => waterVolumes.ContainsKey(h.Entity))
+        // D33: water volumes are non-solid colliders, so their overlap test uses
+        // the same Source brush world (sensor list) instead of Jolt sensors.
+        HashSet<uint> At(Vector3 point) =>
+            (brushWorld is not null
+                ? brushWorld.OverlapSensors(point, new Vector3(pointRadius), uint.MaxValue, 0)
+                : physics.OverlapBox(point, new Vector3(pointRadius), Quaternion.Identity, sensors: true))
+            .Where(h => waterVolumes.ContainsKey(h.Entity))
             .Select(h => h.Entity).ToHashSet();
         var feet = At(Feet + Up * UnitPerHu);
         if (feet.Count == 0) return;
@@ -1003,38 +1016,51 @@ public sealed class SourcePlayer
         Radius - Skin, height * .5f - Skin, Radius - Skin);
     private Vector3 Center(Vector3 feet, float height) => feet + Up * (height * .5f);
     private bool CanOccupy(Vector3 feet, float height) =>
-        Portals.Any ? Portals.IsHullClear(physics, Center(feet, height), Half(height), Skin, SolidMask) :
+        Portals.Any ? Portals.IsHullClear(HullQuery, Center(feet, height), Half(height), Skin, SolidMask) :
             !Overlap(Center(feet, height), Half(height)).Any(h => h.Penetration > Skin);
 
-    // D33 scope: STATIC TRACE is Source-native. Overlap (occupancy / spawn
-    // recovery / shallow-penetration correction) stays on Jolt because its
-    // contact-offset semantics keep a grounded hull from being reported as
-    // embedded; brush overlap has no equivalent tolerance and breaks spawn.
-    private IReadOnlyList<PhysicsHit> Overlap(Vector3 center, Vector3 half) =>
-        physics.OverlapBox(center, half, NoRotation, SolidMask);
+    // D33: every solid query (static world, dynamic/kinematic bodies and
+    // irregular mesh/sphere/capsule geometry) uses Source brush planes when the
+    // brush world is available. Overlap follows CM_TestBoxInBrush: the hull
+    // overlaps when it is not wholly in front of any side plane, and the
+    // penetration is the distance back to the limiting plane. The hull's Skin
+    // shrink keeps a resting hull clear of the floor plane.
+    private IReadOnlyList<PhysicsHit> Overlap(Vector3 center, Vector3 half, bool staticOnly = false) =>
+        brushWorld is not null
+            ? brushWorld.OverlapBox(center, half, SolidMask, 0, staticOnly)
+            : physics.OverlapBox(center, half, NoRotation, SolidMask);
+
+    // Non-solid volume queries (water, trigger zones, interact rays). The real
+    // game path answers these from the Source sensor brushes; tests without an
+    // entity->body map keep the Jolt sensor query.
+    internal IReadOnlyList<PhysicsHit> OverlapSensors(Vector3 center, Vector3 half) =>
+        brushWorld is not null
+            ? brushWorld.OverlapSensors(center, half, uint.MaxValue, 0)
+            : physics.OverlapBox(center, half, NoRotation, sensors: true);
+
+    internal PhysicsHit? RaycastSensors(Vector3 origin, Vector3 displacement) =>
+        brushWorld is not null
+            ? brushWorld.RaycastSensors(origin, displacement, uint.MaxValue, 0)
+            : physics.Raycast(origin, displacement, sensors: true);
 
     private PhysicsHit? Trace(Vector3 center, Vector3 half, Vector3 delta, bool brushOnly = false,
         bool standableOnly = false, uint ignoreBody = 0)
     {
         if (delta.LengthSquared() < 1e-12f) return null;
         PhysicsHit? nearest = null;
-
-        // D33: static geometry is resolved by Source brush trace. Jolt only
-        // supplies dynamic/non-brush bodies. Merge both into the same hit set so
-        // all portal / normal-recovery / standable filtering below still applies.
-        IEnumerable<PhysicsHit> candidates = physics.SweepBoxAll(center, half, NoRotation, delta, mask: SolidMask, ignore: ignoreBody);
-        if (brushWorld is not null)
-        {
-            candidates = candidates.Where(h => !brushBodies.Contains(h.Body));
-            candidates = candidates.Concat(brushWorld.SweepBoxAll(center, half, delta, SolidMask, ignoreBody));
-        }
+        // D33: Source brush trace replaces the Jolt hull sweep for every covered
+        // solid (static, dynamic/kinematic and irregular shapes). Jolt is only
+        // queried when a test or caller has no entity->body map (legacy path).
+        bool usesBrushes = brushWorld is not null;
+        IEnumerable<PhysicsHit> candidates = usesBrushes
+            ? brushWorld!.SweepBoxAll(center, half, delta, SolidMask, ignoreBody, staticOnly: brushOnly)
+            : physics.SweepBoxAll(center, half, NoRotation, delta, mask: SolidMask, ignore: ignoreBody);
         foreach (var raw in candidates)
         {
             var hit = raw;
             // Source brush hits already carry the exact brush plane normal; the
             // Jolt convex-sweep normal recovery below must not rewrite them.
-            bool isBrushHit = brushBodies.Contains(hit.Body);
-            if (!isBrushHit && hit.Fraction > 1e-5f && hit.Penetration <= Skin * 2)
+            if (!usesBrushes && hit.Fraction > 1e-5f && hit.Penetration <= Skin * 2)
             {
                 // Convex sweep separating axes can deviate from the contacted face.
                 // Confirm a nearby face on the same body before using its plane.
@@ -1055,10 +1081,10 @@ public sealed class SourcePlayer
                     }
                 }
             }
-            if (brushOnly && nonBrushEntities.Contains(hit.Entity)) continue;
+            if (!usesBrushes && brushOnly && nonBrushEntities.Contains(hit.Entity)) continue;
             if (hit.Fraction <= 1e-5f)
             {
-                if (hit.Penetration <= Skin * 2)
+                if (!usesBrushes && hit.Penetration <= Skin * 2)
                 {
                     // Recover the contact plane when a shallow cast reports the opposite cast direction.
                     foreach (var contact in Overlap(center, half + new Vector3(Skin * 2)))
@@ -1076,7 +1102,8 @@ public sealed class SourcePlayer
             if (nearest is not { } n || hit.Fraction < n.Fraction ||
                 (hit.Fraction == n.Fraction && hit.Body < n.Body)) nearest = hit;
         }
-        if (!brushOnly && Portals.Any && Portals.TraceRemote(physics, center, half, delta, SolidMask) is { } remote &&
+        // Portal passages keep their existing Jolt-based remote hull checks.
+        if (!brushOnly && Portals.Any && Portals.TraceRemote(HullQuery, center, half, delta, SolidMask) is { } remote &&
             (ignoreBody == 0 || remote.Body != ignoreBody) && (!standableOnly || Vector3.Dot(remote.Normal, Up) >= WalkableNormal) &&
             (nearest is not { } local || remote.Fraction < local.Fraction)) nearest = remote;
         return nearest;
@@ -1169,7 +1196,7 @@ public sealed class SourcePlayer
     private bool HullStuckAt(Vector3 feet)
     {
         Vector3 center = Center(feet, Height), half = Half(Height);
-        return Portals.Any ? !Portals.IsHullClear(physics, center, half, Skin, SolidMask) :
+        return Portals.Any ? !Portals.IsHullClear(HullQuery, center, half, Skin, SolidMask) :
             Overlap(center, half).Any(h => h.Penetration > Skin);
     }
 
@@ -1369,7 +1396,7 @@ public sealed class SourcePlayer
         if (!Portals.Any) return result;
         for (int hop = 0; hop < 4; hop++)
         {
-            if (!Portals.TryCross(physics, Center(start, Height), Center(result.Position, Height),
+            if (!Portals.TryCross(HullQuery, Center(start, Height), Center(result.Position, Height),
                 Half(Height), out var passage, out var crossing, SolidMask) || passage == null) break;
 
             var link = passage.Link;
@@ -1407,7 +1434,7 @@ public sealed class SourcePlayer
         if (down is not { } h) return ordinary;
         // A convex sweep can report an edge axis on a sloped face. Confirm the
         // face below the contact and its support of the hull before using it.
-        if (Vector3.Dot(h.Normal, Up) < WalkableNormal && h.Fraction > 1e-5f && h.Penetration <= Skin * 2)
+        if (brushWorld is null && Vector3.Dot(h.Normal, Up) < WalkableNormal && h.Fraction > 1e-5f && h.Penetration <= Skin * 2)
         {
             var face = physics.Raycast(h.Point + Up * .05f, -Up * .1f, SolidMask);
             if (face is { } surface && surface.Body == h.Body &&
@@ -1445,6 +1472,8 @@ public sealed class SourcePlayer
     {
         groundVelocity = Vector3.Zero;
         if (!Grounded || GroundBody == 0 || !haveGroundPose) return;
+        // Static ground never moves; only Dynamic/Kinematic bodies need a pose.
+        if (brushWorld is not null && !movingBodies.Contains(GroundBody)) return;
         var pose = physics.GetPose(GroundBody);
         var local = Vector3.Transform(Feet - previousGroundPose.Position,
             Quaternion.Inverse(previousGroundPose.Rotation));
@@ -1461,7 +1490,7 @@ public sealed class SourcePlayer
 
     private void RememberGround()
     {
-        if (Grounded && GroundBody != 0)
+        if (Grounded && GroundBody != 0 && (brushWorld is null || movingBodies.Contains(GroundBody)))
         {
             previousGroundPose = physics.GetPose(GroundBody);
             haveGroundPose = true;

@@ -80,6 +80,23 @@ static class E2E
         Require(minX >= face + SourcePlayer.Radius - .03f,
             "brush trace stops player at first-level wall");
         Require(wallPlayer.Grounded, "player stays grounded against wall");
+
+        // Portal hull checks use the same Source brush world when part of a real
+        // session; run PortalLab's crossing route through that path.
+        string? portalProject = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(projectPath))!, "PortalLab.luoproject");
+        if (File.Exists(portalProject))
+        {
+            using var lab = new GameSession(ProjectFile.Open(portalProject), saves: new MemorySaves(), log: _ => { });
+            bool crossed = false;
+            for (int tick = 0; tick < 700 && !lab.Context.Paused; tick++)
+            {
+                lab.FixedUpdate(new InputState { Move = new(0, 1) }, SourcePlayer.TickInterval);
+                lab.Update(SourcePlayer.TickInterval);
+                crossed |= lab.Context.Camera.Position.X > 9;
+            }
+            Console.WriteLine($"  portal lab crossed={crossed} title={lab.Context.Overlay.Title} paused={lab.Context.Paused}");
+            Require(crossed && lab.Context.Overlay.Title == "关卡完成", "portal lab route through brush portal checks");
+        }
     }
 
     sealed class MemorySaves : ISaveStore

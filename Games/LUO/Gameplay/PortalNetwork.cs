@@ -82,7 +82,7 @@ public sealed class PortalNetwork
             PortalSpace.FitsOriented(passage.Exit.Frame, exit, mapped.Half, mapped.Rotation);
     }
 
-    private static bool ExitClear(IPhysicsWorld world, PortalPassage passage, Vector3 entryPoint, Vector3 half, uint mask)
+    private static bool ExitClear(IHullQuery world, PortalPassage passage, Vector3 entryPoint, Vector3 half, uint mask)
     {
         Vector3 exitPoint = passage.Link.MapPoint(entryPoint);
         var mapped = MapHull(passage.Link, half);
@@ -115,7 +115,7 @@ public sealed class PortalNetwork
     }
 
     // Contacts on the visible exit side constrain the part of the hull that crosses the plane.
-    public PhysicsHit? TraceRemote(IPhysicsWorld world, Vector3 center, Vector3 half, Vector3 delta, uint mask = uint.MaxValue)
+    public PhysicsHit? TraceRemote(IHullQuery world, Vector3 center, Vector3 half, Vector3 delta, uint mask = uint.MaxValue)
     {
         PhysicsHit? nearest = null;
         void Consider(PhysicsHit hit)
@@ -158,7 +158,7 @@ public sealed class PortalNetwork
         return nearest;
     }
 
-    public bool IsHullClear(IPhysicsWorld world, Vector3 center, Vector3 half, float tolerance, uint mask = uint.MaxValue)
+    public bool IsHullClear(IHullQuery world, Vector3 center, Vector3 half, float tolerance, uint mask = uint.MaxValue)
     {
         foreach (var hit in world.OverlapBox(center, half, Quaternion.Identity, mask))
         {
@@ -179,7 +179,7 @@ public sealed class PortalNetwork
         return true;
     }
 
-    public bool TryCross(IPhysicsWorld world, Vector3 from, Vector3 to, Vector3 half,
+    public bool TryCross(IHullQuery world, Vector3 from, Vector3 to, Vector3 half,
         out PortalPassage? passage, out PortalCrossing crossing, uint mask = uint.MaxValue)
     {
         passage = null; crossing = default;

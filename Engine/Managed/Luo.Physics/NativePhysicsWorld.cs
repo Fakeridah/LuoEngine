@@ -54,11 +54,13 @@ public sealed class NativePhysicsWorld : IPhysicsWorld
                 body = Native.LuoPhysicsAddCapsule(World, center, rotation, radius, halfCylinder, motion, spec.Layer, sensor, spec.Friction, spec.Restitution, spec.Mass, entity);
                 break;
             case ShapeKind.Mesh:
-                if (motion != 0) throw new ArgumentException("Mesh colliders must be static", nameof(spec));
                 var vertices = spec.MeshVertices?.Select(v => v * scale).ToArray() ?? throw new ArgumentException("Mesh vertices missing", nameof(spec));
                 var indices = MeshTransform.IndicesForScale(
                     spec.MeshIndices ?? throw new ArgumentException("Mesh indices missing", nameof(spec)), scale);
-                body = Native.LuoPhysicsAddMesh(World, vertices, vertices.Length, indices, indices.Length, center, rotation, spec.Layer, sensor, entity);
+                body = motion == 0
+                    ? Native.LuoPhysicsAddMesh(World, vertices, vertices.Length, indices, indices.Length, center, rotation, spec.Layer, sensor, entity)
+                    : Native.LuoPhysicsAddMeshEx(World, vertices, vertices.Length, indices, indices.Length, center, rotation,
+                        motion, spec.Layer, sensor, spec.Friction, spec.Restitution, spec.Mass, entity);
                 break;
             default: throw new ArgumentException("Collider has no supported shape", nameof(spec));
         }

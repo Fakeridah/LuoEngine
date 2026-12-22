@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -102,7 +103,8 @@ bool Valid(LuoQuat q) {
 bool Positive(LuoVec3 v) { return Valid(v) && v.x > 0 && v.y > 0 && v.z > 0; }
 uint32_t Fail(const char* msg) { LuoSetError(msg); return 0; }
 uint32_t Add(World* w, const Shape* shape, LuoVec3 p, LuoQuat q, int motion,
-             uint32_t layer, int sensor, float friction, float restitution, float mass, uint32_t entity) {
+             uint32_t layer, int sensor, float friction, float restitution, float mass, uint32_t entity,
+             const MassProperties* massOverride = nullptr) {
     if (!w || !shape || !Valid(p) || !Valid(q) || motion < 0 || motion > 2 || layer > 31 ||
         !Fin(friction) || friction < 0 || !Fin(restitution) || restitution < 0 || restitution > 1 ||
         !Fin(mass) || mass <= 0) return Fail("Invalid body parameters");
@@ -114,14 +116,59 @@ uint32_t Add(World* w, const Shape* shape, LuoVec3 p, LuoQuat q, int motion,
     settings.mRestitution = restitution;
     settings.mUserData = (uint64_t(layer) << 32) | entity;
     if (motion == 2) {
-        settings.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
-        settings.mMassPropertiesOverride.mMass = mass;
+        if (massOverride != nullptr) {
+            settings.mOverrideMassProperties = EOverrideMassProperties::MassAndInertiaProvided;
+            settings.mMassPropertiesOverride = *massOverride;
+        } else {
+            settings.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
+            settings.mMassPropertiesOverride.mMass = mass;
+        }
     }
     BodyID id = w->system.GetBodyInterface().CreateAndAddBody(settings, motion == 0 ? EActivation::DontActivate : EActivation::Activate);
     if (id.IsInvalid()) return Fail("Jolt could not create body");
     uint32_t h = id.GetIndexAndSequenceNumber() + 1;
     w->bodies.emplace(h, motion);
     return h;
+}
+uint32_t AddMesh(World* w, const LuoVec3* vertices, int32_t vertexCount, const uint32_t* indices, int32_t indexCount,
+                 LuoVec3 pos, LuoQuat rot, int motion, uint32_t layer, int sensor,
+                 float friction, float restitution, float mass, uint32_t entity) {
+    if (!w || !vertices || !indices || vertexCount < 3 || indexCount < 3 || indexCount % 3 != 0)
+        return Fail("Invalid mesh data");
+    if (!Valid(pos) || !Valid(rot) || motion < 0 || motion > 2 || layer > 31 ||
+        !Fin(friction) || friction < 0 || !Fin(restitution) || restitution < 0 || restitution > 1 ||
+        !Fin(mass) || mass <= 0) return Fail("Invalid body parameters");
+    TriangleList triangles;
+    const float big = std::numeric_limits<float>::max();
+    Vec3 lo(big, big, big), hi(-big, -big, -big);
+    for (int32_t i = 0; i < indexCount; i += 3) {
+        uint32_t a = indices[i], b = indices[i+1], c = indices[i+2];
+        if (a >= uint32_t(vertexCount) || b >= uint32_t(vertexCount) || c >= uint32_t(vertexCount) ||
+            !Valid(vertices[a]) || !Valid(vertices[b]) || !Valid(vertices[c])) return Fail("Invalid mesh triangle");
+        Vec3 va = V(vertices[a]), vb = V(vertices[b]), vc = V(vertices[c]);
+        if ((vb - va).Cross(vc - va).LengthSq() > 1e-12f) triangles.emplace_back(va, vb, vc);
+    }
+    if (triangles.empty()) return Fail("Mesh has no valid triangles");
+    for (int32_t i = 0; i < vertexCount; ++i) {
+        if (!Valid(vertices[i])) continue;
+        Vec3 v = V(vertices[i]);
+        lo = Vec3::sMin(lo, v);
+        hi = Vec3::sMax(hi, v);
+    }
+    MeshShapeSettings settings(triangles);
+    auto result = settings.Create();
+    if (result.HasError()) { LuoSetError(result.GetError().c_str()); return 0; }
+    // MeshShape has no analytic mass properties. For moving meshes use the
+    // mesh AABB as a solid-box inertia approximation scaled to the requested mass.
+    MassProperties props;
+    if (motion == 2) {
+        Vec3 size = Vec3::sMax(hi - lo, Vec3(1e-3f, 1e-3f, 1e-3f));
+        float volume = size.GetX() * size.GetY() * size.GetZ();
+        props.SetMassAndInertiaOfSolidBox(size, mass / volume);
+        props.mMass = mass;
+    }
+    return Add(w, result.Get(), pos, rot, motion, layer, sensor, friction, restitution, mass, entity,
+        motion == 2 ? &props : nullptr);
 }
 class QueryFilter final : public BodyFilter {
     uint32_t mask, ignore;
@@ -193,21 +240,13 @@ extern "C" uint32_t LUO_CALL LuoPhysicsAddCapsule(void* p, LuoVec3 pos, LuoQuat 
 }
 extern "C" uint32_t LUO_CALL LuoPhysicsAddMesh(void* p, const LuoVec3* vertices, int32_t vertexCount,
     const uint32_t* indices, int32_t indexCount, LuoVec3 pos, LuoQuat rot, uint32_t layer, int32_t sensor, uint32_t entity) {
-    if (!p || !vertices || !indices || vertexCount < 3 || indexCount < 3 || indexCount % 3 != 0)
-        return Fail("Invalid mesh data");
-    TriangleList triangles;
-    for (int32_t i = 0; i < indexCount; i += 3) {
-        uint32_t a = indices[i], b = indices[i+1], c = indices[i+2];
-        if (a >= uint32_t(vertexCount) || b >= uint32_t(vertexCount) || c >= uint32_t(vertexCount) ||
-            !Valid(vertices[a]) || !Valid(vertices[b]) || !Valid(vertices[c])) return Fail("Invalid mesh triangle");
-        Vec3 va = V(vertices[a]), vb = V(vertices[b]), vc = V(vertices[c]);
-        if ((vb - va).Cross(vc - va).LengthSq() > 1e-12f) triangles.emplace_back(va, vb, vc);
-    }
-    if (triangles.empty()) return Fail("Mesh has no valid triangles");
-    MeshShapeSettings settings(triangles);
-    auto result = settings.Create();
-    if (result.HasError()) { LuoSetError(result.GetError().c_str()); return 0; }
-    return Add(static_cast<World*>(p), result.Get(), pos, rot, 0, layer, sensor, .5f, 0, 1, entity);
+    return AddMesh(static_cast<World*>(p), vertices, vertexCount, indices, indexCount, pos, rot, 0, layer, sensor, .5f, 0, 1, entity);
+}
+extern "C" uint32_t LUO_CALL LuoPhysicsAddMeshEx(void* p, const LuoVec3* vertices, int32_t vertexCount,
+    const uint32_t* indices, int32_t indexCount, LuoVec3 pos, LuoQuat rot, int32_t motion, uint32_t layer,
+    int32_t sensor, float friction, float restitution, float mass, uint32_t entity) {
+    return AddMesh(static_cast<World*>(p), vertices, vertexCount, indices, indexCount, pos, rot, motion, layer, sensor,
+        friction, restitution, mass, entity);
 }
 extern "C" void LUO_CALL LuoPhysicsRemove(void* p, uint32_t h) {
     auto* w = static_cast<World*>(p);

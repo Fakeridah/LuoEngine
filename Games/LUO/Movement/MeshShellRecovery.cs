@@ -4,10 +4,11 @@ using Luo.Engine;
 namespace LUO.Game.Movement;
 
 // Unity's non-convex mesh recovery probes the six world axes with back faces
-// enabled. Static mesh vertices are stored in the same scaled body space as Jolt.
+// enabled. Static mesh vertices are stored in the same scaled body space as the
+// scene's rigid body; the pose comes from the scene object, never from Jolt.
 internal static class MeshShellRecovery
 {
-    internal sealed record Shell(Vector3[] Vertices, uint[] Indices);
+    internal sealed record Shell(Vector3[] Vertices, uint[] Indices, BodyPose Pose);
 
     private const float Skin = .001f;
     // ProjectSettings/DynamicsManager.asset uses a default contact offset of .01.
@@ -22,9 +23,11 @@ internal static class MeshShellRecovery
         foreach (var obj in objects)
         {
             if (obj.Collider is not { Kind: ShapeKind.Mesh, Motion: MotionKind.Static, Sensor: false,
-                MeshVertices: { } vertices, MeshIndices: { } indices }) continue;
+                MeshVertices: { } vertices, MeshIndices: { } indices } collider) continue;
+            // Collider origin matches the brush builder: position + rotated center offset.
+            Vector3 origin = obj.Position + Vector3.Transform(collider.Center * obj.Scale, obj.Rotation);
             shells.Add(obj.Id, new(vertices.Select(v => v * obj.Scale).ToArray(),
-                MeshTransform.IndicesForScale(indices, obj.Scale)));
+                MeshTransform.IndicesForScale(indices, obj.Scale), new BodyPose(origin, obj.Rotation)));
         }
         return shells;
     }
@@ -96,24 +99,28 @@ internal static class MeshShellRecovery
         return smallest;
     }
 
-    internal static bool TryRecover(IPhysicsWorld physics, IReadOnlyDictionary<uint, Shell> shells,
+    // poseWorld is null on the D33 brush path: the shell pose comes from the
+    // scene object, never from Jolt. Legacy callers without a brush world pass
+    // their physics world so live body poses remain visible.
+    internal static bool TryRecover(IPhysicsWorld? poseWorld, IReadOnlyDictionary<uint, Shell> shells,
         IReadOnlyList<PhysicsHit> overlaps, Vector3 feet, Vector3 up, Vector3 half,
         Func<Vector3, bool> isClear, out Vector3 recovered)
     {
         recovered = feet;
-        // Jolt measures both faces. Unity's penetration query misses back faces.
-        // Leave ordinary solid and front-face contacts to the normal recovery path.
+        // Brush planes are two-sided; Unity's penetration query misses back
+        // faces. Leave ordinary solid and front-face contacts to normal recovery.
         foreach (var hit in overlaps)
         {
             if (hit.Penetration <= ContactTolerance) continue;
             if (!shells.TryGetValue(hit.Entity, out var shell)) return false;
-            if (Penetration(shell, physics.GetPose(hit.Body), feet, up, half, out _, out bool backfacesOnly) <= 0 ||
+            BodyPose pose = poseWorld is null ? shell.Pose : poseWorld.GetPose(hit.Body);
+            if (Penetration(shell, pose, feet, up, half, out _, out bool backfacesOnly) <= 0 ||
                 !backfacesOnly) return false;
         }
         foreach (var hit in overlaps)
         {
             if (!shells.TryGetValue(hit.Entity, out var shell)) continue;
-            BodyPose pose = physics.GetPose(hit.Body);
+            BodyPose pose = poseWorld is null ? shell.Pose : poseWorld.GetPose(hit.Body);
             if (hit.Penetration > Skin &&
                 (Penetration(shell, pose, feet, up, half, out _, out bool backfacesOnly) <= 0 || !backfacesOnly)) continue;
             Vector3 candidate = feet;
