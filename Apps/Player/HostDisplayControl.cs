@@ -40,6 +40,8 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
     private int refresh;
     private bool exclusiveActive;
     private DisplayMode? desktopMode;
+    private DisplayResolution[] cachedResolutions = [];
+    private long resolutionsAt;
     private System.Windows.Forms.Timer? previewTimer;
     private long previewStarted;
     private TimeSpan previewTimeout;
@@ -98,6 +100,13 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
 
     private DisplayResolution[] AvailableResolutions()
     {
+        // The settings screen rebuilds its rows every frame and asks for
+        // capabilities several times; enumerating ~200 display modes through
+        // Win32 each time made the Display tab crawl. Cache for a second and
+        // invalidate on every applied mode change.
+        long now = Stopwatch.GetTimestamp();
+        if (cachedResolutions.Length > 0 && now - resolutionsAt < Stopwatch.Frequency * 1)
+            return cachedResolutions;
         var seen = new HashSet<(int, int, int)>();
         var list = new List<DisplayResolution>();
         for (int i = 0; i < 8192; i++)
@@ -113,7 +122,9 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
                 list.Add(new DisplayResolution((int)mode.Width, (int)mode.Height, (int)mode.Frequency, 1));
         }
         if (current.Resolution.IsValid && !list.Any(r => r.Equivalent(current.Resolution))) list.Add(current.Resolution);
-        return list.ToArray();
+        cachedResolutions = list.ToArray();
+        resolutionsAt = now;
+        return cachedResolutions;
     }
 
     public DisplayCapabilities Capabilities
@@ -137,7 +148,9 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
             if (!EnumDisplaySettingsW(device, i, ref mode)) break;
             if (mode.Width != width || mode.Height != height || mode.Frequency != hz || mode.BitsPerPixel < 32) continue;
             mode.Fields = DmPelsWidth | DmPelsHeight | DmDisplayFrequency | DmBitsPerPixel;
-            return ChangeDisplaySettingsExW(device, ref mode, IntPtr.Zero, CdsFullscreen, IntPtr.Zero) == DispChangeSuccessful;
+            if (ChangeDisplaySettingsExW(device, ref mode, IntPtr.Zero, CdsFullscreen, IntPtr.Zero) != DispChangeSuccessful) continue;
+            resolutionsAt = 0;
+            return true;
         }
         return false;
     }
@@ -146,6 +159,7 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
     {
         if (!exclusiveActive) return;
         exclusiveActive = false;
+        resolutionsAt = 0;
         if (desktopMode is { } dm)
         {
             dm.Fields = DmPelsWidth | DmPelsHeight | DmDisplayFrequency | DmBitsPerPixel;
