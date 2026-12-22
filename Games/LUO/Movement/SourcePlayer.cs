@@ -79,6 +79,8 @@ public sealed class SourcePlayer
     private SourceSurfaceData groundSurface = SourceSurfaceData.Default;
     private float lastGroundSpeedFactor = 1f;
     private readonly HashSet<uint> nonBrushEntities;
+    private readonly HashSet<uint> brushBodies;
+    private readonly SourceBrushWorld? brushWorld;
     private readonly Dictionary<uint, MeshShellRecovery.Shell> meshShells;
     private Vector3 ladderNormal, waterJumpVelocity;
     private long ladderEntered;
@@ -104,7 +106,8 @@ public sealed class SourcePlayer
 
     public SourcePlayer(IPhysicsWorld physics, Vector3 feet, Quaternion rotation,
         MovementMode mode = MovementMode.SimpleKz, IEnumerable<SceneObject>? environment = null,
-        PlayerCameraSettings? cameraSettings = null, LayerTagSettings? layerTags = null, int playerLayer = 0)
+        PlayerCameraSettings? cameraSettings = null, LayerTagSettings? layerTags = null, int playerLayer = 0,
+        IReadOnlyDictionary<uint, uint>? entityBodies = null)
     {
         if ((uint)playerLayer >= LayerTagSettings.LayerCount) throw new ArgumentOutOfRangeException(nameof(playerLayer));
         if (layerTags != null) layerTags.GetCollision(playerLayer, 0);
@@ -121,6 +124,23 @@ public sealed class SourcePlayer
             (o.Role == "ladder" || surfaces[o.Id].Climbable)).Select(o => o.Id).ToHashSet();
         nonBrushEntities = objects.Where(o => o.Collider?.Motion == MotionKind.Dynamic || o.Role is "player" or "enemy")
             .Select(o => o.Id).ToHashSet();
+        // D33: static world collision uses Source brush trace, not Jolt ShapeCast.
+        // Build the brush world only when the entity->body map is available; the
+        // map comes from GameContext.Bodies in the real game. Tests without the
+        // map keep the legacy Jolt path so existing contracts stay valid.
+        if (entityBodies is not null)
+        {
+            brushWorld = SourceBrushWorld.Create(objects, (uint)playerLayer, layerTags, entityBodies);
+            brushBodies = objects
+                .Where(o => o.Collider is { Motion: MotionKind.Static, Sensor: false, Kind: ShapeKind.Box or ShapeKind.Mesh })
+                .Select(o => entityBodies.TryGetValue(o.Id, out uint b) ? b : 0)
+                .Where(b => b != 0).ToHashSet();
+        }
+        else
+        {
+            brushWorld = null;
+            brushBodies = [];
+        }
         meshShells = MeshShellRecovery.Create(objects);
         Reset(feet, rotation);
     }
@@ -238,7 +258,7 @@ public sealed class SourcePlayer
         var up = Vector3.UnitY * (sign < 0 ? -1 : 1);
         Vector3 center = feet + up * (height * .5f);
         return Portals.Any ? Portals.IsHullClear(physics, center, Half(height), Skin, SolidMask) :
-            !physics.OverlapBox(center, Half(height), NoRotation, SolidMask).Any(h => h.Penetration > Skin);
+            !Overlap(center, Half(height)).Any(h => h.Penetration > Skin);
     }
 
     // GOKZ's TryDepenetrateHull uses up to four penetration corrections of at most 32 HU.
@@ -252,7 +272,7 @@ public sealed class SourcePlayer
         for (int i = 0; i < 4; i++)
         {
             if (IsClear(recovered, sign, crouched)) return true;
-            var hits = physics.OverlapBox(recovered + up * (height * .5f), Half(height), NoRotation, SolidMask);
+            var hits = Overlap(recovered + up * (height * .5f), Half(height));
             Vector3 push = Vector3.Zero;
             foreach (var hit in hits)
                 if (hit.Penetration > Skin && float.IsFinite(hit.Normal.LengthSquared()) && hit.Normal.LengthSquared() > 1e-8f)
@@ -343,7 +363,7 @@ public sealed class SourcePlayer
     private bool IsShellCandidateClear(Vector3 feet)
     {
         if (Portals.Any) return IsClear(feet, GravitySign, Crouched);
-        return !physics.OverlapBox(Center(feet, Height), Half(Height), NoRotation, SolidMask)
+        return !Overlap(Center(feet, Height), Half(Height))
             .Any(h => h.Penetration > MeshShellRecovery.ContactTolerance);
     }
 
@@ -355,7 +375,7 @@ public sealed class SourcePlayer
         if (meshShells.Count != 0)
         {
             Vector3 half = new(Radius, Height * .5f, Radius);
-            var overlaps = physics.OverlapBox(Center(Feet, Height), Half(Height), NoRotation, SolidMask);
+            var overlaps = Overlap(Center(Feet, Height), Half(Height));
             if (MeshShellRecovery.TryRecover(physics, meshShells, overlaps, Feet, Up, half,
                 IsShellCandidateClear, out var shellRecovered))
             {
@@ -510,9 +530,13 @@ public sealed class SourcePlayer
         if (jump)
         {
             hasWalkMovedSinceLastJump = false;
+            // GOKZ IsHitPerfJump: _landedThisTick = _landingTick == _movementTick-1.
+            // Landing is recorded within the tick (Land() sets lastLanding=Tick),
+            // so a jump in the SAME tick is NOT a perf. Require the landing to
+            // be exactly the previous tick (==1), not <=1.
             bool perf = lastLanding >= 0 && (Mode == MovementMode.SimpleKz
-                ? Tick - lastLanding <= 1 || (Tick - lastLanding <= 3 && Tick - lastJumpInput <= 3)
-                : Tick - lastLanding <= 1);
+                ? Tick - lastLanding == 1 || (Tick - lastLanding <= 3 && Tick - lastLanding >= 1 && Tick - lastJumpInput <= 3)
+                : Tick - lastLanding == 1);
             var horizontal = ProjectHorizontal(velocity);
             if (perf && Mode == MovementMode.SimpleKz)
             {
@@ -974,17 +998,37 @@ public sealed class SourcePlayer
     private Vector3 Center(Vector3 feet, float height) => feet + Up * (height * .5f);
     private bool CanOccupy(Vector3 feet, float height) =>
         Portals.Any ? Portals.IsHullClear(physics, Center(feet, height), Half(height), Skin, SolidMask) :
-            !physics.OverlapBox(Center(feet, height), Half(height), NoRotation, SolidMask).Any(h => h.Penetration > Skin);
+            !Overlap(Center(feet, height), Half(height)).Any(h => h.Penetration > Skin);
+
+    // D33 scope: STATIC TRACE is Source-native. Overlap (occupancy / spawn
+    // recovery / shallow-penetration correction) stays on Jolt because its
+    // contact-offset semantics keep a grounded hull from being reported as
+    // embedded; brush overlap has no equivalent tolerance and breaks spawn.
+    private IReadOnlyList<PhysicsHit> Overlap(Vector3 center, Vector3 half) =>
+        physics.OverlapBox(center, half, NoRotation, SolidMask);
 
     private PhysicsHit? Trace(Vector3 center, Vector3 half, Vector3 delta, bool brushOnly = false,
         bool standableOnly = false, uint ignoreBody = 0)
     {
         if (delta.LengthSquared() < 1e-12f) return null;
         PhysicsHit? nearest = null;
-        foreach (var raw in physics.SweepBoxAll(center, half, NoRotation, delta, mask: SolidMask, ignore: ignoreBody))
+
+        // D33: static geometry is resolved by Source brush trace. Jolt only
+        // supplies dynamic/non-brush bodies. Merge both into the same hit set so
+        // all portal / normal-recovery / standable filtering below still applies.
+        IEnumerable<PhysicsHit> candidates = physics.SweepBoxAll(center, half, NoRotation, delta, mask: SolidMask, ignore: ignoreBody);
+        if (brushWorld is not null)
+        {
+            candidates = candidates.Where(h => !brushBodies.Contains(h.Body));
+            candidates = candidates.Concat(brushWorld.SweepBoxAll(center, half, delta, SolidMask, ignoreBody));
+        }
+        foreach (var raw in candidates)
         {
             var hit = raw;
-            if (hit.Fraction > 1e-5f && hit.Penetration <= Skin * 2)
+            // Source brush hits already carry the exact brush plane normal; the
+            // Jolt convex-sweep normal recovery below must not rewrite them.
+            bool isBrushHit = brushBodies.Contains(hit.Body);
+            if (!isBrushHit && hit.Fraction > 1e-5f && hit.Penetration <= Skin * 2)
             {
                 // Convex sweep separating axes can deviate from the contacted face.
                 // Confirm a nearby face on the same body before using its plane.
@@ -1011,7 +1055,7 @@ public sealed class SourcePlayer
                 if (hit.Penetration <= Skin * 2)
                 {
                     // Recover the contact plane when a shallow cast reports the opposite cast direction.
-                    foreach (var contact in physics.OverlapBox(center, half + new Vector3(Skin * 2), NoRotation, SolidMask))
+                    foreach (var contact in Overlap(center, half + new Vector3(Skin * 2)))
                     {
                         if (contact.Body != hit.Body) continue;
                         hit = hit with { Normal = contact.Normal };
@@ -1120,7 +1164,7 @@ public sealed class SourcePlayer
     {
         Vector3 center = Center(feet, Height), half = Half(Height);
         return Portals.Any ? !Portals.IsHullClear(physics, center, half, Skin, SolidMask) :
-            physics.OverlapBox(center, half, NoRotation, SolidMask).Any(h => h.Penetration > Skin);
+            Overlap(center, half).Any(h => h.Penetration > Skin);
     }
 
     private bool ValidMovementTrace(Vector3 start, Vector3 end, float fraction, PhysicsHit hit)

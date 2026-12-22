@@ -165,7 +165,7 @@ public sealed partial class LuoGameModule : IGameModule
         Records = new(current.Id, Read(context, "luo.runrecords.v1." + current.Id, new RunRecordData()), playerFeatures.MaximumRecords);
         var spawn = SessionSpawn(context.Level);
         player = new SourcePlayer(context.Physics, spawn.Position, spawn.Rotation, settings.Mode, context.Level.Objects,
-            layerTags: context.LayerTags, playerLayer: PlayerLayer(context));
+            layerTags: context.LayerTags, playerLayer: PlayerLayer(context), entityBodies: context.Bodies);
         if (!TrySessionSpawn(context.Level, player, out var clearSpawn))
             throw new InvalidDataException("关卡起点被占用：" + current.Id);
         if (clearSpawn.Position != spawn.Position || clearSpawn.Rotation != spawn.Rotation)
@@ -1037,7 +1037,7 @@ public sealed partial class LuoGameModule : IGameModule
         finishedBeforeReplay = finished; pausedBeforeReplay = context.Paused;
         liveBeforeReplay = player;
         player = new SourcePlayer(context.Physics, player.Feet, player.ViewRotation, player.Mode, context.Level.Objects,
-            layerTags: context.LayerTags, playerLayer: PlayerLayer(context));
+            layerTags: context.LayerTags, playerLayer: PlayerLayer(context), entityBodies: context.Bodies);
         playback = data; replayIndex = 0; manualRecording = false;
         screen = Screen.Play; finished = false; SetPaused(context, false); context.Overlay.Clear();
         Emit("replay-start", current.Id);
