@@ -44,6 +44,25 @@ static class Program
             Check(MathF.Abs(p.HorizontalSpeedHu - 250) < .2f, "ground wish-speed limit");
             Check(p.Feet.Z > 3, "forward motion");
         });
+        Run(name + " KZTimer W+A+D ground prestrafe cap", () =>
+        {
+            using var world = create(); Floor(world);
+            var p = new SourcePlayer(world, Vector3.Zero, Quaternion.Identity, MovementMode.KzTimer);
+            float peak = 0;
+            for (int i = 0; i < 1200; i++)
+            {
+                // W+A+D: merged Move.X cancels to 0, but both strafe keys are down.
+                var input = new InputState
+                {
+                    Move = new Vector2(0, 1), Look = new Vector2(.02f, 0),
+                    MoveForwardHeld = true, MoveLeftHeld = true, MoveRightHeld = true
+                };
+                p.Step(input, Dt);
+                peak = MathF.Max(peak, p.HorizontalSpeedHu);
+            }
+            Console.WriteLine($"  tick={p.Tick} peak={peak:F2} HU/s pre={p.PrestrafeMultiplier:F4} grounded={p.Grounded}");
+            Check(peak > 250f && peak <= 276.5f, $"prestrafe cap {peak:F2}");
+        });
         Run(name + " Source duck walk and analog acceleration", () =>
         {
             using var world = create(); Floor(world);

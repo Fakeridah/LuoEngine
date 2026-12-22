@@ -359,6 +359,7 @@ public sealed partial class LuoGameModule : IGameModule
 
     public void Update(GameContext context, float dt)
     {
+        TrackFrameRate(dt);
         UpdateDisplayPreview(context, dt);
         if (screen == Screen.Main && float.IsFinite(dt) && dt >= 0) HomeMenu.Tick(dt);
         if (float.IsFinite(dt) && dt > 0) jumpHudRemaining = MathF.Max(0, jumpHudRemaining - dt);
@@ -1409,6 +1410,7 @@ public sealed partial class LuoGameModule : IGameModule
         // Keep navigation metadata available to text-only hosts without adding
         // it to the original in-game HUD.
         if (current != null) HudLine(context, CatalogLabel(current));
+        if (fpsDisplay > 0) SupplementalHudLine(context, $"FPS {fpsDisplay:0}", false);
         if (current?.Id == PortalLabLevel) SupplementalHudLine(context, "穿过墙面开口，转身可返回");
         if (settings.ShowCenterPanel && current != null && LevelSessionPolicy.Timer(current, activeSession, settings))
         {
