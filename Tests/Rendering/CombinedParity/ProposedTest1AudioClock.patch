@@ -1,0 +1,142 @@
+diff --git a/Games/LUO/Test1DiagnosticModule.cs b/Games/LUO/Test1DiagnosticModule.cs
+--- a/Games/LUO/Test1DiagnosticModule.cs
++++ b/Games/LUO/Test1DiagnosticModule.cs
+@@ -59,6 +59,18 @@
+     private readonly Manifest manifest = ReadManifest();
+     private readonly Func<double> unscaledSeconds;
+     private double scaledTime, videoTime, videoEpoch;
++    private double audioAnchorClock, audioAnchorSeconds;
++    private bool audioClock, audioClockLost;
++    private AudioVoicePosition lastPosition;
++
++    private static bool ValidPosition(AudioVoicePosition p, bool loop) =>
++        p.SampleRate > 0 && p.FrameCount > 0 && p.Loop == loop;
++
++    private static double PositionSeconds(AudioVoicePosition p) {
++        ulong frames = p.Loop ? p.FramesPlayed % (ulong)p.FrameCount :
++            Math.Min(p.FramesPlayed, (ulong)p.FrameCount);
++        return (double)frames / p.SampleRate;
++    }
+ 
+     public Test1DiagnosticModule() : this(() =>
+         (double)System.Diagnostics.Stopwatch.GetTimestamp() / System.Diagnostics.Stopwatch.Frequency) { }
+@@ -109,7 +121,6 @@
+                 manifest.Video.AspectRatioMode != 2 || manifest.Video.TimeUpdateMode != 2 ||
+                 manifest.Video.AudioOutputMode != 2 || manifest.Video.PlaybackSpeed != 1)
+                 throw new NotSupportedException("Unsupported Test1 video settings.");
+-            context.Rendering.Videos.Add(new(VideoName, path, manifest.Video.Loop) { NonBlocking = true });
+             context.Rendering.Main.CameraBackground = new(VideoName, manifest.Video.TargetCameraAlpha, Fit: SceneCameraBackgroundFit.FitHorizontally);
+             playing = true;
+             try
+@@ -135,6 +146,18 @@
+             Shutdown(context);
+             throw new InvalidOperationException("Invalid unscaled clock.");
+         }
++        audioClock = audioClockLost = false;
++        if (playing)
++        {
++            audioClock = voice != 0 && context.Audio.TryGetVoicePosition(voice, out lastPosition) &&
++                ValidPosition(lastPosition, manifest.Video.Loop);
++            audioAnchorClock = videoEpoch;
++            audioAnchorSeconds = audioClock ? PositionSeconds(lastPosition) : 0;
++            videoTime = audioAnchorSeconds;
++            string path = "Diagnostics/Test1/" + manifest.Video.Asset.Path;
++            // With a voice clock, the video must hold its final frame until the audio loops.
++            context.Rendering.Videos.Add(new(VideoName, path, audioClock ? false : manifest.Video.Loop) { NonBlocking = true });
++        }
+     }
+ 
+     public void FixedUpdate(GameContext context, InputState input, float dt)
+@@ -147,8 +170,39 @@
+         if (!float.IsFinite(dt) || dt < 0) return;
+         if (playing)
+         {
+-            double elapsed = unscaledSeconds() - videoEpoch;
+-            if (double.IsFinite(elapsed) && elapsed >= 0) videoTime = Math.Max(videoTime, elapsed);
++            double now = unscaledSeconds();
++            if (audioClock && !audioClockLost)
++            {
++                if (context.Audio.TryGetVoicePosition(voice, out var position) &&
++                    ValidPosition(position, manifest.Video.Loop) &&
++                    position.SampleRate == lastPosition.SampleRate && position.FrameCount == lastPosition.FrameCount &&
++                    position.FramesPlayed >= lastPosition.FramesPlayed)
++                {
++                    lastPosition = position;
++                    videoTime = PositionSeconds(position);
++                    if (double.IsFinite(now) && now >= audioAnchorClock)
++                    {
++                        audioAnchorClock = now;
++                        audioAnchorSeconds = videoTime;
++                    }
++                }
++                else
++                {
++                    audioClockLost = true;
++                    context.Log("Test1 audio position unavailable; continuing with the unscaled clock.");
++                }
++            }
++            if (audioClock && audioClockLost && double.IsFinite(now) && now >= audioAnchorClock)
++            {
++                double seconds = audioAnchorSeconds + (now - audioAnchorClock);
++                double duration = (double)lastPosition.FrameCount / lastPosition.SampleRate;
++                videoTime = manifest.Video.Loop ? seconds % duration : Math.Min(seconds, duration);
++            }
++            else if (!audioClock)
++            {
++                double elapsed = now - videoEpoch;
++                if (double.IsFinite(elapsed) && elapsed >= 0) videoTime = Math.Max(videoTime, elapsed);
++            }
+         }
+         if (!context.Paused) scaledTime += dt;
+         context.Rendering.VideoTimeSeconds = videoTime;
+diff --git a/Tests/Gameplay/BridgeParity/Test1Probe.cs.template b/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
+--- a/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
++++ b/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
+@@ -60,6 +60,34 @@
+ module.Shutdown(context);
+ Check(audio.Stopped && audio.Unloaded && context.Rendering.Videos.Count == 0 &&
+     context.Rendering.Main.SurfaceEffects.Count == 0, "cleanup");
++
++// Source sample positions govern both loops, including the audio-only tail.
++unscaled = 200;
++audio.OnPlay = null;
++audio.Position = new AudioVoicePosition(0, 48000, 480256, true);
++module.Initialize(context);
++Check(context.Rendering.Videos.Count == 1 && !context.Rendering.Videos[0].Loop &&
++    context.Rendering.Videos[0].NonBlocking, "audio-clock video holds tail");
++void Sample(ulong frames, double now, double expected, string label)
++{
++    audio.Position = new AudioVoicePosition(frames, 48000, 480256, true);
++    unscaled = now;
++    module.Update(context, 0);
++    Check(Math.Abs(context.Rendering.VideoTimeSeconds - expected) < 1e-8, label);
++}
++Sample(24000, 200.02, .5, "sample clock follows audio");
++module.Command(context, "pause");
++Sample(480255, 200.03, 480255.0 / 48000, "audio tail while paused");
++Sample(480256, 200.04, 0, "audio loop boundary");
++Sample(480256UL * 100 + 12000, 201, .25, "audio clock after 100 loops");
++audio.Position = null;
++unscaled = 201.25;
++module.Update(context, 0);
++Check(Math.Abs(context.Rendering.VideoTimeSeconds - .5) < 1e-8, "clock loss preserves phase");
++unscaled += 480256.0 / 48000;
++module.Update(context, 0);
++Check(Math.Abs(context.Rendering.VideoTimeSeconds - .5) < 1e-8, "fallback loops at audio duration");
++module.Shutdown(context);
+ Console.WriteLine("Test1 bridge producer checks passed");
+ 
+ sealed class EmptyStore : ISaveStore
+@@ -72,6 +100,12 @@
+     public string Loaded = "";
+     public bool Looped, Stopped, Unloaded;
+     public Action? OnPlay;
++    public AudioVoicePosition? Position;
++    public bool TryGetVoicePosition(uint voice, out AudioVoicePosition position)
++    {
++        position = Position.GetValueOrDefault();
++        return voice == 2 && Position.HasValue;
++    }
+     public uint Load(string asset) { Loaded = asset; return 1; }
+     public void Unload(uint sound) { Unloaded = sound == 1; }
+     public uint Play(uint sound, float volume = 1, bool loop = false, Vector3? position = null,

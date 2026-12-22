@@ -1,0 +1,75 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+public static class LuoFirstLevelMaterialAudit
+{
+    [Serializable] class Slot { public string property; public bool present; public Vector2 scale,offset; }
+    [Serializable] class Surface
+    {
+        public string shaderFamily;
+        public bool hasBaseColor;
+        public Color baseColorLinear;
+        public float metallic,smoothness;
+        public Slot[] slots;
+    }
+    [Serializable] class Item { public string name; public Surface[] surfaces; }
+    [Serializable] class Report { public string unityVersion; public Item[] objects; }
+    static readonly string[] Slots={"_BaseMap","_MainTex","_BumpMap","_MetallicGlossMap","_OcclusionMap","_EmissionMap"};
+    static float Float(Material m,string key) => m.HasProperty(key)?m.GetFloat(key):0;
+    static Surface ReadMaterial(Material m)
+    {
+        string shader=m.shader!=null?m.shader.name:"";
+        string family=shader=="Universal Render Pipeline/Lit"?"URP-Lit":
+            shader.StartsWith("GLTFUtility/URP/Standard",StringComparison.Ordinal)?"GLTF-Standard":"other";
+        string colorKey=m.HasProperty("_BaseColor")?"_BaseColor":"_Color";
+        bool has=m.HasProperty(colorKey); Color color=has?m.GetColor(colorKey):Color.white;
+        var slots=new List<Slot>();
+        foreach(string key in Slots)
+            if(m.HasProperty(key))
+                slots.Add(new Slot {property=key,present=m.GetTexture(key)!=null,
+                    scale=m.GetTextureScale(key),offset=m.GetTextureOffset(key)});
+        return new Surface {shaderFamily=family,hasBaseColor=has,baseColorLinear=color.linear,
+            metallic=Float(m,"_Metallic"),smoothness=Float(m,"_Smoothness"),slots=slots.ToArray()};
+    }
+    static string Arg(string name)
+    {
+        var args=Environment.GetCommandLineArgs(); int i=Array.IndexOf(args,name);
+        if(i<0 || i+1>=args.Length) throw new ArgumentException(name);
+        return args[i+1];
+    }
+    public static void Run()
+    {
+        try { Capture(); EditorApplication.Exit(0); }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+    static void Capture()
+    {
+        string root=Path.GetFullPath(Path.Combine(Application.dataPath,".."));
+        if(!Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode ||
+            File.ReadAllText(Path.Combine(root,".luo-reference-sandbox")).Trim()!="LUO_REFERENCE_SANDBOX_V1" ||
+            string.Equals(root,@"D:\Unity\LUO",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("An isolated edit-mode sandbox is required.");
+        string output=Path.GetFullPath(Arg("-luoMaterialOutput"));
+        if(File.Exists(output)) throw new IOException("Output exists.");
+        var scene=EditorSceneManager.OpenScene("Assets/_Recovery/0.unity",OpenSceneMode.Single);
+        string[] names={"Cube","Cube (1)","Cube (2)","Cube (3)","Cube (4)","Cube (5)","Cube (6)","Plane","Plane (1)"};
+        var items=new List<Item>();
+        foreach(string name in names)
+        {
+            var go=Array.Find(scene.GetRootGameObjects(),o=>o.name==name);
+            var renderer=go!=null?go.GetComponent<Renderer>():null;
+            if(renderer==null) throw new InvalidOperationException("A static surface is missing.");
+            var surfaces=new List<Surface>();
+            foreach(var material in renderer.sharedMaterials) if(material!=null) surfaces.Add(ReadMaterial(material));
+            items.Add(new Item {name=name,surfaces=surfaces.ToArray()});
+        }
+        File.WriteAllText(output,JsonUtility.ToJson(new Report {unityVersion=Application.unityVersion,
+            objects=items.ToArray()},true));
+    }
+}
+#endif

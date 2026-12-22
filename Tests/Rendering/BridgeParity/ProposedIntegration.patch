@@ -1,0 +1,231 @@
+--- a/Engine/Native/include/luo_api.h
++++ b/Engine/Native/include/luo_api.h
+@@ -96,6 +96,22 @@
+ LUO_API int32_t LUO_CALL LuoRendererSetPostProcess(void* renderer, const LuoPostSettings* settings);
+ LUO_API int32_t LUO_CALL LuoRendererDrawDecal(void* renderer, const LuoDecal* decal);
+ LUO_API int32_t LUO_CALL LuoRendererDrawOverlay(void* renderer, const LuoDraw* draw, const LuoFrame* view);
++/* Optional rendering features. Calls use the rendering thread. */
++typedef struct {
++    LuoVec4 rect;    // x, y, width, height in normalized target coordinates
++    LuoVec4 uv;      // u, v, width, height; negative extents flip the image
++    LuoVec4 color;   // linear RGBA, straight alpha
++    uint32_t texture; // image handle, or zero for a solid color
++} LuoScreenSprite;
++LUO_API int32_t LUO_CALL LuoRendererSetAmbientProbe(void* renderer, const LuoVec3* coefficients, int32_t count);
++LUO_API int32_t LUO_CALL LuoRendererSetFastApproximateAntialiasing(void* renderer, int32_t enabled);
++LUO_API int32_t LUO_CALL LuoRendererSetDithering(void* renderer, int32_t enabled);
++LUO_API int32_t LUO_CALL LuoRendererSetBloomFilter(void* renderer, int32_t filter);
++LUO_API int32_t LUO_CALL LuoRendererDrawScreenSprite(void* renderer, const LuoScreenSprite* sprite);
++LUO_API int32_t LUO_CALL LuoRendererDrawScreenSpriteGradient(
++    void* renderer, const LuoScreenSprite* sprite, const LuoVec4* opacity);
++LUO_API int32_t LUO_CALL LuoRendererDrawScreenSpriteClipped(
++    void* renderer, const LuoScreenSprite* sprite, const LuoVec4* opacity, const LuoVec4* clip);
+ /* Physics positions are shape centers. Motion 0 static, 1 kinematic, 2 dynamic.
+    Layer is 0..31. Entity is a caller-owned ID. Body handles are 0 on failure.
+    Box half extents and capsule cylinder half-height are in world units.
+--- a/Engine/Native/src/renderer_ambient_probe.h
++++ b/Engine/Native/src/renderer_ambient_probe.h
+@@ -1,13 +1,2 @@
+-// Optional quadratic world-space ambient irradiance probe.
+ #pragma once
+ #include "luo_api.h"
+-#ifdef __cplusplus
+-extern "C" {
+-#endif
+-// Nine linear RGB coefficients, ordered x, y, z, 1, xy, yz, zz, zx, xx-yy.
+-// A null pointer and count zero restore the frame's constant ambient light.
+-// When enabled, the probe replaces diffuse environment lighting. Specular IBL remains active.
+-LUO_API int32_t LUO_CALL LuoRendererSetAmbientProbe(void* renderer, const LuoVec3* coefficients, int32_t count);
+-#ifdef __cplusplus
+-}
+-#endif
+--- a/Engine/Native/src/renderer_fxaa.h
++++ b/Engine/Native/src/renderer_fxaa.h
+@@ -1,10 +1,2 @@
+ #pragma once
+ #include "luo_api.h"
+-#ifdef __cplusplus
+-extern "C" {
+-#endif
+-// 0 disables FXAA, 1 enables the final image pass. Change between frames.
+-LUO_API int32_t LUO_CALL LuoRendererSetFastApproximateAntialiasing(void* renderer, int32_t enabled);
+-#ifdef __cplusplus
+-}
+-#endif
+--- a/Engine/Native/src/renderer_dithering.h
++++ b/Engine/Native/src/renderer_dithering.h
+@@ -1,10 +1,2 @@
+ #pragma once
+ #include "luo_api.h"
+-#ifdef __cplusplus
+-extern "C" {
+-#endif
+-// 0 disables final-output dithering, 1 enables it. Change between frames.
+-LUO_API int32_t LUO_CALL LuoRendererSetDithering(void* renderer, int32_t enabled);
+-#ifdef __cplusplus
+-}
+-#endif
+--- a/Engine/Native/src/renderer_bloom.h
++++ b/Engine/Native/src/renderer_bloom.h
+@@ -1,11 +1,2 @@
+-// Optional bloom filter selection. Existing callers keep the source-alpha filter.
+ #pragma once
+ #include "luo_api.h"
+-#ifdef __cplusplus
+-extern "C" {
+-#endif
+-// 0 = source-alpha filter, 1 = URP Gaussian bloom with gamma-space threshold.
+-LUO_API int32_t LUO_CALL LuoRendererSetBloomFilter(void* renderer, int32_t filter);
+-#ifdef __cplusplus
+-}
+-#endif
+--- a/Engine/Native/src/renderer_sprites.h
++++ b/Engine/Native/src/renderer_sprites.h
+@@ -1,26 +1,2 @@
+-// Straight-alpha screen-space sprites. Coordinates use a top-left origin.
+ #pragma once
+ #include "luo_api.h"
+-
+-typedef struct {
+-    LuoVec4 rect;    // x, y, width, height in normalized target coordinates
+-    LuoVec4 uv;      // u, v, width, height; negative extents flip the image
+-    LuoVec4 color;   // linear RGBA, straight alpha
+-    uint32_t texture; // image handle, or zero for a solid color
+-} LuoScreenSprite;
+-
+-#ifdef __cplusplus
+-extern "C" {
+-#endif
+-// Queue during Begin/End. Sprites are drawn in submission order after scene post-processing.
+-LUO_API int32_t LUO_CALL LuoRendererDrawScreenSprite(void* renderer, const LuoScreenSprite* sprite);
+-// Opacity order is top-left, top-right, bottom-left, bottom-right. Values are 0..1.
+-LUO_API int32_t LUO_CALL LuoRendererDrawScreenSpriteGradient(
+-    void* renderer, const LuoScreenSprite* sprite, const LuoVec4* opacity);
+-// Clip is a normalized target rectangle with positive dimensions. Opacity uses
+-// the same corner order as LuoRendererDrawScreenSpriteGradient.
+-LUO_API int32_t LUO_CALL LuoRendererDrawScreenSpriteClipped(
+-    void* renderer, const LuoScreenSprite* sprite, const LuoVec4* opacity, const LuoVec4* clip);
+-#ifdef __cplusplus
+-}
+-#endif
+--- a/Engine/Managed/Luo.Engine/RenderContracts.cs
++++ b/Engine/Managed/Luo.Engine/RenderContracts.cs
+@@ -13,9 +13,26 @@
+ public readonly record struct SceneDecal(Matrix4x4 WorldToLocal, Vector4 Color, string? Texture = null);
+ public sealed record SceneOverlay(SceneObject Object, CameraState Camera, bool Unlit = false);
+ public readonly record struct ScenePostProcess(float Exposure = 0, float BloomIntensity = 0,
+-    float BloomThreshold = 1, float Vignette = 0, bool ToneMapping = false);
++    float BloomThreshold = 1, float Vignette = 0, bool ToneMapping = false)
++{
++    public bool FastApproximateAntialiasing { get; init; }
++    public bool Dithering { get; init; }
++    public SceneBloomFilter BloomFilter { get; init; }
++}
++public enum SceneBloomFilter { SourceAlpha=0, UrpGaussian=1 }
++public sealed record SceneScreenSprite(Vector4 Rect,Vector4 Color,string? Texture=null,Vector4? Uv=null,
++    Vector2? DesignSize=null,Vector4? CornerOpacity=null,bool FadeOutsideDesign=false,Vector4? ClipRect=null);
++public enum SceneScreenTextAlign { Near=0, Center=1, Far=2 }
++public enum SceneScreenTextLayout { Default=0, Typographic=1, Midline=2 }
++public sealed record SceneScreenText(string Text,Vector4 Rect,Vector4 Color,float FontSize,string? FontFile=null,
++    string FontFamily="Segoe UI",bool Bold=false,SceneScreenTextAlign Horizontal=SceneScreenTextAlign.Near,
++    SceneScreenTextAlign Vertical=SceneScreenTextAlign.Center,Vector2? DesignSize=null,
++    float BaselineOffsetEm=0,SceneScreenTextLayout Layout=SceneScreenTextLayout.Default,Vector4? ClipRect=null);
+ public sealed class SceneRenderFeatures
+ {
++    public Vector3[]? AmbientProbe { get; set; }
++    public List<SceneScreenSprite> ScreenSprites { get; } = new();
++    public List<SceneScreenText> ScreenTexts { get; } = new();
+     public HashSet<uint> HiddenObjects { get; } = new();
+     public HashSet<uint> UnlitObjects { get; } = new();
+     public HashSet<uint> NonShadowCasters { get; } = new();
+@@ -24,10 +41,12 @@
+     public void Clear()
+     {
+         HiddenObjects.Clear(); UnlitObjects.Clear(); NonShadowCasters.Clear(); Decals.Clear(); Overlays.Clear();
++        AmbientProbe=null; ScreenSprites.Clear(); ScreenTexts.Clear();
+     }
+ }
+ public sealed class SceneRenderView
+ {
++    public bool MatchMainViewportAspect { get; set; }
+     public string Target { get; set; } = "";
+     public CameraState Camera { get; set; } = new();
+     public LevelData? Level { get; set; }
+--- a/Engine/Managed/Luo.Engine/Contracts.cs
++++ b/Engine/Managed/Luo.Engine/Contracts.cs
+@@ -112,6 +112,7 @@
+     // Local +Z is forward, +Y is up.
+     public Quaternion Rotation { get; set; } = Quaternion.Identity;
+     public float VerticalFov { get; set; } = 74f;
++    public float? OrthographicSize { get; set; }
+     public float Near { get; set; } = .01f;
+     public float Far { get; set; } = 1000f;
+ }
+--- a/Apps/Player/RendererBridge.cs
++++ b/Apps/Player/RendererBridge.cs
+@@ -48,7 +48,7 @@
+     {
+         if (currentPost == settings) return;
+         renderer.SetPostProcess(settings is { } p
+-            ? new PostSettings(p.Exposure, p.BloomIntensity, p.BloomThreshold, p.Vignette, p.ToneMapping)
++            ? new PostSettings(p.Exposure, p.BloomIntensity, p.BloomThreshold, p.Vignette, p.ToneMapping, (BloomFilter)p.BloomFilter, p.FastApproximateAntialiasing, p.Dithering)
+             : null);
+         currentPost = settings;
+     }
+@@ -82,11 +82,16 @@
+             currentLights = lights;
+         }
+     }
+-    private static RenderOptions Options(SceneRenderFeatures features) => new()
++    private static RenderOptions Options(SceneRenderFeatures features, bool matchMainViewportAspect=false, float? orthographicSize=null) => new()
+     {
++        MatchMainViewportAspect=matchMainViewportAspect,
++        OrthographicSize=orthographicSize,
++        AmbientProbe=features.AmbientProbe,
++        ScreenSprites=features.ScreenSprites.Select(s=>new ScreenSprite(s.Rect,s.Color,s.Texture,s.Uv,s.DesignSize,s.CornerOpacity,s.FadeOutsideDesign,s.ClipRect)).ToArray(),
++        ScreenTexts=features.ScreenTexts.Select(t=>new ScreenText(t.Text,t.Rect,t.Color,t.FontSize,t.FontFile,t.FontFamily,t.Bold,(ScreenTextAlign)t.Horizontal,(ScreenTextAlign)t.Vertical,t.DesignSize,t.BaselineOffsetEm,(ScreenTextLayout)t.Layout,t.ClipRect)).ToArray(),
+         UnlitObjects = features.UnlitObjects, NonShadowCasters = features.NonShadowCasters,
+         Decals = features.Decals.Select(d => new ProjectedDecal(d.WorldToLocal, d.Color, d.Texture)).ToArray(),
+-        Overlays = features.Overlays.Select(o => new OverlayObject(o.Object, o.Camera, o.Unlit)).ToArray()
++        Overlays = features.Overlays.Select(o => new OverlayObject(o.Object, o.Camera, o.Unlit, o.Camera.OrthographicSize)).ToArray()
+     };
+     private static LevelData Filter(LevelData level, SceneRenderFeatures features, bool suppressAmbient = false)
+     {
+@@ -110,10 +115,10 @@
+                 throw new InvalidDataException("Unknown render target: " + view.Target);
+             Post(view.PostProcess);
+             renderer.RenderView(Filter(view.Level ?? context.Level, view.Features, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), view.Camera, root,
+-                target.Id, view.ClipPlane, Options(view.Features));
++                target.Id, view.ClipPlane, Options(view.Features,view.MatchMainViewportAspect,view.Camera.OrthographicSize));
+         }
+         Post(plan.PostProcess);
+-        renderer.RenderView(Filter(context.Level, plan.Main, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), context.Camera, root, 0, plan.MainClipPlane, Options(plan.Main));
++        renderer.RenderView(Filter(context.Level, plan.Main, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), context.Camera, root, 0, plan.MainClipPlane, Options(plan.Main,orthographicSize:context.Camera.OrthographicSize));
+         renderer.Present();
+     }
+     public void Dispose() => renderer.Dispose();
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -30,5 +30,22 @@
+ target_link_libraries(LuoNative PRIVATE Jolt::Jolt xaudio2 ole32 mfplat mfreadwrite mfuuid)
+ if(EXISTS "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer.cpp")
+     target_sources(LuoNative PRIVATE Engine/Native/src/renderer.cpp)
++    # Track renderer includes for localized MSVC dependency output.
++    set_property(SOURCE Engine/Native/src/renderer.cpp APPEND PROPERTY OBJECT_DEPENDS
++        "${PROJECT_SOURCE_DIR}/Engine/Native/include/luo_api.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/luo_error.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/exr_texture.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/third_party/TinyEXR/tinyexr.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/third_party/TinyEXR/miniz.c"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/third_party/TinyEXR/miniz.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_ambient_probe.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_bloom.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_blue_noise.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_dithering.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_extensions.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_fxaa.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_samples.h"
++        "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_sprites.h"
++    )
+     target_link_libraries(LuoNative PRIVATE d3d11 dxgi d3dcompiler user32 gdi32)
+ endif()

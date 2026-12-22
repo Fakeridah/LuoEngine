@@ -1,0 +1,313 @@
+// Generated adapter. SOURCE_TYPES and SOURCE_METHODS are replaced verbatim.
+using System.Collections;
+using LUO.Game.Gameplay;
+
+// SOURCE_TYPES
+
+public record struct Vector3(float x, float y, float z)
+{
+    public static Vector3 zero => new(0, 0, 0);
+    public static Vector3 up => new(0, 1, 0);
+    public static Vector3 down => new(0, -1, 0);
+    public static Vector3 ProjectOnPlane(Vector3 a, Vector3 n)
+    {
+        float d = n.x*n.x + n.y*n.y + n.z*n.z;
+        if (d < 1e-12f) return a;
+        float t = (a.x*n.x + a.y*n.y + a.z*n.z) / d;
+        return new(a.x-t*n.x, a.y-t*n.y, a.z-t*n.z);
+    }
+}
+public record struct Quaternion(float x, float y, float z, float w)
+{
+    public static Quaternion Euler(float x, float y, float z) => new(x, y, z, 1);
+    public static Quaternion identity => new(0, 0, 0, 1);
+}
+public sealed class Transform
+{
+    public Vector3 position, localPosition, eulerAngles;
+    public Quaternion rotation = Quaternion.identity;
+    public void SetPositionAndRotation(Vector3 p, Quaternion r) { position = p; rotation = r; }
+    public Vector3 TransformPoint(Vector3 p) => new(position.x+p.x, position.y+p.y, position.z+p.z);
+}
+sealed class MoveData
+{
+    public bool antiBhop, antiCheckpoint, antiPause, antiJumpstats, grounded = true,
+        climbingLadder, gameCodeMovedPlayer;
+    public int bhopTeleportTriggerCount;
+    public float lastTeleportTriggerTouchTime = float.NegativeInfinity, reverseGravity = 1;
+    public Vector3 Velocity, Origin, ladderNormal;
+    public Transform groundTransform;
+}
+sealed class LZM
+{
+    public static LZM Player;
+    public readonly MoveData MoveData = new();
+    public readonly Transform transform = new();
+    public bool MoveEnabled = true, GokzGrounded = true;
+    public Vector3 _startPosition;
+    public Quaternion _startRotation = Quaternion.identity;
+    public T GetComponentInChildren<T>() where T : class => null;
+    public void ResetGoKzMovementState() {}
+}
+sealed class PlayerAiming
+{
+    public Vector3 realRotation;
+    public static Vector3 WrapViewAngles(Vector3 a) => a;
+}
+sealed class GokzZone
+{
+    public GokzZoneType ZoneType;
+    public int Course, Checkpoint;
+    public GokzTeleportType TeleportType;
+    public Transform TeleportDestination;
+    public float TeleportDelay;
+    public bool RelativeDestination, UseDestinationAngles = true, ResetVelocity = true;
+}
+static class Mathf
+{
+    public static int Max(int a, int b) => Math.Max(a, b);
+    public static int Clamp(int value, int min, int max) => Math.Clamp(value, min, max);
+}
+static class Time { public static float unscaledTime; }
+static class SourceMovementCore { public static float EffectiveTickInterval; }
+static class Physics { public static void SyncTransforms() {} }
+sealed class WaitForSeconds { public WaitForSeconds(float delay) {} }
+class MonoBehaviour
+{
+    protected static T FindFirstObjectByType<T>() where T : class => null;
+    protected void StartCoroutine(IEnumerator routine) =>
+        throw new InvalidOperationException("Delayed teleports require a Unity scheduler");
+}
+sealed class Reference : MonoBehaviour
+{
+    const float BhopNoCheckpointTime = .15f;
+    GokzMode mode = GokzMode.KzTimer;
+    LZM player = new();
+    public bool autoStartOnStartZone = true;
+    GokzRunState runState = GokzRunState.Stopped;
+    float runTime;
+    int currentCourse, currentCheckpoint, teleportCount;
+    bool runValid = true, _moveEnabledBeforePause;
+    GokzSaveLocation saveLocation;
+    readonly List<GokzCheckpoint> checkpoints = new();
+    event Action<GokzMode> ModeChanged;
+    event Action RunStarted, RunPaused, RunResumed, RunStopped;
+    event Action<GokzRunResult> RunFinished;
+    event Action<int, int> CheckpointReached;
+    event Action<GokzCheckpoint> CheckpointMade;
+    event Action<GokzSaveLocation> Teleported, SaveLocationChanged;
+    public Reference() { LZM.Player = player; }
+    public LZM Player => player;
+    public GokzRunState State => runState;
+    public float Seconds => runTime;
+    public int Course => currentCourse;
+    public int Checkpoint => currentCheckpoint;
+    public int Teleports => teleportCount;
+    public bool Valid => runValid;
+    public bool Saved => saveLocation.valid;
+    public int ManualCount => checkpoints.Count;
+    public void Step(float dt)
+    {
+        Time.unscaledTime += dt;
+        SourceMovementCore.EffectiveTickInterval = dt;
+        FixedUpdate();
+    }
+    public void Enter(GokzZone zone) => HandleZone(zone, player);
+    public void Exit(GokzZone zone) => HandleZoneExit(zone, player);
+
+// SOURCE_METHODS
+}
+
+// Models only the game calls that manage RunClock and its checkpoint metadata.
+// Actual player motion, collision and scene event ordering are tested separately.
+sealed class Candidate
+{
+    public readonly RunClock Clock = new();
+    readonly List<int> manual = new();
+    (int course, int checkpoint)? saved;
+    public bool AutoStart = true, Grounded = true, Ladder, AntiPause, AntiCheckpoint;
+    public int BhopCount;
+    float lockout;
+    public bool Saved => saved.HasValue;
+    public int ManualCount => manual.Count;
+    public bool CanMake => (Grounded || Ladder) && lockout <= 0 && BhopCount == 0 &&
+        (Clock.State != RunState.Running || !AntiCheckpoint);
+    public void Start(int course) { Clock.Start(course); manual.Clear(); }
+    public void Reset() { Clock.Reset(); manual.Clear(); saved = null; }
+    public void Step(float dt) { Clock.Tick(dt); lockout = MathF.Max(0, lockout - dt); }
+    public void Pause() => Clock.Pause(AntiPause);
+    public void Resume() => Clock.Resume();
+    public void Stop() => Clock.Stop();
+    public void Invalidate() => Clock.Invalidate();
+    public void Save() => saved = (Clock.Course, Clock.Checkpoint);
+    public bool Load()
+    {
+        if (saved is not { } s) return false;
+        Clock.RestoreCourse(s.course, s.checkpoint);
+        Clock.Teleported();
+        return true;
+    }
+    public bool Make()
+    {
+        if (!CanMake) return false;
+        manual.Add(Clock.Course);
+        Clock.RestoreCourse(Clock.Course, manual.Count);
+        return true;
+    }
+    public bool TeleportCheckpoint(int target = -1)
+    {
+        if (manual.Count == 0) return false;
+        target = target < 0 ? (Clock.Checkpoint > 0 ? Clock.Checkpoint : manual.Count) : target;
+        target = Math.Clamp(target, 1, manual.Count);
+        Clock.RestoreCourse(manual[target-1], target);
+        Clock.Teleported();
+        return true;
+    }
+    public bool Previous() => manual.Count > 0 && Clock.Checkpoint > 1 &&
+        TeleportCheckpoint(Clock.Checkpoint - 1);
+    public bool Next() => manual.Count > 0 && Clock.Checkpoint < manual.Count &&
+        TeleportCheckpoint(Clock.Checkpoint + 1);
+    public void ReturnToStart() { Clock.RestoreCourse(Clock.Course, 0); Clock.Teleported(); }
+    public void Restart() => Start(Clock.Course);
+    public void Enter(GokzZone z)
+    {
+        Clock.EnterZone(z.Course);
+        switch (z.ZoneType)
+        {
+            case GokzZoneType.Start: case GokzZoneType.StartButton:
+                if (AutoStart) Start(z.Course); break;
+            case GokzZoneType.End: case GokzZoneType.EndButton: Clock.Finish(); break;
+            case GokzZoneType.Stop: Clock.Stop(); break;
+            case GokzZoneType.Checkpoint: Clock.CheckpointReached(z.Checkpoint); break;
+            case GokzZoneType.Reset: Reset(); break;
+            case GokzZoneType.AntiPause: AntiPause = true; break;
+            case GokzZoneType.AntiCheckpoint: AntiCheckpoint = true; break;
+            case GokzZoneType.Teleport:
+                lockout = .15f;
+                if (z.TeleportType != GokzTeleportType.Normal) BhopCount++;
+                if (z.TeleportDestination != null) Clock.Teleported();
+                break;
+        }
+    }
+    public void Exit(GokzZone z)
+    {
+        switch (z.ZoneType)
+        {
+            case GokzZoneType.AntiPause: AntiPause = false; break;
+            case GokzZoneType.AntiCheckpoint: AntiCheckpoint = false; break;
+            case GokzZoneType.Teleport:
+                if (z.TeleportType != GokzTeleportType.Normal) BhopCount = Math.Max(0, BhopCount-1);
+                break;
+        }
+    }
+}
+
+static class Program
+{
+    static void Main()
+    {
+        try { Run(); }
+        catch (Exception error) { Console.Error.WriteLine(error.Message); Environment.ExitCode = 1; }
+    }
+    static void Run()
+    {
+        var r = new Reference();
+        var c = new Candidate();
+        int count = 0;
+        var history = new Queue<string>();
+        void Check(string action)
+        {
+            // Ground and ladder contacts are scripted inputs to this clock test.
+            r.Player.GokzGrounded = r.Player.MoveData.grounded = c.Grounded;
+            r.Player.MoveData.climbingLadder = c.Ladder;
+            count++;
+            history.Enqueue(action);
+            if (history.Count > 12) history.Dequeue();
+            var x = c.Clock;
+            if ((int)r.State != (int)x.State || (double)r.Seconds != x.Seconds ||
+                r.Course != x.Course || r.Checkpoint != x.Checkpoint ||
+                r.Teleports != x.Teleports || r.Valid != x.Valid ||
+                r.Saved != c.Saved || r.ManualCount != c.ManualCount ||
+                r.CanMakeCheckpoint != c.CanMake)
+                throw new Exception($"step {count}: {string.Join(", ", history)}\n" +
+                    $"source {r.State} {r.Seconds:R} {r.Course}/{r.Checkpoint} " +
+                    $"tp={r.Teleports} valid={r.Valid} save={r.Saved} manual={r.ManualCount} can={r.CanMakeCheckpoint}\n" +
+                    $"clock  {x.State} {x.Seconds:R} {x.Course}/{x.Checkpoint} " +
+                    $"tp={x.Teleports} valid={x.Valid} save={c.Saved} manual={c.ManualCount} can={c.CanMake}");
+        }
+        void Enter(GokzZone z) { r.Enter(z); c.Enter(z); Check($"enter {z.ZoneType} {z.Course}/{z.Checkpoint}"); }
+        void Exit(GokzZone z) { r.Exit(z); c.Exit(z); Check($"exit {z.ZoneType}"); }
+        void Step(float dt) { r.Step(dt); c.Step(dt); Check($"tick {dt:R}"); }
+        void Start(int course) { r.StartRun(course); c.Start(course); Check($"start {course}"); }
+        void Reset() { r.ResetRun(); c.Reset(); Check("reset"); }
+        void Same(bool a, bool b, string action)
+        {
+            if (a != b) throw new Exception($"{action} result {a} != {b}");
+            Check(action);
+        }
+        Start(4);
+        Step(1f/128);
+        Enter(new() { ZoneType = GokzZoneType.Checkpoint, Course = -7, Checkpoint = 9 });
+        Reset();
+        Start(-2);
+        r.SaveCurrentLocation(); c.Save(); Check("save");
+        Enter(new() { ZoneType = GokzZoneType.Checkpoint, Course = -3, Checkpoint = 4 });
+        Same(r.TeleportToSavedLocation(), c.Load(), "load");
+        var pause = new GokzZone { ZoneType = GokzZoneType.AntiPause, Course = 2 };
+        Enter(pause); r.PauseRun(); c.Pause(); Check("restricted pause");
+        Exit(pause); r.PauseRun(); c.Pause(); Check("pause");
+        Step(1f/128); r.ResumeRun(); c.Resume(); Check("resume");
+        var teleport = new GokzZone { ZoneType = GokzZoneType.Teleport, Course = 3,
+            TeleportType = GokzTeleportType.SingleBhop, TeleportDestination = new Transform() };
+        Enter(teleport); Step(1f/128); Exit(teleport);
+        for (int i = 0; i < 20; i++) Step(1f/128);
+        Same(r.MakeCheckpoint(), c.Make(), "make");
+        Same(r.ReturnToStart(), StartResult(c), "return start");
+        Same(r.TeleportToCheckpoint(), c.TeleportCheckpoint(), "checkpoint load");
+        Same(r.RestartRun(), RestartResult(c), "restart");
+
+        // Exercise the source's float timer accumulation with a smooth time scale.
+        Start(1);
+        for (int i = 0; i < 12000; i++) Step(.6f / 128);
+
+        var random = new Random(72913);
+        for (int i = 0; i < 30000; i++)
+        {
+            int course = random.Next(-3, 8), checkpoint = random.Next(-2, 12);
+            switch (random.Next(22))
+            {
+                case 0: Start(course); break;
+                case 1: Reset(); break;
+                case 2: r.PauseRun(); c.Pause(); Check("pause"); break;
+                case 3: r.ResumeRun(); c.Resume(); Check("resume"); break;
+                case 4: r.StopRun(); c.Stop(); Check("stop"); break;
+                case 5: r.InvalidateRun(); c.Invalidate(); Check("invalidate"); break;
+                case 6: r.SaveCurrentLocation(); c.Save(); Check("save"); break;
+                case 7: Same(r.TeleportToSavedLocation(), c.Load(), "load"); break;
+                case 8: Same(r.MakeCheckpoint(), c.Make(), "make"); break;
+                case 9: Same(r.TeleportToCheckpoint(), c.TeleportCheckpoint(), "checkpoint load"); break;
+                case 10: Same(r.PreviousCheckpoint(), c.Previous(), "previous"); break;
+                case 11: Same(r.NextCheckpoint(), c.Next(), "next"); break;
+                case 12: Same(r.ReturnToStart(), StartResult(c), "return start"); break;
+                case 13: Same(r.RestartRun(), RestartResult(c), "restart"); break;
+                case 14:
+                    r.Player.GokzGrounded = r.Player.MoveData.grounded = c.Grounded = random.Next(2) == 0;
+                    r.Player.MoveData.climbingLadder = c.Ladder = random.Next(3) == 0;
+                    Check("ground/ladder"); break;
+                case 15:
+                    r.autoStartOnStartZone = c.AutoStart = random.Next(2) == 0;
+                    Check("autostart"); break;
+                case 16:
+                    var z = new GokzZone { ZoneType = (GokzZoneType)random.Next(13),
+                        Course = course, Checkpoint = checkpoint,
+                        TeleportType = (GokzTeleportType)random.Next(4),
+                        TeleportDestination = random.Next(2) == 0 ? new Transform() : null };
+                    Enter(z); Exit(z); break;
+                default: Step(random.Next(2) == 0 ? 1f/128 : 1f/64); break;
+            }
+        }
+        Console.WriteLine($"Run clock source comparison passed {count} transitions.");
+    }
+    static bool StartResult(Candidate c) { c.ReturnToStart(); return true; }
+    static bool RestartResult(Candidate c) { c.Restart(); return true; }
+}

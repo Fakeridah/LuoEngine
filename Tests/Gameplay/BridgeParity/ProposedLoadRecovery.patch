@@ -1,0 +1,213 @@
+diff --git a/Engine/Managed/Luo.Runtime/GameSession.cs b/Engine/Managed/Luo.Runtime/GameSession.cs
+--- a/Engine/Managed/Luo.Runtime/GameSession.cs
++++ b/Engine/Managed/Luo.Runtime/GameSession.cs
+@@ -28,42 +28,82 @@
+         moduleType = project.LoadModule();
+         Load(initialLevel ?? project.Data.EntryLevel);
+     }
++    private string? loadError;
++
+     private void Load(string id)
+     {
+-        // Read and validate the new scene before releasing the current one.
+         LevelData level = project.ReadLevel(id);
+-        ReleaseLevel();
+         var world = new NativePhysicsWorld();
++        AudioSystem? levelAudio = null;
++        IGameModule? next = null;
++        GameContext? ctx = null;
++        bool initializing = false, committed = false, requestedExit = false;
++        string? requestedLevel = null;
+         try
+         {
+             var bodies = new Dictionary<uint, uint>();
+             foreach (var obj in level.Objects)
+                 if (obj.Collider is { Kind: not ShapeKind.None } collider)
+                     bodies.Add(obj.Id, world.AddBody(collider, obj.Position, obj.Rotation, obj.Scale, obj.Id));
+-            var next = (IGameModule)Activator.CreateInstance(moduleType)!;
+-            var levelAudio = new AudioSystem(project.Root);
+-            var ctx = new GameContext
++            next = (IGameModule)Activator.CreateInstance(moduleType)!;
++            levelAudio = new AudioSystem(project.Root);
++            ctx = new GameContext
+             {
+                 Physics = world, Audio = levelAudio, Level = level, Bodies = bodies, Saves = saves, Log = log,
+-                RequestLevel = levelId => pendingLevel = levelId,
+-                RequestExit = () => ExitRequested = true
++                RequestLevel = levelId =>
++                {
++                    if (!committed) requestedLevel = levelId;
++                    else if (ReferenceEquals(context, ctx)) pendingLevel = levelId;
++                },
++                RequestExit = () =>
++                {
++                    if (!committed) requestedExit = true;
++                    else if (ReferenceEquals(context, ctx)) ExitRequested = true;
++                }
+             };
+-            physics = world; audio = levelAudio; module = next; context = ctx;
++            initializing = true;
+             next.Initialize(ctx);
+-            log("Loaded level " + id);
+         }
+         catch
+         {
+-            if (physics == world) ReleaseLevel(); else world.Dispose();
++            if (initializing && next != null && ctx != null)
++            {
++                try { next.Shutdown(ctx); }
++                catch (Exception cleanup) { log("Failed level shutdown: " + cleanup); }
++            }
++            try { levelAudio?.Dispose(); } finally { world.Dispose(); }
+             throw;
+         }
++
++        try { ReleaseLevel(); }
++        catch (Exception cleanup) { log("Previous level shutdown: " + cleanup); }
++        physics = world; audio = levelAudio; module = next; context = ctx;
++        committed = true;
++        pendingLevel = requestedLevel;
++        if (requestedExit) ExitRequested = true;
++        log("Loaded level " + id);
+     }
++
+     public bool ApplyPendingLevel()
+     {
+         if (pendingLevel == null) return false;
+         string id = pendingLevel; pendingLevel = null;
+-        Load(id); return true;
++        try { Load(id); return true; }
++        catch (Exception ex) when (context != null)
++        {
++            loadError = "Unable to load level " + id + ": " + ex.Message;
++            log(ex.ToString());
++            return false;
++        }
+     }
++
++    public string? TakeLoadError()
++    {
++        string? error = loadError;
++        loadError = null;
++        return error;
++    }
++
+     public void PausedInput(InputState input)
+     {
+         if (Context.Paused && !ExitRequested) module!.PausedInput(Context, input);
+@@ -95,8 +135,11 @@
+     public void Command(string command) => module!.Command(Context, command);
+     private void ReleaseLevel()
+     {
+-        try { if (module != null && context != null) module.Shutdown(context); }
+-        finally { audio?.Dispose(); audio = null; physics?.Dispose(); physics = null; module = null; context = null; }
++        var oldModule = module; var oldContext = context;
++        var oldAudio = audio; var oldPhysics = physics;
++        module = null; context = null; audio = null; physics = null;
++        try { if (oldModule != null && oldContext != null) oldModule.Shutdown(oldContext); }
++        finally { try { oldAudio?.Dispose(); } finally { oldPhysics?.Dispose(); } }
+     }
+     public void Dispose() => ReleaseLevel();
+ }
+diff --git a/Apps/Player/PlayerForm.cs b/Apps/Player/PlayerForm.cs
+--- a/Apps/Player/PlayerForm.cs
++++ b/Apps/Player/PlayerForm.cs
+@@ -160,6 +160,13 @@
+         {
+             accumulator = 0; pressed.Clear(); mouseLook = Vector2.Zero;
+             menuSignature = "";
++        }
++        if (game.TakeLoadError() is { } loadError)
++        {
++            accumulator = 0; pressed.Clear(); mouseLook = Vector2.Zero;
++            ReleaseMouse();
++            MessageBox.Show(this, loadError, "LuoEngine", MessageBoxButtons.OK, MessageBoxIcon.Error);
++            last = clock.Elapsed.TotalSeconds;
+         }
+         if (game.ExitRequested) { Close(); return; }
+         UpdateUi(game.Context);
+diff --git a/Tests/Gameplay/Program.cs b/Tests/Gameplay/Program.cs
+--- a/Tests/Gameplay/Program.cs
++++ b/Tests/Gameplay/Program.cs
+@@ -1981,6 +1981,50 @@
+         using var end = new Fixture(() => new BoxTestWorld(), new MemoryStore(), level);
+         end.Game.Command(end.Context, "next");
+         Check(end.Requested == LuoGameModule.MenuLevel, "last level did not return to menu");
++    }
++
++    private static void LoadRecoveryFlow()
++    {
++        string parent = Path.GetFullPath(Path.GetTempPath());
++        string root = Path.GetFullPath(Path.Combine(parent, "LuoLoadRecovery-" + Guid.NewGuid().ToString("N")));
++        Check(root.StartsWith(Path.TrimEndingDirectorySeparator(parent) + Path.DirectorySeparatorChar,
++            StringComparison.OrdinalIgnoreCase), "temporary fixture path");
++        Directory.CreateDirectory(root);
++        try
++        {
++            void Write<T>(string name, T value) => File.WriteAllText(Path.Combine(root, name),
++                JsonSerializer.Serialize(value, LuoJson.Options));
++            var project = new ProjectData
++            {
++                ProjectId = "load-recovery-test", Name = "Load recovery",
++                ModuleType = typeof(LoadRecoveryModule).AssemblyQualifiedName!, EntryLevel = "one",
++                Levels = new() { ["one"] = "one.json", ["bad"] = "bad.json", ["two"] = "two.json" }
++            };
++            Write("test.luoproject", project);
++            foreach (string id in new[] { "one", "bad", "two" })
++                Write(id + ".json", new LevelData { Id = id });
++            LoadRecoveryModule.Shutdowns.Clear(); LoadRecoveryModule.Steps = 0;
++            using (var session = new Luo.Runtime.GameSession(
++                Luo.Runtime.ProjectFile.Open(Path.Combine(root, "test.luoproject")), saves: new MemoryStore(), log: _ => {}))
++            {
++                var original = session.Context;
++                original.RequestLevel("missing");
++                Check(!session.ApplyPendingLevel() && session.TakeLoadError() != null &&
++                    session.TakeLoadError() == null && ReferenceEquals(session.Context, original), "missing level recovery");
++                original.RequestLevel("bad");
++                Check(!session.ApplyPendingLevel() && session.TakeLoadError() != null &&
++                    ReferenceEquals(session.Context, original) && !session.ExitRequested, "initialization recovery");
++                Check(!session.ApplyPendingLevel() && LoadRecoveryModule.Shutdowns.SequenceEqual(new[] { "bad" }),
++                    "failed initialization cleanup and callbacks");
++                session.FixedUpdate(new InputState(), Dt);
++                Check(LoadRecoveryModule.Steps == 1, "old level remains usable");
++                original.RequestLevel("two");
++                Check(session.ApplyPendingLevel() && session.Context.Level.Id == "two" &&
++                    session.TakeLoadError() == null, "subsequent transition");
++            }
++            Check(LoadRecoveryModule.Shutdowns.SequenceEqual(new[] { "bad", "one", "two" }), "level shutdown order");
++        }
++        finally { Directory.Delete(root, true); }
+     }
+ 
+     private static void HostFlowTest()
+@@ -3501,6 +3545,7 @@
+             ZoneSuite("Jolt", () => new NativePhysicsWorld());
+             Run("Jolt exported checkpoint entry route", EntrySceneTest);
+             Run("Jolt exported Test_A route", RealSceneTest);
++            Run("Jolt level load failure recovery", LoadRecoveryFlow);
+             Run("Jolt host A to C and menu, three rounds", HostFlowTest);
+             Run("Jolt portal lab host flow", PortalLabHostTest);
+             Run("Jolt disk checkpoint across sessions", DiskResumeTest);
+@@ -3509,3 +3554,22 @@
+         return failed == 0 ? 0 : 1;
+     }
+ }
++
++public sealed class LoadRecoveryModule : IGameModule
++{
++    public static readonly List<string> Shutdowns = new();
++    public static int Steps;
++    public void Initialize(GameContext context)
++    {
++        if (context.Level.Id == "bad")
++        {
++            context.RequestLevel("unwanted");
++            context.RequestExit();
++            throw new InvalidOperationException("Deliberate initialization failure");
++        }
++    }
++    public void FixedUpdate(GameContext context, InputState input, float dt) => Steps++;
++    public void Update(GameContext context, float dt) { }
++    public void Command(GameContext context, string command) { }
++    public void Shutdown(GameContext context) => Shutdowns.Add(context.Level.Id);
++}

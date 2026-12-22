@@ -1,0 +1,202 @@
+{
+  "formatVersion": 1,
+  "scope": "direct saved scene behaviours and exported trigger mapping",
+  "runtimeVerified": false,
+  "scripts": {
+    "Assets/Ridah/GameFramework/LuoLevelRuntime.cs": {
+      "kind": "runtime",
+      "sourceSha256": "617bbd41dee708b84ad4ba067f78566b084746bd135dd3a4422a85e42dd11498",
+      "sourceMembers": [
+        "Start",
+        "RestoreStart",
+        "RestoreCheckpoint"
+      ],
+      "targets": [
+        {
+          "file": "LuoGameModule.cs",
+          "method": "Initialize"
+        },
+        {
+          "file": "LuoGameModule.cs",
+          "method": "RestoreLevelAnchor"
+        },
+        {
+          "file": "LuoGameModule.Entry.cs",
+          "method": "SessionSpawn"
+        }
+      ]
+    },
+    "Assets/Ridah/GameFramework/LuoSpawnPoint.cs": {
+      "kind": "spawn",
+      "sourceSha256": "cf9ea76a7013488599b2b56b06eb9018812d347f60df58b1366364919910b98e",
+      "sourceMembers": [
+        "PointId"
+      ],
+      "targets": [
+        {
+          "file": "LuoGameModule.Entry.cs",
+          "method": "SessionSpawn"
+        }
+      ]
+    },
+    "Assets/Ridah/GameFramework/LuoCheckpointAnchor.cs": {
+      "kind": "checkpoint",
+      "sourceSha256": "e8918d1d175b73f503a0805af0e8b02ef599966c6a56c97499425295afed7857",
+      "sourceMembers": [
+        "OnTriggerEnter",
+        "CheckpointId"
+      ],
+      "targets": [
+        {
+          "file": "LuoGameModule.cs",
+          "method": "CheckTriggers"
+        },
+        {
+          "file": "LuoGameModule.cs",
+          "method": "RestoreLevelAnchor"
+        }
+      ]
+    },
+    "Assets/Ridah/GameFramework/LuoFinishTrigger.cs": {
+      "kind": "finish",
+      "sourceSha256": "7610b2bb8a8bc590d97141606332e7ca23d2f605739d4251c1ed6518e179eb1b",
+      "sourceMembers": [
+        "OnTriggerEnter"
+      ],
+      "targets": [
+        {
+          "file": "LuoGameModule.cs",
+          "method": "CheckTriggers"
+        },
+        {
+          "file": "LuoGameModule.cs",
+          "method": "Complete"
+        }
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "source": "Assets/Ridah/GameFramework/Scenes/Test_A.unity",
+      "sourceSha256": "065c351717865ce6cbb56b20fd3a9f5236f801509bdf838c07990efb8828a9c7",
+      "levelId": "test.coordinate.start",
+      "exportSha256": "ee9b29563c233cf5e58f3cc4763fa135d8215dcb8cd498e5a3038d4659e976ec",
+      "activeCounts": {
+        "runtime": 1,
+        "spawn": 1,
+        "finish": 1,
+        "checkpoint": 1
+      },
+      "behaviours": [
+        {
+          "object": "Checkpoint Trigger",
+          "gameObjectFileId": 1826139859,
+          "kind": "checkpoint",
+          "source": "Assets/Ridah/GameFramework/LuoCheckpointAnchor.cs",
+          "activeAndEnabled": true,
+          "exportedEntityId": 1975053541,
+          "checkpointId": "checkpoint-a"
+        },
+        {
+          "object": "Finish Trigger · walk through",
+          "gameObjectFileId": 1504557246,
+          "kind": "finish",
+          "source": "Assets/Ridah/GameFramework/LuoFinishTrigger.cs",
+          "activeAndEnabled": true,
+          "exportedEntityId": 561017957
+        },
+        {
+          "object": "Level Runtime",
+          "gameObjectFileId": 75627695,
+          "kind": "runtime",
+          "source": "Assets/Ridah/GameFramework/LuoLevelRuntime.cs",
+          "activeAndEnabled": true
+        },
+        {
+          "object": "Spawn · start",
+          "gameObjectFileId": 1254287731,
+          "kind": "spawn",
+          "source": "Assets/Ridah/GameFramework/LuoSpawnPoint.cs",
+          "activeAndEnabled": true,
+          "pointId": "start"
+        }
+      ]
+    },
+    {
+      "source": "Assets/Ridah/GameFramework/Scenes/Test_B.unity",
+      "sourceSha256": "4a09fd9fcc5b13ca578b1ae8357eca51ae7895d8afbf6cbd28190320b2dbf067",
+      "levelId": "test.coordinate.checkpoint",
+      "exportSha256": "e68bb7d6c29c18299f3b1ef05b54b6b29c7a57021a675940d1b34c39422b2012",
+      "activeCounts": {
+        "runtime": 1,
+        "spawn": 1,
+        "finish": 1
+      },
+      "behaviours": [
+        {
+          "object": "Finish Trigger · walk through",
+          "gameObjectFileId": 608089108,
+          "kind": "finish",
+          "source": "Assets/Ridah/GameFramework/LuoFinishTrigger.cs",
+          "activeAndEnabled": true,
+          "exportedEntityId": 1539080427
+        },
+        {
+          "object": "Level Runtime",
+          "gameObjectFileId": 270214052,
+          "kind": "runtime",
+          "source": "Assets/Ridah/GameFramework/LuoLevelRuntime.cs",
+          "activeAndEnabled": true
+        },
+        {
+          "object": "Spawn · start",
+          "gameObjectFileId": 431234742,
+          "kind": "spawn",
+          "source": "Assets/Ridah/GameFramework/LuoSpawnPoint.cs",
+          "activeAndEnabled": true,
+          "pointId": "start"
+        }
+      ]
+    },
+    {
+      "source": "Assets/Ridah/GameFramework/Scenes/Test_C.unity",
+      "sourceSha256": "bd2a8e5ff47fe636772678c91a9e51582c496ad9897306a074d288ff772cba5b",
+      "levelId": "test.progress.finish",
+      "exportSha256": "fe3bb88968f6dfafbbe55cf42c88f1ecd58f293c3d3de45c81df678f9175c665",
+      "activeCounts": {
+        "runtime": 1,
+        "spawn": 1,
+        "finish": 1
+      },
+      "behaviours": [
+        {
+          "object": "Finish Trigger · walk through",
+          "gameObjectFileId": 608089108,
+          "kind": "finish",
+          "source": "Assets/Ridah/GameFramework/LuoFinishTrigger.cs",
+          "activeAndEnabled": true,
+          "exportedEntityId": 2586992427
+        },
+        {
+          "object": "Level Runtime",
+          "gameObjectFileId": 270214052,
+          "kind": "runtime",
+          "source": "Assets/Ridah/GameFramework/LuoLevelRuntime.cs",
+          "activeAndEnabled": true
+        },
+        {
+          "object": "Spawn · start",
+          "gameObjectFileId": 431234742,
+          "kind": "spawn",
+          "source": "Assets/Ridah/GameFramework/LuoSpawnPoint.cs",
+          "activeAndEnabled": true,
+          "pointId": "start"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "The player prefab is handled by scene-scope-audit.json.",
+    "Runtime creation, reflection, event order and Unity physics are not verified."
+  ]
+}

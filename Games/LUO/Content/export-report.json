@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "materialBaseColorEncoding": "linear RGB decoded once from Unity sRGB; alpha unchanged",
+  "emissionEncoding": "Unity serialized RGB unchanged; current test materials have zero emission",
+  "lightColorEncoding": "sRGB RGB decoded once to linear; intensity unchanged",
+  "catalogSha256": "9fe883db16ebbd78bd49dfef18db28f4731d0e486642d83aa5a7936f62a458b1",
+  "playerPrefabSha256": "1e37714480649b4fb3005cd51e6d499e0288d7093ddbb87d5f47ef40a8baa6e9",
+  "tagManagerSha256": "899273060cba217aad291d416ff695ec8ef83a8490130526d86523b31b935c8b",
+  "dynamicsManagerSha256": "55db629c978867d7a4737f2cdcf36608654b43f13d97d1d7c38da764d7c1200a",
+  "scenes": [
+    {
+      "source": "Assets/Ridah/GameFramework/Scenes/Test_A.unity",
+      "sha256": "065c351717865ce6cbb56b20fd3a9f5236f801509bdf838c07990efb8828a9c7",
+      "levelId": "test.coordinate.start",
+      "counts": {
+        "renderers": 7,
+        "sensorBox": 2,
+        "solidBox": 6,
+        "solidCapsule": 1
+      }
+    },
+    {
+      "source": "Assets/Ridah/GameFramework/Scenes/Test_B.unity",
+      "sha256": "4a09fd9fcc5b13ca578b1ae8357eca51ae7895d8afbf6cbd28190320b2dbf067",
+      "levelId": "test.coordinate.checkpoint",
+      "counts": {
+        "renderers": 6,
+        "sensorBox": 1,
+        "solidBox": 6
+      }
+    },
+    {
+      "source": "Assets/Ridah/GameFramework/Scenes/Test_C.unity",
+      "sha256": "bd2a8e5ff47fe636772678c91a9e51582c496ad9897306a074d288ff772cba5b",
+      "levelId": "test.progress.finish",
+      "counts": {
+        "renderers": 6,
+        "sensorBox": 1,
+        "solidBox": 6
+      }
+    }
+  ],
+  "limitations": [
+    "Saved root-level test scenes only; menu artwork is not exported.",
+    "Test scene sky and ambient probe are supplied by the game module.",
+    "Player prefab internals are represented by the game module."
+  ]
+}

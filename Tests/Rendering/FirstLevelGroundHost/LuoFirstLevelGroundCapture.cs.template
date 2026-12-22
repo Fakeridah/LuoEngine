@@ -1,0 +1,108 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+public static class LuoFirstLevelGroundCapture
+{
+    [Serializable] class Pose { public Vector3 position; }
+    [Serializable] class Surface
+    {
+        public string shader;
+        public bool hasBaseColor,hasColor,hasBaseMap,hasMainTexture;
+        public Color baseColor,baseColorLinear,color,colorLinear;
+        public int renderQueue;
+        public float metallic,smoothness,surface,cull,receiveShadows;
+    }
+    [Serializable] class Directional
+    {
+        public Color color,colorLinear;
+        public float intensity;
+        public Vector3 direction;
+        public string shadows;
+    }
+    [Serializable] class Result
+    {
+        public Vector3 point,normal;
+        public int lightmapIndex,realtimeLightmapIndex;
+        public string lightProbeUsage,reflectionProbeUsage,ambientMode;
+        public bool hasPropertyBlock;
+        public float ambientIntensity,reflectionIntensity;
+        public Color ambientSky,ambientEquator,ambientGround,probeUp;
+        public Surface[] surfaces;
+        public Directional[] directionalLights;
+    }
+    static string Arg(string name)
+    {
+        var args=Environment.GetCommandLineArgs(); int i=Array.IndexOf(args,name);
+        if(i<0 || i+1>=args.Length) throw new ArgumentException(name);
+        return args[i+1];
+    }
+    public static void Run()
+    {
+        try { Capture(); EditorApplication.Exit(0); }
+        catch(Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+    static void Capture()
+    {
+        string root=Path.GetFullPath(Path.Combine(Application.dataPath,".."));
+        if(!Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode ||
+            File.ReadAllText(Path.Combine(root,".luo-reference-sandbox")).Trim()!="LUO_REFERENCE_SANDBOX_V1" ||
+            string.Equals(root,@"D:\Unity\LUO",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("An isolated edit-mode sandbox is required.");
+        string output=Path.GetFullPath(Arg("-luoGroundOutput"));
+        if(File.Exists(output)) throw new IOException("Output exists.");
+        var pose=JsonUtility.FromJson<Pose>(File.ReadAllText(Arg("-luoGroundPose")));
+        var scene=EditorSceneManager.OpenScene("Assets/_Recovery/0.unity",OpenSceneMode.Single);
+        var ground=Array.Find(scene.GetRootGameObjects(),o=>o.name=="Cube" &&
+            (o.transform.position-new Vector3(3.30417f,0,3.65273f)).sqrMagnitude<.001f &&
+            (o.transform.localScale-new Vector3(100,1,100)).sqrMagnitude<.001f);
+        if(ground==null || (ground.transform.position-new Vector3(3.30417f,0,3.65273f)).sqrMagnitude>.001f ||
+            (ground.transform.localScale-new Vector3(100,1,100)).sqrMagnitude>.001f)
+            throw new InvalidOperationException("The serialized ground transform differs.");
+        var renderer=ground.GetComponent<Renderer>();
+        if(renderer==null) throw new InvalidOperationException("Ground renderer missing.");
+        Vector3 point=ground.transform.position;
+        var surfaces=new List<Surface>();
+        foreach(var material in renderer.sharedMaterials)
+        {
+            if(material==null) continue;
+            bool bc=material.HasProperty("_BaseColor"), col=material.HasProperty("_Color");
+            Color b=bc?material.GetColor("_BaseColor"):Color.white;
+            Color c=col?material.GetColor("_Color"):Color.white;
+            surfaces.Add(new Surface {shader=material.shader!=null?material.shader.name:"missing",
+                hasBaseColor=bc,hasColor=col,baseColor=b,baseColorLinear=b.linear,color=c,colorLinear=c.linear,
+                hasBaseMap=material.HasProperty("_BaseMap") && material.GetTexture("_BaseMap")!=null,
+                hasMainTexture=material.HasProperty("_MainTex") && material.GetTexture("_MainTex")!=null,
+                metallic=material.HasProperty("_Metallic")?material.GetFloat("_Metallic"):0,
+                smoothness=material.HasProperty("_Smoothness")?material.GetFloat("_Smoothness"):0,
+                surface=material.HasProperty("_Surface")?material.GetFloat("_Surface"):0,
+                cull=material.HasProperty("_Cull")?material.GetFloat("_Cull"):0,
+                receiveShadows=material.HasProperty("_ReceiveShadows")?material.GetFloat("_ReceiveShadows"):0,
+                renderQueue=material.renderQueue});
+        }
+        var lights=new List<Directional>();
+        foreach(var rootObject in scene.GetRootGameObjects())
+            foreach(var light in rootObject.GetComponentsInChildren<Light>(false))
+                if(light.type==LightType.Directional && light.enabled)
+                    lights.Add(new Directional {color=light.color,colorLinear=light.color.linear,
+                        intensity=light.intensity,direction=light.transform.forward,shadows=light.shadows.ToString()});
+        var evaluated=new Color[1];
+        RenderSettings.ambientProbe.Evaluate(new[]{Vector3.up},evaluated);
+        var block=new MaterialPropertyBlock(); renderer.GetPropertyBlock(block);
+        var result=new Result {point=point,normal=Vector3.up,lightmapIndex=renderer.lightmapIndex,
+            realtimeLightmapIndex=renderer.realtimeLightmapIndex,lightProbeUsage=renderer.lightProbeUsage.ToString(),
+            reflectionProbeUsage=renderer.reflectionProbeUsage.ToString(),hasPropertyBlock=!block.isEmpty,
+            ambientMode=RenderSettings.ambientMode.ToString(),ambientIntensity=RenderSettings.ambientIntensity,
+            reflectionIntensity=RenderSettings.reflectionIntensity,ambientSky=RenderSettings.ambientSkyColor,
+            ambientEquator=RenderSettings.ambientEquatorColor,ambientGround=RenderSettings.ambientGroundColor,
+            probeUp=evaluated[0],surfaces=surfaces.ToArray(),directionalLights=lights.ToArray()};
+        File.WriteAllText(output,JsonUtility.ToJson(result,true));
+    }
+}
+#endif
+

@@ -1,0 +1,29 @@
+diff --git a/Games/LUO/Test1DiagnosticModule.cs b/Games/LUO/Test1DiagnosticModule.cs
+--- a/Games/LUO/Test1DiagnosticModule.cs
++++ b/Games/LUO/Test1DiagnosticModule.cs
+@@ -137,7 +137,10 @@
+         }
+     }
+ 
+-    public void FixedUpdate(GameContext context, InputState input, float dt) { }
++    public void FixedUpdate(GameContext context, InputState input, float dt)
++    {
++        if (!context.Paused && input.Pressed.Contains("Escape")) Command(context, "pause");
++    }
+ 
+     public void Update(GameContext context, float dt)
+     {
+diff --git a/Tests/Gameplay/BridgeParity/Test1Probe.cs.template b/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
+--- a/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
++++ b/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
+@@ -53,6 +53,10 @@
+ unscaled = double.NaN;
+ module.Update(context, 0);
+ Check(context.Rendering.VideoTimeSeconds == 4.25, "clock moved backwards or became invalid");
++module.FixedUpdate(context, new InputState { Pressed = new HashSet<string> { "Escape" } }, 1f / 128);
++Check(context.Paused, "Test1 Escape pauses");
++module.Command(context, "pause");
++Check(!context.Paused, "Test1 pause resumes");
+ module.Shutdown(context);
+ Check(audio.Stopped && audio.Unloaded && context.Rendering.Videos.Count == 0 &&
+     context.Rendering.Main.SurfaceEffects.Count == 0, "cleanup");

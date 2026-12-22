@@ -1,0 +1,131 @@
+--- a/Games/LUO/Model.cs
++++ b/Games/LUO/Model.cs
+@@ -118,6 +118,8 @@
+     // Null follows the project quality preset. Values 0, 1, 2 select low, medium, high.
+     public int? ShadowQuality { get; set; }
+     public int RenderScalePercent { get; set; } = 100;
++    // 0 follows the linear fallback, 1 selects FSR1.
++    public int UpscalingMode { get; set; } = 1;
+     public bool AnisotropicFiltering { get; set; } = true;
+     public bool? FastApproximateAntialiasing { get; set; }
+     public bool? AmbientOcclusion { get; set; }
+--- a/Games/LUO/LuoGameModule.cs
++++ b/Games/LUO/LuoGameModule.cs
+@@ -88,6 +88,7 @@
+         settings.MsaaSamples = MsaaPolicy.Normalize(settings.MsaaSamples);
+         if (settings.ShadowQuality is < 0 or > 2) settings.ShadowQuality = null;
+         settings.RenderScalePercent = Math.Clamp(settings.RenderScalePercent, 50, 100);
++        if (settings.UpscalingMode is < 0 or > 1) settings.UpscalingMode = 1;
+         settings.Sensitivity = LookSensitivity.Normalize(settings.Sensitivity);
+         settings.SpeedFontSize = SpeedFontPolicy.Normalize(settings.SpeedFontSize);
+         settings.MasterVolume = AudioLevels.Normalize(settings.MasterVolume);
+--- a/Games/LUO/Gameplay/SceneGraphicsSettings.cs
++++ b/Games/LUO/Gameplay/SceneGraphicsSettings.cs
+@@ -23,6 +23,7 @@
+         plan.ShadowResolution = settings.ShadowQuality is >= 0 and <= 2
+             ? ShadowResolution(settings.ShadowQuality.Value) : defaults.ShadowResolution;
+         plan.RenderScalePercent = Math.Clamp(settings.RenderScalePercent, 50, 100);
++        plan.Upscaling = settings.UpscalingMode == 1 ? SceneUpscalingMode.Fsr1 : SceneUpscalingMode.Linear;
+         plan.AnisotropicFiltering = settings.AnisotropicFiltering;
+         var post = defaults.Post;
+         if (post.HasValue || settings.FastApproximateAntialiasing == true || settings.Bloom == true)
+--- a/Games/LUO/LuoGameModule.SettingsMenu.cs
++++ b/Games/LUO/LuoGameModule.SettingsMenu.cs
+@@ -79,7 +79,8 @@
+                     unlocked ? "多重采样独立于相机抗锯齿。" : "本关强制指定多重采样。",
+                     unlocked ? "Multisampling is separate from camera anti-aliasing." : "This level forces the MSAA value.",
+                     unlocked, unlocked, dropdown: unlocked);
+-                Unavailable("升频", "Upscaling", "当前管线尚未提供独立升频设置。", "Independent upscaling is unavailable in this renderer.");
++                Add(SecondaryMenuAction.SettingsUpscaling, "升频", "Upscaling", UpscalingLabels[Math.Clamp(s.UpscalingMode, 0, 1)],
++                    "选择升频方式。STP 当前不可用。", "Choose the upscaling filter. STP is unavailable.", adjustable: true, dropdown: true);
+                 break;
+             case SettingsMenuTab.Audio:
+                 Slider(SecondaryMenuAction.SettingsMaster, "主音量", "Master volume", s.MasterVolume, Percent(s.MasterVolume),
+@@ -174,6 +175,7 @@
+         _ => true
+     };
+ 
++    private string[] UpscalingLabels => English ? ["Auto", "FSR", "STP"] : ["自动", "FSR", "STP"];
+     private string[] ShadowLabels => English ? ["Low", "Medium", "High", "Preset"] : ["低", "中", "高", "跟随预设"];
+     private int ShadowIndex(GameSettings s) => s.ShadowQuality is >= 0 and <= 2 ? s.ShadowQuality.Value :
+         graphicsDefaults.ShadowResolution >= 4096 ? 2 : graphicsDefaults.ShadowResolution >= 2048 ? 1 : 0;
+@@ -199,6 +201,7 @@
+         if (action == SecondaryMenuAction.SettingsFxaa)
+             return (English ? ["Off", "FXAA", "SMAA", "TAA"] : ["关闭", "FXAA", "SMAA", "TAA"],
+                 (s.FastApproximateAntialiasing ?? graphicsDefaults.Fxaa) ? 1 : 0);
++        if (action == SecondaryMenuAction.SettingsUpscaling) return (UpscalingLabels, Math.Clamp(s.UpscalingMode, 0, 1));
+         if (action == SecondaryMenuAction.SettingsShadowQuality) return (ShadowLabels, ShadowIndex(s));
+         if (action == SecondaryMenuAction.SettingsKeyboardLayout)
+             return (["WASD", "IJKL", "ZQSD"], Math.Clamp(s.LegacyKeyboardLayout, 0, 2));
+@@ -238,6 +241,7 @@
+             return false;
+         if (action == SecondaryMenuAction.SettingsMsaa) draft.MsaaSamples = settingsChoiceFocus == 0 ? 0 : 2;
+         else if (action == SecondaryMenuAction.SettingsFxaa) draft.FastApproximateAntialiasing = settingsChoiceFocus != 0;
++        else if (action == SecondaryMenuAction.SettingsUpscaling) draft.UpscalingMode = settingsChoiceFocus;
+         else if (action == SecondaryMenuAction.SettingsShadowQuality) draft.ShadowQuality = settingsChoiceFocus == 3 ? null : settingsChoiceFocus;
+         else if (action == SecondaryMenuAction.SettingsKeyboardLayout) draft.LegacyKeyboardLayout = settingsChoiceFocus;
+         else if (SettingsBindingIndex(action) is int index && index >= 0)
+@@ -260,6 +264,7 @@
+         {
+             case SecondaryMenuAction.SettingsVSync when s.Display is { } display:
+                 s.Display = display with { VSync = !display.VSync }; break;
++            case SecondaryMenuAction.SettingsUpscaling: s.UpscalingMode = (Math.Clamp(s.UpscalingMode, 0, 1) + Math.Sign(direction) + 2) % 2; break;
+             case SecondaryMenuAction.SettingsShadowQuality:
+                 int shadow = (ShadowIndex(s) + Math.Sign(direction) + 4) % 4;
+                 s.ShadowQuality = shadow == 3 ? null : shadow; break;
+@@ -339,6 +344,7 @@
+             case SecondaryMenuAction.SettingsResetBindings:
+                 if (settingsDraft == null) return false;
+                 ResetBindings(settingsDraft); RenderSettings(context); return true;
++            case SecondaryMenuAction.SettingsUpscaling:
+             case SecondaryMenuAction.SettingsShadowQuality:
+             case SecondaryMenuAction.SettingsMsaa:
+             case SecondaryMenuAction.SettingsFxaa:
+--- a/Tests/Gameplay/Program.cs
++++ b/Tests/Gameplay/Program.cs
+@@ -3488,7 +3488,7 @@
+             f.Game.Command(f.Context, "pause");
+             f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.GameSettings);
+             var view = f.Game.BuildSecondaryMenuView((text, size) => text.Length * size)!;
+-            Check(view.Rows.Count == 8 && view.Rows.Count(r => !r.Item.Enabled) >= 2 &&
++            Check(view.Rows.Count == 8 && view.Rows.Count(r => !r.Item.Enabled) >= 1 &&
+                 view.Rows.Single(r => r.Item.Action == SecondaryMenuAction.SettingsShadowQuality).Item.Enabled &&
+                 view.Rows.Single(r => r.Item.Action == SecondaryMenuAction.SettingsAnisotropicFiltering).Item.Enabled,
+                 "graphics rows and unsupported settings");
+@@ -3498,6 +3498,11 @@
+                 !aa.Options[2].Enabled && !aa.Options[3].Enabled &&
+                 !f.Game.FocusSecondaryMenu(new(SecondaryMenuRegion.Choice, 2)), "unsupported AA choices");
+             Check(f.Game.MoveSecondaryMenuFocus(1) && f.Game.ActivateSecondaryMenuFocus(f.Context), "FXAA selection");
++            Check(f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.SettingsUpscaling), "upscaling choices");
++            var upscale = f.Game.BuildSecondaryMenuView((text, size) => text.Length * size)!.Choice!;
++            Check(upscale.Options.Count == 3 && !upscale.Options[2].Enabled &&
++                !f.Game.FocusSecondaryMenu(new(SecondaryMenuRegion.Choice, 2)) &&
++                f.Game.FocusSecondaryMenu(new(SecondaryMenuRegion.Choice, 0)) && f.Game.ActivateSecondaryMenuFocus(f.Context), "auto upscaling draft");
+             Check(f.Game.SetSecondaryMenuSlider(f.Context, SecondaryMenuAction.SettingsRenderScale, .5f), "render scale draft");
+             Check(f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.SettingsShadowQuality) &&
+                 f.Game.FocusSecondaryMenu(new(SecondaryMenuRegion.Choice, 0)) && f.Game.ActivateSecondaryMenuFocus(f.Context), "shadow draft");
+@@ -3507,20 +3512,20 @@
+             Check(f.Context.Rendering.PostProcess?.FastApproximateAntialiasing == true &&
+                 f.Game.Settings.AmbientOcclusion == null, "draft does not alter renderer");
+             Check(f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.ApplySettings), "apply graphics");
+-            Check(f.Context.Rendering.ShadowResolution == 1024 && f.Context.Rendering.RenderScalePercent == 75 && !f.Context.Rendering.AnisotropicFiltering && f.Context.Rendering.PostProcess is { FastApproximateAntialiasing: false, BloomIntensity: 1 } &&
++            Check(f.Context.Rendering.Upscaling == SceneUpscalingMode.Linear && f.Context.Rendering.ShadowResolution == 1024 && f.Context.Rendering.RenderScalePercent == 75 && !f.Context.Rendering.AnisotropicFiltering && f.Context.Rendering.PostProcess is { FastApproximateAntialiasing: false, BloomIntensity: 1 } &&
+                 f.Context.Rendering.AmbientOcclusion is { Samples: 16 }, "renderer receives effects");
+             var saved = saves.Read<GameSettings>("luo.settings.v1")!;
+-            Check(saved.ShadowQuality == 0 && saved.RenderScalePercent == 75 && !saved.AnisotropicFiltering && saved.FastApproximateAntialiasing == false && saved.AmbientOcclusion == true && saved.Bloom == true, "persist effects");
++            Check(saved.UpscalingMode == 0 && saved.ShadowQuality == 0 && saved.RenderScalePercent == 75 && !saved.AnisotropicFiltering && saved.FastApproximateAntialiasing == false && saved.AmbientOcclusion == true && saved.Bloom == true, "persist effects");
+         }
+         using (var f = new Fixture(() => new BoxTestWorld(), saves, Synthetic()))
+         {
+-            Check(f.Context.Rendering.ShadowResolution == 1024 && f.Context.Rendering.RenderScalePercent == 75 && !f.Context.Rendering.AnisotropicFiltering && f.Context.Rendering.PostProcess is { FastApproximateAntialiasing: false, BloomIntensity: 1 } &&
++            Check(f.Context.Rendering.Upscaling == SceneUpscalingMode.Linear && f.Context.Rendering.ShadowResolution == 1024 && f.Context.Rendering.RenderScalePercent == 75 && !f.Context.Rendering.AnisotropicFiltering && f.Context.Rendering.PostProcess is { FastApproximateAntialiasing: false, BloomIntensity: 1 } &&
+                 f.Context.Rendering.AmbientOcclusion is { Samples: 16 }, "reload graphics settings");
+             f.Game.Command(f.Context, "pause");
+             f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.GameSettings);
+             f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.Defaults);
+             f.Game.ActivateSecondaryMenuAction(f.Context, SecondaryMenuAction.ApplySettings);
+-            Check(f.Context.Rendering.ShadowResolution == 4096 && f.Context.Rendering.RenderScalePercent == 100 && f.Context.Rendering.AnisotropicFiltering && f.Context.Rendering.PostProcess is { FastApproximateAntialiasing: true, BloomIntensity: 0 } &&
++            Check(f.Context.Rendering.Upscaling == SceneUpscalingMode.Fsr1 && f.Context.Rendering.ShadowResolution == 4096 && f.Context.Rendering.RenderScalePercent == 100 && f.Context.Rendering.AnisotropicFiltering && f.Context.Rendering.PostProcess is { FastApproximateAntialiasing: true, BloomIntensity: 0 } &&
+                 f.Context.Rendering.AmbientOcclusion == null, "reset graphics to scene");
+         }
+     }

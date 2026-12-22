@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "catalog": {
+    "path": "Assets/Ridah/GameFramework/Resources/LuoAtlasCatalog.asset",
+    "sha256": "b92b60edc2a6d1043ff7fb552a1d7af5868f36a8163775e477ce665b42150a1a"
+  },
+  "entries": [
+    {
+      "path": "Assets/Ridah/GameFramework/Resources/AtlasEntries/AtlasEntry_05_01.asset",
+      "sha256": "65b9defedbbc7e86bcb311daa171a94b740db4a6c8aea92fefe52612e4e18304"
+    },
+    {
+      "path": "Assets/Ridah/GameFramework/Resources/AtlasEntries/AtlasEntry_11_20.asset",
+      "sha256": "2163c7bc3e1ed2ffb4865a89f6e404269876ef93f9ea4fbccccc13fdbd1f56f7"
+    },
+    {
+      "path": "Assets/Ridah/GameFramework/Resources/AtlasEntries/AtlasEntry_12_01.asset",
+      "sha256": "4e4a398b589adadcd901f773a38673c7bafe51cb45750a2d9b57e27cc8284835"
+    },
+    {
+      "path": "Assets/Ridah/GameFramework/Resources/AtlasEntries/AtlasEntry_30_01.asset",
+      "sha256": "0b7e3ec9a795ea3a66718d9ad15877eb4f3d108856d65514cbd1e4d4320287f5"
+    }
+  ]
+}

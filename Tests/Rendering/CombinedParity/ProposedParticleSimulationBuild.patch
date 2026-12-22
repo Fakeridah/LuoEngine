@@ -1,0 +1,15 @@
+--- a/Build.ps1
++++ b/Build.ps1
+@@ -68,6 +68,12 @@
+         else { & $testExe }
+         Assert-CommandSucceeded "$test tests"
+     }
++    $particleSimulation = Join-Path $root 'Tests\Rendering\ParticleSimulation\Luo.ParticleSimulation.Tests.csproj'
++    $particleSimulationOut = Join-Path $out 'tests\ParticleSimulation'
++    & dotnet build $particleSimulation -c $Configuration -o $particleSimulationOut
++    Assert-CommandSucceeded 'Particle simulation build'
++    & dotnet (Join-Path $particleSimulationOut 'Luo.ParticleSimulation.Tests.dll')
++    Assert-CommandSucceeded 'Particle simulation tests'
+ }
+ 
+ if ($RunTests -and (Test-Path -LiteralPath (Join-Path $root 'Games\LUO\LUO.luoproject'))) {

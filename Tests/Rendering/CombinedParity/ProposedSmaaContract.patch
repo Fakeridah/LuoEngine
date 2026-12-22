@@ -1,0 +1,26 @@
+--- a/Engine/Managed/Luo.Engine/RenderContracts.cs
++++ b/Engine/Managed/Luo.Engine/RenderContracts.cs
+@@ -16,10 +16,13 @@
+     float BloomThreshold = 1, float Vignette = 0, bool ToneMapping = false)
+ {
+     public bool FastApproximateAntialiasing { get; init; }
++    // Explicit mode takes precedence over the legacy FXAA flag.
++    public SceneAntialiasingMode? Antialiasing { get; init; }
+     public bool Dithering { get; init; }
+     public SceneBloomFilter BloomFilter { get; init; }
+ }
+ public enum SceneBloomFilter { SourceAlpha=0, UrpGaussian=1 }
++public enum SceneAntialiasingMode { Off=0, Fxaa=1, Smaa=2 }
+ public sealed record SceneScreenSprite(Vector4 Rect,Vector4 Color,string? Texture=null,Vector4? Uv=null,
+     Vector2? DesignSize=null,Vector4? CornerOpacity=null,bool FadeOutsideDesign=false,Vector4? ClipRect=null);
+ public enum SceneScreenTextAlign { Near=0, Center=1, Far=2 }
+--- a/Apps/Player/RendererBridge.cs
++++ b/Apps/Player/RendererBridge.cs
+@@ -106,6 +106,7 @@
+         renderer.SetPostProcess(settings is { } p
+             ? new PostSettings(p.Exposure, p.BloomIntensity, p.BloomThreshold, p.Vignette, p.ToneMapping, (BloomFilter)p.BloomFilter, p.FastApproximateAntialiasing, p.Dithering)
+             : null);
++        if (settings is { Antialiasing: { } mode }) renderer.SetAntialiasingMode((int)mode);
+         currentPost = settings;
+     }
+     private void Quality(SceneRenderPlan plan, string root)

@@ -1,0 +1,27 @@
+--- a/Engine/Managed/Luo.Engine/RenderContracts.cs
++++ b/Engine/Managed/Luo.Engine/RenderContracts.cs
+@@ -33,7 +33,10 @@
+ public enum SceneCameraBackgroundFit { Stretch, NoScaling, FitVertically, FitHorizontally, FitInside, FitOutside }
+ public sealed record SceneCameraBackground(string Texture,float Opacity=1,Vector4? Rect=null,Vector4? Uv=null,
+     SceneCameraBackgroundFit Fit=SceneCameraBackgroundFit.Stretch,Vector2? SourceSize=null);
+-public sealed record SceneVideoTexture(string Name,string Path,bool Loop=true,double StartSeconds=0);
++public sealed record SceneVideoTexture(string Name,string Path,bool Loop=true,double StartSeconds=0)
++{
++    public bool NonBlocking { get; init; }
++}
+ public sealed class SceneRenderFeatures
+ {
+     public Vector3[]? AmbientProbe { get; set; }
+--- a/Apps/Player/RendererBridge.cs
++++ b/Apps/Player/RendererBridge.cs
+@@ -86,7 +86,9 @@
+                 current=(entry.Spec,entry.Path,renderer.OpenVideo(name,entry.Path,entry.Spec.Loop));
+                 videos.Add(name,current);
+             }
+-            current.Video.Update(Math.Max(0,time-entry.Spec.StartSeconds));
++            double elapsed=Math.Max(0,time-entry.Spec.StartSeconds);
++            if(entry.Spec.NonBlocking) current.Video.UpdateAvailable(elapsed);
++            else current.Video.Update(elapsed);
+         }
+     }
+     private void Post(ScenePostProcess? settings)

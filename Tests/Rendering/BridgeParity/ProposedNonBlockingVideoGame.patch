@@ -1,0 +1,39 @@
+--- a/Games/LUO/Test1DiagnosticModule.cs
++++ b/Games/LUO/Test1DiagnosticModule.cs
+@@ -102,7 +102,7 @@
+                 manifest.Video.AspectRatioMode != 2 || manifest.Video.TimeUpdateMode != 2 ||
+                 manifest.Video.AudioOutputMode != 2 || manifest.Video.PlaybackSpeed != 1)
+                 throw new NotSupportedException("Unsupported Test1 video settings.");
+-            context.Rendering.Videos.Add(new(VideoName, path, manifest.Video.Loop));
++            context.Rendering.Videos.Add(new(VideoName, path, manifest.Video.Loop) { NonBlocking = true });
+             context.Rendering.Main.CameraBackground = new(VideoName, manifest.Video.TargetCameraAlpha, Fit: SceneCameraBackgroundFit.FitHorizontally);
+             playing = true;
+             try
+--- a/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
++++ b/Tests/Gameplay/BridgeParity/Test1Probe.cs.template
+@@ -24,7 +24,7 @@
+ Check(context.Rendering.Main.SurfaceEffects.Count == 2, "surface count");
+ Check(context.Rendering.Main.SurfaceEffects.Values.Any(e => e.Kind == SceneSurfaceEffectKind.Distort), "distort");
+ Check(context.Rendering.Main.SurfaceEffects.Values.Any(e => e.Kind == SceneSurfaceEffectKind.Glitch), "glitch");
+-Check(context.Rendering.Videos.Count == 1 && context.Rendering.Videos[0].Loop, "video loop");
++Check(context.Rendering.Videos.Count == 1 && context.Rendering.Videos[0].Loop && context.Rendering.Videos[0].NonBlocking, "video loop and nonblocking");
+ Check(context.Rendering.Main.CameraBackground?.Fit == SceneCameraBackgroundFit.FitHorizontally, "video fit");
+ Check(audio.Loaded.EndsWith(".mp4", StringComparison.Ordinal) && audio.Looped, "audio start");
+ module.Update(context, .5f);
+--- a/Tests/Gameplay/BridgeParity/Test1Capture.cs.template
++++ b/Tests/Gameplay/BridgeParity/Test1Capture.cs.template
+@@ -66,6 +66,14 @@
+             module.Initialize(context);
+             module.Update(context,args[3]=="static" ? 0f : .5f);
+             if(args[3]=="static") context.Rendering.Main.CameraBackground=null;
++            if(args[3]=="video")
++            {
++                // Capture a settled frame even when live playback uses progressive updates.
++                bridge.Render(context,args[1]);
++                var videos=Field<System.Collections.IDictionary>(bridge,"videos");
++                var entry=(System.Runtime.CompilerServices.ITuple)videos["test1-video"]!;
++                ((VideoTexture)entry[2]!).Update(.5);
++            }
+             Check(arm(handle)==1,"arm");
+             bridge.Render(context,args[1]);
+             byte[] pixels=new byte[W*H*4];

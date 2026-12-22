@@ -1,0 +1,41 @@
+{
+  "scene": "Assets/_Recovery/0.unity",
+  "sceneSha256": "7d9e5a3a39d12c4ffcb6a79621494fbb80c556f86292334d68c92f836b5e187e",
+  "guid": "31321ba15b8f8eb4c954353edc038b1d",
+  "localId": 2100000,
+  "referenceCount": 1,
+  "package": "com.unity.render-pipelines.universal",
+  "lockedVersion": "17.6.0",
+  "material": "Runtime/Materials/Lit.mat",
+  "materialSha256": "a79f6ee52f6c31fc482abf73b04f915ea3dff0cbfe8ee7351e4f5a57aa94e8f1",
+  "materialMetaSha256": "a96f8b5c6b76d1fefe7b4cd7d75120b07cb97338810776d2161d291eb2886ea8",
+  "serializedColors": {
+    "_BaseColor": [
+      0.5,
+      0.5,
+      0.5,
+      1.0
+    ],
+    "_EmissionColor": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  },
+  "serializedFloats": {
+    "_Metallic": 0.0,
+    "_Smoothness": 0.5,
+    "_Surface": 0.0,
+    "_Cull": 2.0,
+    "_ReceiveShadows": 1.0
+  },
+  "textureFileIds": {
+    "_BaseMap": 0,
+    "_BumpMap": 0,
+    "_MetallicGlossMap": 0,
+    "_OcclusionMap": 0,
+    "_EmissionMap": 0
+  },
+  "note": "Serialized material values. Runtime color-space interpretation and complete scene appearance require separate validation."
+}

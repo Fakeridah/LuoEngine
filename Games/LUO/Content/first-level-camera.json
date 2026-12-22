@@ -1,0 +1,16 @@
+{
+  "verticalFov": 73.73979,
+  "near": 0.01,
+  "portalNear": 0.01905,
+  "far": 1000.0,
+  "initialViewEulerDegrees": {
+    "x": 0.0,
+    "y": 90.0,
+    "z": 0.0
+  },
+  "horizontalSensitivity": 1.0,
+  "verticalSensitivity": 1.0,
+  "minYRotation": -90.0,
+  "maxYRotation": 90.0,
+  "lockView": false
+}

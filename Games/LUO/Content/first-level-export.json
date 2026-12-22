@@ -1,0 +1,72 @@
+{
+  "scene": {
+    "path": "Assets/_Recovery/0.unity",
+    "sha256": "7D9E5A3A39D12C4FFCB6A79621494FBB80C556F86292334D68C92F836B5E187E"
+  },
+  "playerPrefab": {
+    "path": "Assets/Ridah/RidahPlayer/Prefabs/Player.prefab",
+    "sha256": "1E37714480649B4FB3005CD51E6D499E0288D7093DDBB87D5F47EF40A8BAA6E9"
+  },
+  "playerMode": 2,
+  "objects": 9,
+  "unresolvedMaterialGuids": [],
+  "resolvedPackageMaterials": {
+    "31321ba15b8f8eb4c954353edc038b1d": {
+      "package": "com.unity.render-pipelines.universal",
+      "lockedVersion": "17.6.0",
+      "material": "Runtime/Materials/Lit.mat",
+      "materialSha256": "a79f6ee52f6c31fc482abf73b04f915ea3dff0cbfe8ee7351e4f5a57aa94e8f1",
+      "materialMetaSha256": "a96f8b5c6b76d1fefe7b4cd7d75120b07cb97338810776d2161d291eb2886ea8",
+      "baseColorEncoding": "sRGB decoded once to linear"
+    }
+  },
+  "sampledSceneMaterials": {
+    "edb8c1304fde72a408b5cf816d478f15": {
+      "sampleSha256": "8e08f8cc7311ad83e07f559c8257dc30852353133f331fae37fc0dce089709c0",
+      "baseColorEncoding": "Unity editor Color.linear sample",
+      "pending": [
+        "metallic",
+        "smoothness",
+        "emission",
+        "additional maps"
+      ]
+    }
+  },
+  "sampledStaticMaterialScalars": {
+    "sampleSha256": "36ebadc7e3cfea484d14af3b7cb5b28c7568a119cad5cc2f1ea497a475198086",
+    "objects": [
+      "Cube (1)",
+      "Cube (2)",
+      "Cube (4)",
+      "Cube (5)",
+      "Plane",
+      "Plane (1)"
+    ],
+    "pending": [
+      "shader evaluation and visual parity"
+    ]
+  },
+  "convertedStaticSurfaces": {
+    "sampleSha256": "e32a60f682d89f431c86357a2cde4cd8394d928390af9e7291f2a7486bae2433",
+    "objects": [
+      "Cube (1)",
+      "Cube (2)",
+      "Cube (4)",
+      "Cube (5)",
+      "Plane",
+      "Plane (1)"
+    ],
+    "textureEncoding": "base sRGB, other maps linear",
+    "normalConvention": "native primitive UV with baked Y flip"
+  },
+  "skybox": {
+    "fileId": 10304,
+    "guid": "0000000000000000f000000000000000",
+    "ambientMode": 0,
+    "sunFileId": 0,
+    "sample": "Content/UnityProcedural.hdr",
+    "sampleSha256": "bce8734f6d9f76e124f08ee92ed7131a77d65b5fb5cc4942038df42c27522fd3",
+    "status": "Shared Test_A capture. First-scene sky and ambient probe are approximate."
+  },
+  "scope": "Root world geometry, collision, directional light and player spawn. Player behavior uses the game module."
+}

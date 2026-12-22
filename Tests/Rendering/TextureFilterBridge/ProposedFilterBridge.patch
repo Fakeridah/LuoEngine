@@ -1,0 +1,60 @@
+--- a/Engine/Managed/Luo.Engine/RenderContracts.cs
++++ b/Engine/Managed/Luo.Engine/RenderContracts.cs
+@@ -72,6 +72,7 @@
+     public SceneRenderFeatures Features { get; } = new();
+     public ScenePostProcess? PostProcess { get; set; }
+ }
++public enum SceneTextureFilter { Point = 0, Bilinear = 1, Trilinear = 2 }
+ public enum SceneUpscalingMode { Linear = 0, Fsr1 = 1, Temporal = 2 }
+ public sealed class SceneRenderPlan
+ {
+@@ -91,6 +92,7 @@
+     public bool AnisotropicFiltering { get; set; } = true;
+     // Imported texture paths relative to the content root, with authored levels from 1 through 16.
+     public Dictionary<string,int> TextureAnisotropy { get; } = new(StringComparer.OrdinalIgnoreCase);
++    public Dictionary<string,SceneTextureFilter> TextureFilters { get; } = new(StringComparer.OrdinalIgnoreCase);
+     public SceneAmbientOcclusion? AmbientOcclusion { get; set; }
+     public List<SceneLocalLight> LocalLights { get; } = new();
+     public SceneSkybox? Skybox { get; set; }
+@@ -99,7 +101,7 @@
+     public ScenePostProcess? PostProcess { get; set; }
+     public void Clear()
+     {
+-        Targets.Clear(); Videos.Clear(); VideoTimeSeconds=0; Views.Clear(); Main.Clear(); MainClipPlane = default; PostProcess = null; Samples = 1; ShadowResolution = 2048; RenderScalePercent = 100; Upscaling = SceneUpscalingMode.Linear; AnisotropicFiltering = true; TextureAnisotropy.Clear(); AmbientOcclusion = null; LocalLights.Clear(); Skybox = null; ImageBasedLighting = null;
++        Targets.Clear(); Videos.Clear(); VideoTimeSeconds=0; Views.Clear(); Main.Clear(); MainClipPlane = default; PostProcess = null; Samples = 1; ShadowResolution = 2048; RenderScalePercent = 100; Upscaling = SceneUpscalingMode.Linear; AnisotropicFiltering = true; TextureAnisotropy.Clear(); TextureFilters.Clear(); AmbientOcclusion = null; LocalLights.Clear(); Skybox = null; ImageBasedLighting = null;
+     }
+ }
+ 
+--- a/Apps/Player/RendererBridge.cs
++++ b/Apps/Player/RendererBridge.cs
+@@ -18,6 +18,7 @@
+     private SceneUpscalingMode? currentUpscaling;
+     private bool? currentAnisotropicFiltering;
+     private readonly Dictionary<string,int> currentTextureAnisotropy = new(StringComparer.OrdinalIgnoreCase);
++    private readonly Dictionary<string,SceneTextureFilter> currentTextureFilters = new(StringComparer.OrdinalIgnoreCase);
+     private SceneAmbientOcclusion? currentAo;
+     private SceneSkybox? currentSkybox;
+     private SceneImageBasedLighting? currentEnvironment;
+@@ -157,6 +158,22 @@
+         {
+             renderer.SetTextureAnisotropy(path, 1);
+             currentTextureAnisotropy.Remove(path);
++        }
++        var wantedFilters = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
++        foreach (var (texture, filter) in plan.TextureFilters)
++        {
++            string path = Path.GetFullPath(Path.Combine(root, texture));
++            wantedFilters.Add(path);
++            if (!currentTextureFilters.TryGetValue(path, out var previous) || previous != filter)
++            {
++                renderer.SetTextureFilter(path, (TextureFilterMode)filter);
++                currentTextureFilters[path] = filter;
++            }
++        }
++        foreach (string path in currentTextureFilters.Keys.Where(p => !wantedFilters.Contains(p)).ToArray())
++        {
++            renderer.SetTextureFilter(path, TextureFilterMode.Trilinear);
++            currentTextureFilters.Remove(path);
+         }
+         if (currentAo != plan.AmbientOcclusion)
+         {

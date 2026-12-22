@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "sceneSha256": "7d9e5a3a39d12c4ffcb6a79621494fbb80c556f86292334d68c92f836b5e187e",
+  "objectName": "Cube",
+  "sourceMaterialGuid": "edb8c1304fde72a408b5cf816d478f15",
+  "captureSha256": "73af24fd23cde6b34a07dc05b8d8b32de45ef3081ba2f85cbe4e8031ece4f7e9",
+  "captureSourceManifestSha256": "e38ff0165f816c497b24aef74b28eb27cad4e95bba24e7eacbf33a354b79ae1c",
+  "shader": "Universal Render Pipeline/Lit",
+  "baseColorSrgb": {
+    "r": 0.800000011920929,
+    "g": 0.4042999744415283,
+    "b": 0.007899999618530273,
+    "a": 1.0
+  },
+  "baseColorLinear": {
+    "r": 0.6038274168968201,
+    "g": 0.13590189814567566,
+    "b": 0.0006114550633355975,
+    "a": 1.0
+  },
+  "scope": "Unity editor shared ground material base color. Other material properties remain unverified.",
+  "sourceMaterialLocalId": -7848952084472943420,
+  "sharedObjectNames": [
+    "Cube",
+    "Cube (6)"
+  ]
+}

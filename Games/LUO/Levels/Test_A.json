@@ -1,0 +1,537 @@
+{
+  "id": "test.coordinate.start",
+  "name": "Test_A",
+  "spawnPosition": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "spawnRotation": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "w": 1.0
+  },
+  "ambient": {
+    "x": 0.212,
+    "y": 0.227,
+    "z": 0.259
+  },
+  "lightDirection": {
+    "x": -0.334565329057737,
+    "y": -0.7431450018227819,
+    "z": 0.5794839744049392
+  },
+  "lightColor": {
+    "x": 0.6382832153523972,
+    "y": 0.8073459089125289,
+    "z": 1.0
+  },
+  "lightIntensity": 1.15,
+  "clearColor": {
+    "x": 0.212,
+    "y": 0.227,
+    "z": 0.259,
+    "w": 1.0
+  },
+  "objects": [
+    {
+      "id": 311411174,
+      "name": "Finish Post Right",
+      "layer": 0,
+      "tag": "Untagged",
+      "position": {
+        "x": 1.55,
+        "y": 1.0,
+        "z": 8.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 0.24,
+        "y": 2.0,
+        "z": 0.3
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.021980947079887205,
+          "y": 0.3931231302267222,
+          "z": 0.3303437128042374,
+          "w": 1.0
+        },
+        "metallic": 0.0,
+        "smoothness": 0.5,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "layer": 0,
+        "sensor": false,
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "visible": true,
+      "role": "",
+      "properties": {
+        "castsMainShadow": "false"
+      }
+    },
+    {
+      "id": 3340715554,
+      "name": "Left Safety Wall",
+      "layer": 0,
+      "tag": "Untagged",
+      "position": {
+        "x": -4.0,
+        "y": 1.0,
+        "z": 9.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 0.18,
+        "y": 2.0,
+        "z": 24.0
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.021980947079887205,
+          "y": 0.3931231302267222,
+          "z": 0.3303437128042374,
+          "w": 1.0
+        },
+        "metallic": 0.0,
+        "smoothness": 0.5,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "layer": 0,
+        "sensor": false,
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "visible": true,
+      "role": "",
+      "properties": {
+        "castsMainShadow": "false"
+      }
+    },
+    {
+      "id": 58472380,
+      "name": "Finish Header",
+      "layer": 0,
+      "tag": "Untagged",
+      "position": {
+        "x": 0.0,
+        "y": 2.05,
+        "z": 8.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 3.34,
+        "y": 0.24,
+        "z": 0.3
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.021980947079887205,
+          "y": 0.3931231302267222,
+          "z": 0.3303437128042374,
+          "w": 1.0
+        },
+        "metallic": 0.0,
+        "smoothness": 0.5,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "layer": 0,
+        "sensor": false,
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "visible": true,
+      "role": "",
+      "properties": {
+        "castsMainShadow": "false"
+      }
+    },
+    {
+      "id": 1002181448,
+      "name": "Right Safety Wall",
+      "layer": 0,
+      "tag": "Untagged",
+      "position": {
+        "x": 4.0,
+        "y": 1.0,
+        "z": 9.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 0.18,
+        "y": 2.0,
+        "z": 24.0
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.021980947079887205,
+          "y": 0.3931231302267222,
+          "z": 0.3303437128042374,
+          "w": 1.0
+        },
+        "metallic": 0.0,
+        "smoothness": 0.5,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "layer": 0,
+        "sensor": false,
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "visible": true,
+      "role": "",
+      "properties": {
+        "castsMainShadow": "false"
+      }
+    },
+    {
+      "id": 3511507159,
+      "name": "Checkpoint Marker",
+      "layer": 0,
+      "tag": "Untagged",
+      "position": {
+        "x": 0.0,
+        "y": 0.035,
+        "z": 4.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 2.4,
+        "y": 0.04,
+        "z": 2.4
+      },
+      "mesh": "cylinder",
+      "material": {
+        "baseColor": {
+          "x": 1.0,
+          "y": 0.43387952044860834,
+          "z": 0.05087608817155679,
+          "w": 1.0
+        },
+        "metallic": 0.0,
+        "smoothness": 0.5,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      "collider": {
+        "kind": "Capsule",
+        "motion": "Static",
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "layer": 0,
+        "sensor": false,
+        "radius": 0.5,
+        "height": 2.0
+      },
+      "visible": true,
+      "role": "",
+      "properties": {
+        "castsMainShadow": "false"
+      }
+    },
+    {
+      "id": 4111998516,
+      "name": "Finish Post Left",
+      "layer": 0,
+      "tag": "Untagged",
+      "position": {
+        "x": -1.55,
+        "y": 1.0,
+        "z": 8.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 0.24,
+        "y": 2.0,
+        "z": 0.3
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.021980947079887205,
+          "y": 0.3931231302267222,
+          "z": 0.3303437128042374,
+          "w": 1.0
+        },
+        "metallic": 0.0,
+        "smoothness": 0.5,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "layer": 0,
+        "sensor": false,
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "visible": true,
+      "role": "",
+      "properties": {
+        "castsMainShadow": "false"
+      }
+    },
+    {
+      "id": 2845773980,
+      "name": "Safe Test Floor",
+      "layer": 0,
+      "tag": "Untagged",
+      "position": {
+        "x": 0.0,
+        "y": -0.15,
+        "z": 9.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 8.0,
+        "y": 0.3,
+        "z": 24.0
+      },
+      "mesh": "cube",
+      "material": {
+        "baseColor": {
+          "x": 0.036306484118193906,
+          "y": 0.06372379528489175,
+          "z": 0.08898152563840141,
+          "w": 1.0
+        },
+        "metallic": 0.0,
+        "smoothness": 0.5,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "layer": 0,
+        "sensor": false,
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "visible": true,
+      "role": "",
+      "properties": {
+        "castsMainShadow": "false"
+      }
+    },
+    {
+      "id": 561017957,
+      "name": "Finish Trigger · walk through",
+      "layer": 0,
+      "tag": "Untagged",
+      "position": {
+        "x": 0.0,
+        "y": 1.1,
+        "z": 8.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "mesh": "",
+      "material": {},
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "layer": 0,
+        "sensor": true,
+        "halfExtents": {
+          "x": 1.55,
+          "y": 1.05,
+          "z": 0.55
+        }
+      },
+      "visible": false,
+      "role": "finish",
+      "properties": {}
+    },
+    {
+      "id": 1975053541,
+      "name": "Checkpoint Trigger",
+      "layer": 0,
+      "tag": "Untagged",
+      "position": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 4.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "mesh": "",
+      "material": {},
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "layer": 0,
+        "sensor": true,
+        "halfExtents": {
+          "x": 1.5,
+          "y": 1.0,
+          "z": 0.4
+        }
+      },
+      "visible": false,
+      "role": "checkpoint",
+      "properties": {
+        "checkpointId": "checkpoint-a"
+      }
+    }
+  ]
+}

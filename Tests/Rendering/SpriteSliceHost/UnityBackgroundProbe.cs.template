@@ -1,0 +1,41 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+public static class UnityBackgroundProbe
+{
+    [Serializable] private class SpriteInfo
+    {
+        public string name, guid;
+        public long localId;
+        public float[] rect, textureRect, border, outerUv, innerUv;
+        public float pixelsPerUnit;
+        public int textureWidth, textureHeight;
+        public bool readable;
+    }
+
+    public static void Export()
+    {
+        string output=Environment.GetEnvironmentVariable("LUO_SPRITE_PROBE_OUTPUT");
+        if (string.IsNullOrEmpty(output)) throw new Exception("Missing output path.");
+        Directory.CreateDirectory(output);
+        Sprite s=AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
+        if (s==null || !AssetDatabase.TryGetGUIDAndLocalFileIdentifier(s,out string guid,out long id) ||
+            guid!="0000000000000000f000000000000000" || id!=10907)
+            throw new Exception("Unexpected built-in sprite identity.");
+        Rect r=s.rect, t=s.textureRect;
+        Vector4 b=s.border, outer=UnityEngine.Sprites.DataUtility.GetOuterUV(s),
+            inner=UnityEngine.Sprites.DataUtility.GetInnerUV(s);
+        Texture2D tex=s.texture;
+        var info=new SpriteInfo {
+            name=s.name,guid=guid,localId=id,rect=new[]{r.x,r.y,r.width,r.height},
+            textureRect=new[]{t.x,t.y,t.width,t.height},border=new[]{b.x,b.y,b.z,b.w},
+            outerUv=new[]{outer.x,outer.y,outer.z,outer.w},innerUv=new[]{inner.x,inner.y,inner.z,inner.w},
+            pixelsPerUnit=s.pixelsPerUnit,textureWidth=tex.width,textureHeight=tex.height,readable=tex.isReadable
+        };
+        if (!tex.isReadable) throw new Exception("Built-in texture is not readable.");
+        File.WriteAllBytes(Path.Combine(output,"original-sprite.png"),tex.EncodeToPNG());
+        File.WriteAllText(Path.Combine(output,"Background.json"),JsonUtility.ToJson(info,true));
+    }
+}

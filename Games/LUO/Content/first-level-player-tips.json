@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "chatPrefix": "[GOKZ] ",
+  "intervalSeconds": 45.0,
+  "tips": [
+    "Mouse-wheel up can be bound to jump for bhop timing.",
+    "KZTimer prestrafe rewards valid A/D turns up to 276 HU/s.",
+    "SaveLoc stores position, view angles and velocity."
+  ]
+}

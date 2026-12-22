@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(LuoAbiLayoutContract LANGUAGES CXX)
+add_executable(AbiNativeLayout NativeLayout.cpp)
+target_compile_features(AbiNativeLayout PRIVATE cxx_std_20)
+target_include_directories(AbiNativeLayout PRIVATE ../../Engine/Native/include)

@@ -1,0 +1,158 @@
+{
+  "formatVersion": 1,
+  "evidence": "saved-scene-and-prefab-references",
+  "runtimeVerified": false,
+  "buildSettingsSha256": "607192bc3e2722339dbf9ea79fd07b38f43f2fec53553a3b9b00519c8c7ee800",
+  "catalogSha256": "9fe883db16ebbd78bd49dfef18db28f4731d0e486642d83aa5a7936f62a458b1",
+  "playerPrefabSha256": "1e37714480649b4fb3005cd51e6d499e0288d7093ddbb87d5f47ef40a8baa6e9",
+  "basePlayerPrefabSha256": "ced196542f101820ce1fe5dc32c2e3889a1b0988a2a70fa557a5ee959175f660",
+  "runtimeSourceSha256": "a53964732cc4a6966a557c78fa9c1772f956023bbe7baa9c7c2a2795de4607b0",
+  "menuSourceSha256": "f1c88768a1388a3e53931b1d10f4de872b0529d08c32f1d7b51c0ff6dd4c6216",
+  "scenes": [
+    {
+      "path": "Assets/Ridah/GameFramework/Scenes/Bootstrap.unity",
+      "enabled": true,
+      "role": "bootstrap",
+      "catalogReferenced": false,
+      "savedFileExists": true,
+      "buildSettingsGuid": "77db3cbd0b6207e46906ba361470efd3",
+      "pathMetaGuid": "77db3cbd0b6207e46906ba361470efd3",
+      "guidMatchesPath": true,
+      "sha256": "9ef95d34db8cb8c54b440ccda8a544c373b57640b9c9087b557195d69d0f8dab",
+      "serializedComponents": {
+        "cameras": 0,
+        "meshRenderers": 0,
+        "boxColliders": 0,
+        "behaviours": 2,
+        "prefabInstances": 0
+      }
+    },
+    {
+      "path": "Assets/Ridah/GameFramework/Scenes/MainMenu.unity",
+      "enabled": true,
+      "role": "menu",
+      "catalogReferenced": false,
+      "savedFileExists": true,
+      "buildSettingsGuid": "fa8b95493a4c7d04c9b5bbded018faf0",
+      "pathMetaGuid": "fa8b95493a4c7d04c9b5bbded018faf0",
+      "guidMatchesPath": true,
+      "sha256": "8906791c72e325e6dad938578b21ca6accdcb3e4483a71000bf5e63ef4ef3202",
+      "serializedComponents": {
+        "cameras": 0,
+        "meshRenderers": 0,
+        "boxColliders": 0,
+        "behaviours": 1,
+        "prefabInstances": 0
+      }
+    },
+    {
+      "path": "Assets/Ridah/GameFramework/Scenes/Test_A.unity",
+      "enabled": true,
+      "role": "catalog-level",
+      "catalogReferenced": true,
+      "savedFileExists": true,
+      "buildSettingsGuid": "47fe7ecc19aea5f44aba2fccfba474e9",
+      "pathMetaGuid": "47fe7ecc19aea5f44aba2fccfba474e9",
+      "guidMatchesPath": true,
+      "sha256": "065c351717865ce6cbb56b20fd3a9f5236f801509bdf838c07990efb8828a9c7",
+      "serializedComponents": {
+        "cameras": 0,
+        "meshRenderers": 7,
+        "boxColliders": 8,
+        "behaviours": 4,
+        "prefabInstances": 1
+      },
+      "playerMode": "SimpleKz",
+      "playerModeEvidence": "active saved component, no scene mode override"
+    },
+    {
+      "path": "Assets/Ridah/GameFramework/Scenes/Test_B.unity",
+      "enabled": true,
+      "role": "catalog-level",
+      "catalogReferenced": true,
+      "savedFileExists": true,
+      "buildSettingsGuid": "7d8b39c334a9bb742b7008ddf2618740",
+      "pathMetaGuid": "7d8b39c334a9bb742b7008ddf2618740",
+      "guidMatchesPath": true,
+      "sha256": "4a09fd9fcc5b13ca578b1ae8357eca51ae7895d8afbf6cbd28190320b2dbf067",
+      "serializedComponents": {
+        "cameras": 0,
+        "meshRenderers": 6,
+        "boxColliders": 7,
+        "behaviours": 3,
+        "prefabInstances": 1
+      },
+      "playerMode": "SimpleKz",
+      "playerModeEvidence": "active saved component, no scene mode override"
+    },
+    {
+      "path": "Assets/Ridah/GameFramework/Scenes/Test_C.unity",
+      "enabled": true,
+      "role": "catalog-level",
+      "catalogReferenced": true,
+      "savedFileExists": true,
+      "buildSettingsGuid": "3f0e7195f54d81f46af0a094eda58404",
+      "pathMetaGuid": "3f0e7195f54d81f46af0a094eda58404",
+      "guidMatchesPath": true,
+      "sha256": "bd2a8e5ff47fe636772678c91a9e51582c496ad9897306a074d288ff772cba5b",
+      "serializedComponents": {
+        "cameras": 0,
+        "meshRenderers": 6,
+        "boxColliders": 7,
+        "behaviours": 3,
+        "prefabInstances": 1
+      },
+      "playerMode": "SimpleKz",
+      "playerModeEvidence": "active saved component, no scene mode override"
+    },
+    {
+      "path": "Assets/Scenes/SampleScene.unity",
+      "enabled": false,
+      "role": "disabled",
+      "catalogReferenced": false,
+      "savedFileExists": false
+    },
+    {
+      "path": "Assets/Ridah/RidahRendering/PostProcessing/Test/Test1.unity",
+      "enabled": true,
+      "role": "render-test",
+      "catalogReferenced": false,
+      "savedFileExists": true,
+      "buildSettingsGuid": "d329aea5a5d65854eb7ab5b47de541a7",
+      "pathMetaGuid": "d329aea5a5d65854eb7ab5b47de541a7",
+      "guidMatchesPath": true,
+      "sha256": "b82c1be700c3244ca59a313011a9c5976d6d8cc6fd38480f7465dac610cd291f",
+      "serializedComponents": {
+        "cameras": 1,
+        "meshRenderers": 10,
+        "boxColliders": 0,
+        "behaviours": 12,
+        "prefabInstances": 0
+      }
+    },
+    {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/MenuBackground.unity",
+      "enabled": true,
+      "role": "conditional-menu-background",
+      "catalogReferenced": false,
+      "savedFileExists": true,
+      "buildSettingsGuid": "e611e43f453606d46bf22dd6435ba521",
+      "pathMetaGuid": "7a13b4a2d2b75c7418cb8ac380509bd6",
+      "guidMatchesPath": false,
+      "sha256": "8f32274bddfa54b32c2866ff82056ba705260216afb412fedfa7a37b46a5dfee",
+      "serializedComponents": {
+        "cameras": 1,
+        "meshRenderers": 31,
+        "boxColliders": 8,
+        "behaviours": 9,
+        "prefabInstances": 0
+      }
+    }
+  ],
+  "notes": [
+    "Render-test is enabled in build settings and has no catalog reference.",
+    "Menu background is a conditional load in LuoMainMenuRuntime; its build-settings GUID currently differs from its path meta GUID. See menu-audit.json.",
+    "Component counts are serialized direct entries, excluding nested prefab contents.",
+    "Runtime overrides, dynamic loads and scene behavior require separate verification."
+  ]
+}

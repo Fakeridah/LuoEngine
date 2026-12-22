@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Games/LUO/LUO.Game.csproj" />
+    <ProjectReference Include="../../Engine/Managed/Luo.Audio/Luo.Audio.csproj" />
+    <Compile Include="../Gameplay/BoxTestWorld.cs" Link="BoxTestWorld.cs" />
+  </ItemGroup>
+</Project>

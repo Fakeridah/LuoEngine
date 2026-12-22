@@ -1,0 +1,1295 @@
+using System.Numerics;
+using System.Text.Json;
+using Luo.Engine;
+using LUO.Game.Movement;
+using LUO.Game.Gameplay;
+
+namespace LUO.Game;
+
+public sealed partial class LuoGameModule : IGameModule
+{
+    public const string MenuLevel = "luo.main-menu";
+    public const string PortalLabLevel = "luo.portal-lab";
+    private const string ProgressKey = "luo.progress.v1", SettingsKey = "luo.settings.v1";
+    private const int MaxReplayFrames = 128 * 300;
+    private const float PlayerVerticalFov = 73.73979f, PlayerNear = .01f, PortalNear = .01905f, PlayerFar = 1000f;
+    private enum Screen { Play, Main, About, Confirm, Catalog, Detail, EntrySettings, Technical, RunTools, Pause, Checkpoints, Analysis, Records, ConfirmRecords, Race, Atlas, AtlasCategories, AtlasDetail, LevelRecords, LevelRecordDetail, Paint, Replay, Settings, AudioSettings, Results, Bindings, BindingKey, BindingsImport, SettingsImport, ProgressImport, AtlasImport, ReplayImport, GokzProfileImport, CatalogBrowser, AtlasRelated }
+    private static string? resumeIntent, chapterReturnIntent;
+    private double resultSeconds;
+    private CatalogEntry? resultNext;
+    private static (string LevelId, LevelSessionOptions Options)? entryIntent;
+    private LevelSessionOptions activeSession = new("start");
+    private CatalogEntry? entrySettingsTarget;
+    private GameSettings settings = new();
+    private GameProgress progress = new();
+    private SourcePlayer? player;
+    private PortalViews? portalViews;
+    private CatalogEntry? current;
+    private Screen screen, settingsReturn;
+    private Action? cancelConfirmation;
+    private string listParent = "", query = "", notice = "";
+    private int page, replayIndex;
+    private double elapsed;
+    private float noticeTime, checkpointLockout;
+    private bool executingGokzCommand, noticeIsGokzCommand;
+    private sealed class PendingTeleport(SceneObject source, float remaining)
+    {
+        public SceneObject Source = source;
+        public float Remaining = remaining;
+    }
+    private readonly List<PendingTeleport> pendingTeleports = [];
+    private bool finished, replayTruncated, finishedBeforeReplay;
+    private HashSet<uint> inside = [];
+    private readonly List<PlayerLocation> manualCheckpoints = [];
+    private int manualIndex = -1;
+    private PlayerLocation? savedLocation;
+    private LevelProgress labProgress = new();
+    private ReplayData? playback;
+    private readonly List<PlayerLocation> recording = [];
+    private readonly SaveRecovery saveRecovery = new();
+    private readonly Dictionary<string, uint> sounds = new();
+    private readonly HashSet<string> failedSounds = [];
+
+    public RunClock Run { get; } = new();
+    public JumpStatistics JumpStats { get; } = new();
+    public MeasureTool Measure { get; } = new();
+    public RunRecordBook Records { get; private set; } = new();
+    public RaceSession Race { get; } = new();
+    public MovementDiagnostics Diagnostics { get; } = new();
+    public HomeMenuPresentation HomeMenu { get; } = new();
+    public SourcePlayer? Player => player;
+    public PlayerLocation? SavedLocation => savedLocation;
+    public double Elapsed => elapsed;
+    public bool Finished => finished;
+    public GameProgress Progress => progress;
+    public GameSettings Settings => settings;
+    public event Action<GameEvent>? Event;
+
+    public LuoGameModule()
+    {
+        Race.Started += () => Emit("race-start", "");
+        Race.RacerFinished += result => Emit("racer-finished", $"{result.Racer} {result.Placement} {result.Seconds:F3}");
+        Race.Ended += () => Emit("race-end", "");
+    }
+
+    public void Initialize(GameContext context)
+    {
+        HomeMenu.Reset(false);
+        saveRecovery.Reset();
+        Paint.Clear(); paintCommandHeld = false; Subtitles.Stop();
+        portalViews?.Dispose(); portalViews = null;
+        progress = Read(context, ProgressKey, new GameProgress());
+        settings = Read(context, SettingsKey, new GameSettings());
+        Atlas = new(Read(context, AtlasKey, new AtlasStateData()));
+        if (progress.Version != 1 || progress.Levels == null || progress.CompletedIds == null)
+            progress = new();
+        if (settings.Version != 1 || !Enum.IsDefined(settings.Mode)) settings = new();
+        settings.MsaaSamples = MsaaPolicy.Normalize(settings.MsaaSamples);
+        settings.Sensitivity = LookSensitivity.Normalize(settings.Sensitivity);
+        settings.SpeedFontSize = SpeedFontPolicy.Normalize(settings.SpeedFontSize);
+        settings.MasterVolume = AudioLevels.Normalize(settings.MasterVolume);
+        settings.MusicVolume = AudioLevels.Normalize(settings.MusicVolume);
+        settings.UiVolume = AudioLevels.Normalize(settings.UiVolume);
+        settings.EffectsVolume = AudioLevels.Normalize(settings.EffectsVolume);
+        settings.ShortcutKeys = ShortcutBindings.Normalize(settings.ShortcutKeys);
+        settings.ControlKeys = PlayerControlBindings.Normalize(settings.ControlKeys, settings.ShortcutKeys);
+        if (!PaintTool.ValidColor(settings.PaintColor)) settings.PaintColor = "red";
+        if (!Enum.IsDefined(settings.PaintSize)) settings.PaintSize = PaintSize.Medium;
+        if (!float.IsFinite(settings.DiagnosticToleranceHu) || settings.DiagnosticToleranceHu < 0) settings.DiagnosticToleranceHu = 8;
+        globalSettings = settings.Copy(); Tips.Reset(); hudKeys = default;
+        _ = GameCatalog.Entries.Count;
+        InitializeDisplay(context);
+        AudioLevels.Apply(context.Audio, settings);
+        elapsed = 0; finished = false; replayTruncated = false; cancelConfirmation = null; settingsDraft = null; Run.Reset(); Run.RestoreCourse(0, 0);
+        checkpointMenuVisible = true; checkpointMenuPaused = false; CheckpointPanel = null;
+        atlasHistory.Clear(); catalogAtlasReturn = null; ResetLibraryMenu();
+        jumpHudRemaining = 0;
+        JumpStats.Cancel(clearLast: true); Measure.Clear(); Records = new(); Race.Reset(); Diagnostics.Reset(Vector3.Zero);
+        recording.Clear(); inside.Clear(); manualCheckpoints.Clear(); manualIndex = -1; savedLocation = null; labProgress = new();
+        playback = null; ResetManualReplay(); notice = ""; noticeTime = checkpointLockout = 0;
+        noticeIsGokzCommand = executingGokzCommand = false; pendingTeleports.Clear();
+        context.HudLines.Clear();
+        context.Overlay.Clear();
+        SceneLighting.Apply(context.Level, context.Rendering);
+        context.Rendering.Samples = MsaaPolicy.RenderSamples(settings, null);
+        var requestedOptions = entryIntent is { } intent && intent.LevelId == context.Level.Id ? intent.Options : null;
+        entryIntent = null;
+        activeSession = new("start");
+        entrySettingsTarget = null; entrySettingsReturnToBrowser = false; entrySettingsReturnToPause = false;
+        var returnChapter = context.Level.Id == MenuLevel ? chapterReturnIntent : null;
+        chapterReturnIntent = null; resultSeconds = 0; resultNext = null;
+        if (context.Level.Id == MenuLevel)
+        {
+            player = null; current = null; screen = Screen.Main;
+            context.Camera.Position = new Vector3(0, 1.5f, -4);
+            context.Camera.Rotation = Quaternion.Identity;
+            ShowMain(context);
+            if (returnChapter != null)
+            {
+                OpenCatalogBrowser(context);
+                if (Browser.OpenAt(returnChapter, English)) ShowCatalogBrowser(context);
+            }
+            return;
+        }
+        bool portalLab = context.Level.Id == PortalLabLevel;
+        current = portalLab ? new CatalogEntry
+        {
+            Id = PortalLabLevel, Kind = "level", NameZh = "传送门实验场", Playable = true,
+            SaveCheckpoints = false, SaveCompletion = false, RecordBestTime = false
+        } : GameCatalog.Find(context.Level.Id);
+        if (!GameCatalog.CanEnter(current, progress))
+            throw new InvalidDataException("关卡未发布、未导出或前置条件未完成：" + context.Level.Id);
+
+        activeSession = LevelSessionPolicy.Normalize(current!, requestedOptions);
+        LoadSceneProfile(context, current!.Id);
+        context.Rendering.Samples = MsaaPolicy.RenderSamples(settings, current);
+        Records = new(current.Id, Read(context, "luo.runrecords.v1." + current.Id, new RunRecordData()));
+        var spawn = SessionSpawn(context.Level);
+        player = new SourcePlayer(context.Physics, spawn.Position, spawn.Rotation, settings.Mode, context.Level.Objects);
+        if (!TrySessionSpawn(context.Level, player, out var clearSpawn))
+            throw new InvalidDataException("关卡起点被占用：" + current.Id);
+        if (clearSpawn.Position != spawn.Position || clearSpawn.Rotation != spawn.Rotation)
+            player.RestorePose(clearSpawn.Position, clearSpawn.Rotation, Vector3.Zero);
+        player.PortalTraversed += passage =>
+        {
+            JumpStats.Cancel(player?.JumpCount ?? 0);
+            Run.Teleported();
+            Emit("portal-traversal", $"{passage.Entry.Id}->{passage.Exit.Id}");
+        };
+        // LuoGameServices.RegisterLevel starts the local GOKZ clock for each level.
+        Run.Start(0);
+        bool resume = resumeIntent == context.Level.Id;
+        resumeIntent = null;
+        var record = CurrentProgress();
+        bool savedAnchor = resume && progress.ResumeEligible && progress.LastLevelId == current.Id && current.SaveCheckpoints;
+        if (savedAnchor && !string.IsNullOrWhiteSpace(record.CheckpointId))
+        {
+            if (RestoreLevelAnchor(context, record))
+            {
+                record.CheckpointUses++;
+                if (!portalLab) Save(context, ProgressKey, progress);
+            }
+            else
+            {
+                ClearCheckpoint(record);
+                if (!portalLab) Save(context, ProgressKey, progress);
+                Notify(context, "检查点已失效，已回到起点。");
+            }
+        }
+        // LuoGameServices marks a start only when autosave is enabled, including
+        // a continued start. A fresh start clears the single saved level anchor.
+        if (!portalLab && LevelSessionPolicy.AutoSave(activeSession, settings))
+        {
+            if (!savedAnchor)
+            {
+                ClearCurrentCheckpoint();
+                ClearCheckpoint(record);
+            }
+            record.Attempts++;
+            record.LastPlayedUtcTicks = DateTime.UtcNow.Ticks;
+            progress.LastLevelId = current.Id;
+            progress.ResumeEligible = true;
+            Save(context, ProgressKey, progress);
+        }
+        Diagnostics.Reset(player.Feet);
+        screen = Screen.Play;
+        context.Paused = false;
+        UpdateCamera(context);
+        if (player.Portals.Any) portalViews = new PortalViews(context, player.Portals);
+        UpdateHud(context);
+        if (saveRecovery.Warnings.Count > 0) Notify(context, "存档需要检查，详情见日志。");
+        Emit("level-start", context.Level.Id);
+    }
+
+    public void PausedInput(GameContext context, InputState input)
+    {
+        if (context.Paused && screen == Screen.Pause &&
+            PlayerControlBindings.Pressed(input.Pressed, settings.ControlKeys, PlayerControlAction.Pause))
+            Resume(context);
+    }
+
+    public void FixedUpdate(GameContext context, InputState input, float dt)
+    {
+        if (context.Paused || screen != Screen.Play || player == null || finished) return;
+        if (PlayerControlBindings.Pressed(input.Pressed, settings.ControlKeys, PlayerControlAction.Pause))
+        {
+            ShowPause(context);
+            return;
+        }
+        input = PlayerControlBindings.Resolve(input, input.Held, settings.ControlKeys);
+        if (playback == null) HandleCheckpointMenuInput(context, input.Pressed);
+        if (Run.State == RunState.Paused && playback == null) return;
+        if (playback != null)
+        {
+            if (replayIndex < playback.Frames.Count)
+            {
+                var replayFrame = playback.Frames[replayIndex++];
+                player.RestorePose(replayFrame.Feet, replayFrame.Rotation, replayFrame.Velocity,
+                    replayFrame.GravitySign, replayFrame.Crouched, replayFrame.DuckAmount,
+                    replayFrame.OnLadder ? replayFrame.LadderNormal : Vector3.Zero);
+                UpdateCamera(context);
+            }
+            else StopReplay(context);
+            return;
+        }
+        AdvanceZoneTeleports(context, dt);
+        if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.FreeView)) { ToggleNoclip(); Notify(context, player.Noclip ? "自由视角" : "恢复碰撞"); }
+        if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.Gravity)) { ToggleGravity(); Notify(context, "重力方向已切换"); }
+        if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.CreateCheckpoint)) MakeCheckpoint(context);
+        if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.LoadCheckpoint)) LoadCheckpoint(context);
+        if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.SaveLocation)) SaveLocation(context);
+        if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.LoadLocation)) LoadLocation(context);
+        if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.Interact)) Interact(context);
+        hudKeys = HudKeys.From(input);
+
+        player.AntiBhop = InZone(context, "anti-bhop");
+        bool wasGrounded = player.Grounded;
+        Vector3 positionBefore = player.Feet, velocityBefore = player.Velocity;
+        float lookScale = LookSensitivity.Scale(settings.Sensitivity);
+        player.Step(input, dt, lookScale);
+        elapsed += dt;
+        Run.Tick(dt);
+        Race.Tick(dt);
+        var violation = Diagnostics.Sample(player.Feet, player.Mode, settings.DiagnosticsEnabled, settings.DiagnosticToleranceHu);
+        if (violation is { } v)
+        {
+            if (settings.InvalidateOnViolation) Run.Invalidate();
+            Emit("movement-violation", $"{v.MovedHu:F3} HU > {v.ThresholdHu:F3} HU");
+        }
+        bool jumpStatsAllowed = !InZone(context, "anti-jumpstats");
+        var observation = JumpStats.Observe(new JumpFrame(player.JumpCount, positionBefore, player.Feet,
+            velocityBefore, player.Velocity, player.Up, wasGrounded, player.Grounded,
+            player.LastTakeoffSpeedHu, player.PerfectJump, player.LastJumpWasDuck,
+            input.Look.X * lookScale * (180f / MathF.PI) * player.GravitySign, dt, player.Mode),
+            ShowMovementData && jumpStatsAllowed && !player.Noclip);
+        if (observation.Started) Emit("jump-start", player.JumpCount.ToString());
+        if (observation.Completed is { } jump)
+        {
+            jumpHudRemaining = JumpHudReport.VisibleSeconds;
+            Emit("jump-complete", FormatJump(jump));
+        }
+        if (recording.Count < MaxReplayFrames || manualRecording)
+        {
+            var recordingFrame = Capture();
+            if (recording.Count < MaxReplayFrames) recording.Add(recordingFrame);
+            else replayTruncated = true;
+            if (manualRecording && manualReplay != null)
+            {
+                manualReplay.Frames.Add(recordingFrame);
+                if (manualReplay.Frames.Count >= MaxReplayFrames)
+                {
+                    manualRecording = false;
+                    Notify(context, "回放录制已达到五分钟上限。");
+                }
+            }
+        }
+        else replayTruncated = true;
+        if (!player.Noclip) CheckTriggers(context);
+        if (player.Feet.LengthSquared() > 10000 * 10000)
+        {
+            if (!TrySessionSpawn(context.Level, player, out var spawn))
+            { RestartSession(context); return; }
+            player.Reset(spawn.Position, spawn.Rotation);
+            inside.Clear(); pendingTeleports.Clear();
+            JumpStats.Cancel(player.JumpCount);
+            Notify(context, "已返回起点");
+        }
+        UpdateCamera(context);
+        if (screen == Screen.Play && playback == null && Paint.Tick(context, dt, ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.Paint),
+            paintCommandHeld || input.Held?.Contains(ShortcutBindings.KeyFor(settings.ShortcutKeys, ShortcutAction.Paint)) == true,
+            settings.PaintColor, settings.PaintSize)) Emit("paint-placed", "");
+        UpdateHud(context);
+    }
+
+    public void Update(GameContext context, float dt)
+    {
+        UpdateDisplayPreview(context, dt);
+        if (screen == Screen.Main && float.IsFinite(dt) && dt >= 0) HomeMenu.Tick(dt);
+        if (float.IsFinite(dt) && dt > 0) jumpHudRemaining = MathF.Max(0, jumpHudRemaining - dt);
+        if (float.IsFinite(dt) && dt > 0) checkpointLockout = MathF.Max(0, checkpointLockout - dt);
+        if (context.Paused) { paintCommandHeld = false; Paint.StopHolding(); }
+        else if (settings.ShowSubtitles) Subtitles.Advance(MathF.Max(0, dt));
+        if (noticeTime > 0)
+        {
+            noticeTime = MathF.Max(0, noticeTime - MathF.Max(0, dt));
+            if (noticeTime == 0) notice = "";
+        }
+        if (player != null && Tips.Tick(MathF.Max(0, dt), ShowSessionTips) is { } tip) Publish(context, tip);
+        UpdateCamera(context);
+        UpdateHud(context);
+        PresentScreen(context);
+    }
+
+    public void Command(GameContext context, string command)
+    {
+        string name = command.TrimStart().Split(new[] { ' ', '\t', '\r', '\n' }, 2)[0]
+            .ToLowerInvariant().TrimStart('/');
+        if (displayPreview != null && name != "pause")
+        {
+            CancelDisplayPreview(context);
+            if (displayPreview != null) return;
+        }
+        bool previous = executingGokzCommand;
+        executingGokzCommand |= name is "gokz" or "start" or "stop" or "resume" or "cp" or "checkpoint" or
+            "tp" or "teleport" or "prev" or "startpos" or "returnstart" or "mode" or "replay" or
+            "saveloc" or "loadloc" or "measure1" or "measure2" or "measure" or "speed" or "sm_speed" or
+            "options" or "sm_options" or "jso" or "sm_jso" or "paint" or "sm_paint" or "sm_paintoptions" or
+            "+paint" or "-paint";
+        try { ExecuteCommand(context, command); }
+        finally { executingGokzCommand = previous; }
+    }
+
+    private void ExecuteCommand(GameContext context, string command)
+    {
+        char[] separators = [' ', '\t', '\r', '\n'];
+        string[] args = command.Trim().Split(separators, 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (args.Length == 0) return;
+        string verb = args[0].ToLowerInvariant().TrimStart('/');
+        if (verb == "gokz")
+        {
+            string[] sub = args.Length > 1
+                ? args[1].Split(separators, 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
+            if (sub.Length == 0) { Notify(context, "GOKZ 命令需要子命令。"); return; }
+            string name = sub[0].ToLowerInvariant().TrimStart('/');
+            string value = sub.Length > 1 ? sub[1] : "";
+            if (HandleHudCommand(context, name, value) || HandlePaintCommand(context, name, value)) return;
+            if (HandleGokzCheckpointCommand(context, name + (value.Length > 0 ? " " + value : ""))) return;
+            if (name is "mode" or "replay" or "saveloc" or "loadloc" or "measure1" or "measure2" or "measure")
+            {
+                if (name == "replay" && value.Length == 0) Notify(context, "回放命令使用 start、stop 或 save。");
+                else Command(context, name + (value.Length > 0 ? " " + value : ""));
+                return;
+            }
+            Notify(context, "未知 GOKZ 命令 " + name);
+            return;
+        }
+        if (verb is "start" or "stop" or "resume" or "cp" or "checkpoint" or "tp" or "teleport" or
+            "prev" or "startpos" or "returnstart")
+            if (HandleGokzCheckpointCommand(context, verb)) return;
+        if (HandleHudCommand(context, verb, args.Length > 1 ? args[1] : "")) return;
+        if (HandlePaintCommand(context, verb, args.Length > 1 ? args[1] : "")) return;
+        if (verb == "pause")
+        {
+            if (screen == Screen.Bindings && DismissSecondaryMenuChoice()) return;
+            if (LibraryOpen && DismissLibraryMenuChoice()) return;
+            if (screen == Screen.Atlas && libraryReading) { ActivateLibraryMenuAction(context, SecondaryMenuAction.LibraryBack); return; }
+            if (screen is Screen.EntrySettings or Screen.Settings && DismissSecondaryMenuChoice()) return;
+            if (screen == Screen.Play && player != null) ShowPause(context);
+            else if (screen == Screen.Pause) Resume(context);
+            else if (screen == Screen.Settings) ReturnFromSettings(context);
+            else if (screen is Screen.AudioSettings or Screen.SettingsImport or Screen.GokzProfileImport) RenderSettings(context);
+            else if (screen == Screen.Bindings) RenderSettings(context);
+            else if (screen is Screen.BindingKey or Screen.BindingsImport) ShowBindings(context);
+            else if (screen == Screen.Confirm) CancelConfirmation();
+            else if (screen == Screen.About) ShowMain(context);
+            else if (screen == Screen.Replay) ReturnFromReplayTools(context);
+            else if (screen == Screen.ReplayImport) ShowReplayTools(context);
+            else if (screen is Screen.Checkpoints or Screen.Analysis or Screen.Records or Screen.Race or Screen.Paint or Screen.Technical or Screen.RunTools) ShowPause(context);
+            else if (screen == Screen.ConfirmRecords) ShowRecords(context);
+            else if (screen == Screen.ProgressImport) ShowLevelRecords(context, levelRecordPage);
+            else if (screen == Screen.AtlasImport) ShowAtlas(context, atlasPage);
+            else if (screen == Screen.AtlasRelated && atlasRelatedSource is { } atlasSource) ShowAtlasDetail(context, atlasSource, false);
+            else if (screen == Screen.AtlasDetail) BackFromAtlasDetail(context);
+            else if (screen == Screen.AtlasCategories) ShowAtlas(context, atlasPage);
+            else if (screen == Screen.LevelRecordDetail) ShowLevelRecords(context, levelRecordPage);
+            else if (screen is Screen.Atlas or Screen.LevelRecords) CloseLibrary(context);
+            else if (screen == Screen.EntrySettings && entrySettingsTarget is { } target) ReturnFromEntrySettings(context, target);
+            else if (screen == Screen.CatalogBrowser) CloseCatalogBrowser(context);
+            else if (screen == Screen.Detail) ShowList(context, listParent, page, query);
+            else if (screen == Screen.Catalog) BackFromList(context);
+            return;
+        }
+        if (verb == "import-gokz-profile") { BeginGokzProfileImport(context, args.Length > 1 ? args[1] : null); return; }
+        if (verb == "import-settings") { BeginUnitySettingsImport(context, args.Length > 1 ? args[1] : null); return; }
+        if (verb == "import-bindings") { BeginUnityBindingsImport(context, args.Length > 1 ? args[1] : null); return; }
+        if (verb == "import-replay") { BeginUnityReplayImport(context, args.Length > 1 ? args[1] : null); return; }
+        if (verb == "import-progress") { BeginUnityProgressImport(context, args.Length > 1 ? args[1] : null); return; }
+        if (verb == "import-atlas") { BeginUnityAtlasImport(context, args.Length > 1 ? args[1] : null); return; }
+        if (verb == "menu") { Request(context, MenuLevel); return; }
+        if (verb == "continue") { Continue(context); return; }
+        if (verb == "restart" && current != null) { RestartSession(context); return; }
+        if (verb == "next") { Next(context); return; }
+        if (verb is "atlas" or "atlas-search") { OpenAtlas(context, args.Length > 1 ? args[1] : ""); return; }
+        if (verb == "level-records") { OpenLevelRecords(context); return; }
+        if (verb == "search")
+        {
+            if (screen == Screen.CatalogBrowser) SearchCatalog(context, args.Length > 1 ? args[1] : "");
+            else if (screen == Screen.Atlas) SearchLibraryMenu(context, args.Length > 1 ? args[1] : "");
+            else ShowList(context, "", 0, args.Length > 1 ? args[1] : "");
+            return;
+        }
+        if (verb == "mode")
+        {
+            MovementMode? requested = (args.Length > 1 ? args[1] : "").Trim().ToLowerInvariant() switch
+            {
+                "vanilla" or "vnl" => MovementMode.Vanilla,
+                "simplekz" or "skz" => MovementMode.SimpleKz,
+                "kztimer" or "kzt" => MovementMode.KzTimer,
+                _ => null
+            };
+            if (requested is not { } mode) { Notify(context, "模式可选 vanilla、simplekz 或 kztimer。"); return; }
+            var previousMode = settings.Mode;
+            settings.Mode = mode; player?.SetMode(mode); SaveSettings(context);
+            if (settingsDraft != null && settingsDraft.Mode == previousMode) settingsDraft.Mode = mode;
+            Notify(context, $"运动模式已切换为 {mode}。");
+            return;
+        }
+        if (verb == "runresume" && Run.Resume()) { checkpointMenuPaused = false; Resume(context); return; }
+        if (screen == Screen.Play && player != null && playback == null)
+        {
+            if (verb == "runstart") { StartRun(context, int.TryParse(args.Length > 1 ? args[1] : "", out int course) ? course : 0); return; }
+            if (verb == "runstop") { Run.Stop(); checkpointMenuPaused = false; return; }
+            if (verb == "runreset") { ResetRun(); return; }
+            if (verb == "runpause" && Run.Pause(InZone(context, "anti-pause"))) { ShowPause(context); return; }
+        }
+        if (verb == "replay")
+        {
+            if (args.Length == 1) StartReplay(context);
+            else HandleManualReplay(context, args[1]);
+            return;
+        }
+        if (verb == "stopreplay") { StopReplay(context); return; }
+        if (screen != Screen.Play || player == null) return;
+        switch (verb)
+        {
+            case "checkpoint": MakeCheckpoint(context); break;
+            case "loadcheckpoint": LoadCheckpoint(context); break;
+            case "loadlevelcheckpoint": LoadLevelCheckpoint(context); break;
+            case "prevcheckpoint": NavigateCheckpoint(context, -1); break;
+            case "nextcheckpoint": NavigateCheckpoint(context, 1); break;
+            case "saveloc": SaveLocation(context); break;
+            case "loadloc": LoadLocation(context); break;
+            case "noclip": ToggleNoclip(); break;
+            case "gravity": ToggleGravity(); break;
+            case "measure1": Measure.SetFirst(player.Feet); Notify(context, "测距起点已记录。"); break;
+            case "measure2": Measure.SetSecond(player.Feet); Notify(context, $"测距 {Measure.DistanceHu:F2} HU"); break;
+            case "measure": Notify(context, Measure.HasFirstPoint ? $"测距 {Measure.DistanceHu:F2} HU" : "尚未记录测距点。"); break;
+            case "measureclear": Measure.Clear(); Notify(context, "测距已清除。"); break;
+            case "jumpstats": Notify(context, JumpStats.Last is { } last ? FormatJump(last) : "尚无跳跃统计。"); break;
+            case "records": ShowRecords(context); break;
+            case "race": ShowRace(context); break;
+            case "race-start": Race.Begin(); break;
+            case "race-finish": Race.Finish(RaceSession.LocalRacer); break;
+            case "race-stop": Race.End(); break;
+            case "interact": Interact(context); break;
+        }
+    }
+
+    public void Shutdown(GameContext context)
+    {
+        ShutdownDisplay(context);
+        Paint.Clear(); paintCommandHeld = false; Subtitles.Stop();
+        portalViews?.Dispose(); portalViews = null;
+        foreach (uint sound in sounds.Values) context.Audio.Unload(sound);
+        sounds.Clear(); failedSounds.Clear();
+        context.Overlay.Clear();
+        context.HudLines.Clear();
+        inside.Clear(); recording.Clear(); pendingTeleports.Clear();
+        playback = null; ResetManualReplay(); player = null; cancelConfirmation = null; settingsDraft = null;
+    }
+
+    private T Read<T>(GameContext context, string key, T fallback) where T : class =>
+        saveRecovery.Read(context.Saves, key, fallback, context.Log);
+
+    private bool Save<T>(GameContext context, string key, T value) where T : class
+    {
+        try { saveRecovery.Write(context.Saves, key, value, context.Log); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        {
+            context.Log("写入 " + key + " 失败：" + e.Message);
+            Notify(context, "保存失败，请查看日志。");
+            return false;
+        }
+    }
+
+    private void Emit(string kind, string detail) => Event?.Invoke(new GameEvent(kind, detail, player?.Tick ?? 0));
+    private void Notify(GameContext context, string text)
+    {
+        notice = Text(text); noticeIsGokzCommand = executingGokzCommand;
+        noticeTime = noticeIsGokzCommand ? 4 : 3;
+        context.Log(text); Emit("message", text);
+    }
+
+    private PlayerLocation Capture() => new()
+    {
+        Feet = player!.Feet, Rotation = player.ViewRotation, Velocity = player.Velocity,
+        GravitySign = player.GravitySign, Crouched = player.Crouched, DuckAmount = player.DuckAmount,
+        OnLadder = player.OnLadder, LadderNormal = player.LadderNormal,
+        RunCourse = Run.Course, RunCheckpoint = Run.Checkpoint
+    };
+
+    private bool Restore(PlayerLocation location, bool preserveVelocity)
+    {
+        if (player == null || !float.IsFinite(location.Feet.LengthSquared()) ||
+            !float.IsFinite(location.Rotation.LengthSquared()) || location.Rotation.LengthSquared() < .5f ||
+            !float.IsFinite(location.Velocity.LengthSquared()) ||
+            !player.IsClear(location.Feet, location.GravitySign, location.Crouched)) return false;
+        player.RestorePose(location.Feet, Quaternion.Normalize(location.Rotation),
+            preserveVelocity ? location.Velocity : Vector3.Zero, location.GravitySign,
+            location.Crouched, location.DuckAmount, location.OnLadder ? location.LadderNormal : Vector3.Zero);
+        JumpStats.Cancel(player.JumpCount);
+        inside.Clear();
+        return true;
+    }
+
+    private void MakeCheckpoint(GameContext context)
+    {
+        if (!CanMakeCheckpoint(context)) return;
+        var checkpoint = Capture();
+        checkpoint.Velocity = Vector3.Zero;
+        checkpoint.RunCheckpoint = manualCheckpoints.Count + 1;
+        manualCheckpoints.Add(checkpoint); manualIndex = manualCheckpoints.Count - 1;
+        Run.RestoreCourse(checkpoint.RunCourse, checkpoint.RunCheckpoint);
+        Notify(context, $"检查点 #{manualIndex + 1} 已建立。");
+    }
+
+    private PlayerLocation AnchorLocation(SceneObject anchor)
+    {
+        var location = Capture();
+        location.Feet = anchor.Position; location.Rotation = anchor.Rotation;
+        location.Velocity = Vector3.Zero;
+        return location;
+    }
+
+    private bool RestoreLevelAnchor(GameContext context, LevelProgress record)
+    {
+        if (string.IsNullOrWhiteSpace(record.CheckpointId)) return false;
+        var anchor = context.Level.Objects.FirstOrDefault(o => o.Role == "checkpoint" &&
+            o.Properties.GetValueOrDefault("checkpointId", o.Id.ToString()) == record.CheckpointId);
+        if (anchor == null || player == null) return false;
+        var location = AnchorLocation(anchor);
+        if (!player.TryRecoverPosition(location.Feet, location.GravitySign, location.Crouched, out var recovered)) return false;
+        location.Feet = recovered;
+        if (!Restore(location, false)) return false;
+        return true;
+    }
+
+    private LevelProgress CurrentProgress() => current?.Id == PortalLabLevel ? labProgress :
+        progress.Level(current?.Id ?? throw new InvalidOperationException("No active level."));
+
+    private static void ClearCheckpoint(LevelProgress record)
+    {
+        record.Checkpoint = null; record.CheckpointId = "";
+        record.CheckpointSeconds = 0; record.CheckpointJumps = 0;
+    }
+
+    private void ClearCurrentCheckpoint()
+    {
+        if (!string.IsNullOrWhiteSpace(progress.LastLevelId) && progress.Levels.TryGetValue(progress.LastLevelId, out var previous)) ClearCheckpoint(previous);
+    }
+
+    private void LoadLevelCheckpoint(GameContext context)
+    {
+        if (player == null || current == null) return;
+        var record = CurrentProgress();
+        if (progress.LastLevelId == current.Id && progress.ResumeEligible && RestoreLevelAnchor(context, record))
+        {
+            record.CheckpointUses++;
+            Save(context, ProgressKey, progress);
+            Notify(context, "已读取检查点。");
+            return;
+        }
+        if (!TrySessionSpawn(context.Level, player, out var spawn))
+        { Notify(context, "起点被占用。"); return; }
+        player.RestorePose(spawn.Position, spawn.Rotation, Vector3.Zero, player.GravitySign);
+        JumpStats.Cancel(player.JumpCount); inside.Clear();
+        Notify(context, "没有有效检查点，已回到关卡起点。");
+    }
+
+    private void LoadCheckpoint(GameContext context, int? index = null)
+    {
+        if (player == null || current == null) return;
+        int target = index ?? (Run.Checkpoint > 0
+            ? Math.Min(Run.Checkpoint, manualCheckpoints.Count) - 1 : manualCheckpoints.Count - 1);
+        if (target < 0 || target >= manualCheckpoints.Count)
+        {
+            if (!index.HasValue) Notify(context, "没有可用的跑图检查点。");
+            return;
+        }
+        var checkpoint = manualCheckpoints[target];
+        if (!Restore(checkpoint, false)) { Notify(context, "检查点被占用。"); return; }
+        manualIndex = target;
+        Run.RestoreCourse(checkpoint.RunCourse, checkpoint.RunCheckpoint);
+        Run.Teleported();
+        Notify(context, "检查点已读取。");
+    }
+    private void SaveLocation(GameContext context)
+    {
+        if (player == null || current == null) return;
+        savedLocation = Capture();
+        Notify(context, "位置和速度已保存。");
+    }
+
+    private void LoadLocation(GameContext context)
+    {
+        if (current == null) return;
+        var location = savedLocation;
+        if (location != null && Restore(location, true))
+        {
+            Run.RestoreCourse(location.RunCourse, location.RunCheckpoint); Run.Teleported();
+            SyncCheckpointIndex();
+            Notify(context, "位置和速度已恢复。");
+        }
+        else Notify(context, "没有可用的保存位置。");
+    }
+
+    private void CheckTriggers(GameContext context)
+    {
+        var p = player!;
+        var half = new Vector3(SourcePlayer.Radius, p.Height * .5f, SourcePlayer.Radius);
+        var hits = context.Physics.OverlapBox(p.Feet + p.Up * half.Y, half, Quaternion.Identity, sensors: true);
+        var now = hits.Select(h => h.Entity).ToHashSet();
+        var entered = now.Except(inside).ToHashSet();
+        var exited = inside.Except(now).ToHashSet();
+        inside = now;
+        foreach (var obj in context.Level.Objects)
+            if (exited.Contains(obj.Id) && obj.Role.Length != 0) Emit("zone-exit", obj.Name);
+        foreach (var obj in context.Level.Objects)
+        {
+            if (!entered.Contains(obj.Id) || obj.Collider?.Sensor != true) continue;
+            if (obj.Role.Length != 0) Emit("zone-enter", obj.Name);
+            int.TryParse(obj.Properties.GetValueOrDefault("course"), out int course);
+            int.TryParse(obj.Properties.GetValueOrDefault("checkpoint"), out int checkpoint);
+            // GokzRuntime.HandleZone assigns the zone's course before handling its type.
+            // A generic teleport has no course unless explicitly authored as a GOKZ zone.
+            if (obj.Role is "run-start" or "run-checkpoint" or "run-stop" or "run-reset" or "run-end" or
+                "anti-bhop" or "anti-checkpoint" or "anti-pause" or "anti-jumpstats" or "bhop-reset" ||
+                (obj.Role == "teleport" && obj.Properties.ContainsKey("course")))
+                Run.EnterZone(course);
+            switch (obj.Role)
+            {
+                case "checkpoint":
+                    if (current?.SaveCheckpoints == true && LevelSessionPolicy.AutoSave(activeSession, settings))
+                    {
+                        var record = progress.Level(current.Id);
+                        string id = obj.Properties.GetValueOrDefault("checkpointId", obj.Id.ToString());
+                        if (record.CheckpointId != id || progress.LastLevelId != current.Id || !progress.ResumeEligible)
+                        {
+                            ClearCurrentCheckpoint();
+                            progress.LastLevelId = current.Id; progress.ResumeEligible = true;
+                            record.CheckpointId = id;
+                            // The level anchor is a transform. GOKZ also saves the entering pose separately.
+                            savedLocation = Capture();
+                            record.Checkpoint = AnchorLocation(obj);
+                            // Unity persists the anchor ID only. Old timing fields remain readable for compatibility.
+                            record.CheckpointSeconds = 0; record.CheckpointJumps = 0;
+                            if (Save(context, ProgressKey, progress)) Notify(context, "检查点已保存。");
+                            PlayCue(context, "Audio/notification.wav", AudioBus.Effects);
+                            Emit("checkpoint", id);
+                        }
+                    }
+                    break;
+                case "run-start":
+                    if (obj.Properties.GetValueOrDefault("autoStart") != "false") StartRun(context, course);
+                    break;
+                case "run-checkpoint": ReachRunCheckpoint(context, checkpoint); break;
+                case "run-stop": Run.Stop(); break;
+                case "run-reset": ResetRun(); break;
+                case "run-end":
+                    if (Run.Finish()) { FinishRun(context); Complete(context); return; }
+                    break;
+                case "bhop-reset": p.SetVelocity(p.Velocity - p.Up * Vector3.Dot(p.Velocity, p.Up)); break;
+                case "finish": Complete(context); return;
+                case "gravity": ToggleGravity(); Emit("gravity", obj.Name); break;
+                case "teleport":
+                    checkpointLockout = .15f;
+                    if (BeginZoneTeleport(context, obj)) return;
+                    break;
+            }
+        }
+    }
+
+    private bool InZone(GameContext context, string role) =>
+        context.Level.Objects.Any(o => o.Role == role && inside.Contains(o.Id));
+
+    private void FinishRun(GameContext context)
+    {
+        if (current == null) return;
+        string key = $"luo.runbest.{current.Id}.{Run.Course}.{settings.Mode}";
+        var best = Records.PersonalBest(Run.Course, validOnly: true, settings.Mode);
+        if (!Records.SuppressLegacyImport)
+        {
+            var legacy = Read<RunRecord>(context, key, null!);
+            if (legacy != null && legacy.Course == Run.Course && legacy.Mode == settings.Mode &&
+                double.IsFinite(legacy.Seconds) && legacy.Seconds >= 0 && legacy.Teleports >= 0 &&
+                (best == null || legacy.Seconds < best.Seconds))
+            {
+                legacy.LevelId = current.Id; legacy.Valid = true;
+                Records.Add(legacy); best = legacy;
+            }
+        }
+        var result = new RunRecord
+        {
+            LevelId = current.Id, TimestampUtc = DateTime.UtcNow.ToString("O"),
+            Seconds = Run.Seconds, Course = Run.Course, Teleports = Run.Teleports,
+            Valid = Run.Valid, Mode = settings.Mode
+        };
+        int rank = Records.Add(result);
+        if (result.Valid && (best == null || result.Seconds < best.Seconds))
+            Save(context, key, result);
+        Save(context, "luo.runrecords.v1." + current.Id, Records.Snapshot());
+        Emit("record-added", $"{Run.Course} rank={rank} {Run.Seconds:F3} {Run.Valid}");
+        Race.Finish(RaceSession.LocalRacer);
+        Emit("run-finish", $"{Run.Course} {Run.Seconds:F3} {Run.Valid}");
+    }
+
+    private static bool IsBhopTeleport(SceneObject source)
+    {
+        if (source.Role != "teleport") return false;
+        string type = source.Properties.GetValueOrDefault("teleportType", "Normal");
+        return type.Equals("MultiBhop", StringComparison.OrdinalIgnoreCase) ||
+            type.Equals("SingleBhop", StringComparison.OrdinalIgnoreCase) ||
+            type.Equals("SequentialBhop", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool BeginZoneTeleport(GameContext context, SceneObject source)
+    {
+        if (float.TryParse(source.Properties.GetValueOrDefault("teleportDelay"),
+            System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float delay)
+            && float.IsFinite(delay) && delay > 0)
+        {
+            pendingTeleports.Add(new(source, delay));
+            return false;
+        }
+        return Teleport(context, source);
+    }
+
+    private void AdvanceZoneTeleports(GameContext context, float dt)
+    {
+        for (int i = 0; i < pendingTeleports.Count;)
+        {
+            var pending = pendingTeleports[i];
+            pending.Remaining -= dt;
+            if (pending.Remaining > 0.000001f) { i++; continue; }
+            pendingTeleports.RemoveAt(i);
+            Teleport(context, pending.Source);
+        }
+    }
+
+    private bool Teleport(GameContext context, SceneObject source)
+    {
+        if (player == null || !source.Properties.TryGetValue("targetId", out string? targetId) ||
+            !uint.TryParse(targetId, out uint id)) return false;
+        var target = context.Level.Objects.FirstOrDefault(o => o.Id == id);
+        if (target == null) return false;
+        static bool Flag(SceneObject obj, string name, bool fallback) =>
+            bool.TryParse(obj.Properties.GetValueOrDefault(name), out bool value) ? value : fallback;
+        // Relative destinations use the target position as an offset in the player's body frame.
+        Vector3 position = Flag(source, "relativeDestination", false)
+            ? player.Feet + Vector3.Transform(target.Position, player.BodyRotation) : target.Position;
+        if (!player.IsClear(position, player.GravitySign, player.Crouched)) return false;
+        Quaternion rotation = Flag(source, "useDestinationAngles", true) ? target.Rotation : player.ViewRotation;
+        bool resetVelocity = Flag(source, "resetVelocity", !Flag(source, "keepVelocity", false));
+        player.RestorePose(position, rotation, resetVelocity ? Vector3.Zero : player.Velocity,
+            player.GravitySign, player.Crouched, player.DuckAmount);
+        JumpStats.Cancel(player.JumpCount);
+        Run.Teleported();
+        Emit("teleport", target.Name);
+        return true;
+    }
+
+    private void Interact(GameContext context)
+    {
+        if (player == null) return;
+        var ray = Vector3.Transform(Vector3.UnitZ, player.ViewRotation) * 2f;
+        var hit = context.Physics.Raycast(player.EyePosition, ray, sensors: true);
+        if (hit is not { } h) return;
+        var obj = context.Level.Objects.FirstOrDefault(o => o.Id == h.Entity && o.Role == "interact");
+        if (obj == null) return;
+        switch (obj.Properties.GetValueOrDefault("action"))
+        {
+            case "finish": Complete(context); break;
+            case "gravity": ToggleGravity(); break;
+            case "teleport": Teleport(context, obj); break;
+            default: Emit("interact", obj.Name); break;
+        }
+    }
+
+    private void Complete(GameContext context)
+    {
+        if (finished || current == null || playback != null) return;
+        finished = true; context.Paused = true; manualRecording = false;
+        var record = CurrentProgress();
+        double finishSeconds = Run.Seconds;
+        resultSeconds = finishSeconds;
+        if (Run.State is RunState.Running or RunState.Paused) Run.Stop();
+        bool best = current.SaveCompletion && current.RecordBestTime &&
+            (!record.BestSeconds.HasValue || finishSeconds < record.BestSeconds.Value);
+        if (current.SaveCompletion)
+        {
+            ClearCurrentCheckpoint();
+            ClearCheckpoint(record);
+            record.Completed = true;
+            record.LastSeconds = finishSeconds; record.LastPlayedUtcTicks = DateTime.UtcNow.Ticks;
+            if (best) record.BestSeconds = finishSeconds;
+            progress.CompletedIds.Add(current.Id);
+            MarkParents(current);
+            progress.LastLevelId = current.Id;
+            progress.ResumeEligible = true;
+            Save(context, ProgressKey, progress);
+        }
+        if (best && !replayTruncated && recording.Count > 0)
+            Save(context, "luo.replay." + current.Id, new ReplayData { LevelId = current.Id, Frames = new(recording) });
+        PlayCue(context, "Audio/notification.wav", AudioBus.Effects);
+        Emit("level-finish", current.Id);
+        resultNext = NextLevel();
+        ShowResults(context, record);
+    }
+
+    private void ShowResults(GameContext context, LevelProgress record)
+    {
+        if (current == null) return;
+        context.Paused = true;
+        screen = Screen.Results;
+        var overlay = context.Overlay; overlay.Clear(); overlay.Visible = true; overlay.Title = Text("关卡完成");
+        Line(context, CatalogLabel(current));
+        Line(context, "时间 " + FormatTime(resultSeconds));
+        if (record.BestSeconds.HasValue) Line(context, "最佳 " + FormatTime(record.BestSeconds.Value));
+        Line(context, $"尝试 {record.Attempts} · 检查点读取 {record.CheckpointUses}");
+        Button(context, "重新开始", () => RestartSession(context));
+        if (record.BestSeconds.HasValue) Button(context, "查看最佳回放", () => StartReplay(context));
+        Button(context, "回放工具", () => ShowReplayTools(context));
+        var next = resultNext;
+        if (next != null) Button(context,  "下一关  " + CatalogLabel(next), () => Request(context, next.Id));
+        Button(context, "章节目录", () => ReturnToChapters(context));
+        Button(context, "主菜单", () => Request(context, MenuLevel));
+    }
+
+    private void MarkParents(CatalogEntry entry)
+    {
+        var parent = GameCatalog.Find(entry.ParentId);
+        while (parent != null)
+        {
+            var children = GameCatalog.Children(parent.Id).Where(x => x.Status == 0).ToArray();
+            if (children.Length == 0 || !children.All(x => progress.IsContentComplete(x.Id))) break;
+            progress.CompletedIds.Add(parent.Id);
+            parent = GameCatalog.Find(parent.ParentId);
+        }
+    }
+
+    private CatalogEntry? NextLevel()
+    {
+        var levels = GameCatalog.Children("")
+            .SelectMany(c => GameCatalog.Children(c.Id))
+            .SelectMany(c => GameCatalog.Children(c.Id)).ToList();
+        int index = levels.FindIndex(x => x.Id == current?.Id);
+        return index < 0 ? null : levels.Skip(index + 1).FirstOrDefault(x => GameCatalog.CanEnter(x, progress));
+    }
+
+    private void Next(GameContext context)
+    {
+        var next = NextLevel();
+        Request(context, next?.Id ?? MenuLevel);
+    }
+
+    private void StartReplay(GameContext context)
+    {
+        if (current == null) return;
+        StartReplay(context, Read<ReplayData>(context, "luo.replay." + current.Id, null!));
+    }
+
+    private void StartReplay(GameContext context, ReplayData? data)
+    {
+        if (player == null || current == null || playback != null) return;
+        if (!ReplayValidation.IsValid(data, current.Id, MaxReplayFrames))
+        { Notify(context, "没有可用的回放。"); return; }
+        finishedBeforeReplay = finished; pausedBeforeReplay = context.Paused;
+        liveBeforeReplay = player;
+        player = new SourcePlayer(context.Physics, player.Feet, player.ViewRotation, player.Mode, context.Level.Objects);
+        playback = data; replayIndex = 0; manualRecording = false;
+        screen = Screen.Play; finished = false; context.Paused = false; context.Overlay.Clear();
+        Emit("replay-start", current.Id);
+    }
+
+    private void StopReplay(GameContext context)
+    {
+        if (playback == null) return;
+        bool stayPaused = pausedBeforeReplay || context.Paused;
+        playback = null;
+        player = liveBeforeReplay; liveBeforeReplay = null;
+        bool restored = player != null && (player.Noclip || player.IsClear(player.Feet, player.GravitySign, player.Crouched));
+        if (restored) player!.RefreshGroundAttachment();
+        finished = finishedBeforeReplay;
+        if (!restored)
+        {
+            ShowPause(context);
+            Notify(context, "回放前的位置已被占用，请读取检查点或重新开始。");
+        }
+        else if (finished && current != null) ShowResults(context, CurrentProgress());
+        else if (stayPaused) ShowPause(context);
+        else Resume(context);
+        Emit("replay-stop", current?.Id ?? "");
+    }
+
+    private void PlayCue(GameContext context, string path, AudioBus bus)
+    {
+        if (failedSounds.Contains(path) || AudioLevels.Volume(settings, bus) <= 0) return;
+        try
+        {
+            if (!sounds.TryGetValue(path, out uint sound))
+            {
+                sound = context.Audio.Load(path);
+                if (sound == 0) return;
+                sounds[path] = sound;
+            }
+            context.Audio.Play(sound, bus: bus);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or
+            InvalidOperationException or ArgumentException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            failedSounds.Add(path);
+            context.Log("音频不可用 " + path + "：" + e.Message);
+        }
+    }
+
+    private void Button(GameContext context, string text, Action action) =>
+        context.Overlay.Buttons.Add(new UiButton(Text(text), () =>
+        {
+            PlayCue(context, "Audio/ui.wav", AudioBus.Ui);
+            action();
+        }));
+    private bool English => (screen is Screen.Settings or Screen.AudioSettings or Screen.Bindings or Screen.BindingKey or Screen.BindingsImport or Screen.SettingsImport) && settingsDraft != null
+        ? settingsDraft.AtlasEnglish : settings.AtlasEnglish;
+    private string Text(string text) => GameText.Localize(text, English);
+    private string CatalogLabel(CatalogEntry entry)
+    {
+        string name = English && !string.IsNullOrWhiteSpace(entry.NameEn) ? entry.NameEn :
+            !string.IsNullOrWhiteSpace(entry.NameZh) ? entry.NameZh : entry.NameEn;
+        return entry.Number + "  " + name;
+    }
+    private void Line(GameContext context, string text) => context.Overlay.Lines.Add(Text(text));
+    private void HudLine(GameContext context, string text) => context.HudLines.Add(Text(text));
+    private void BeginOverlay(GameContext context, string title)
+    {
+        context.Paused = true;
+        context.Overlay.Clear(); context.Overlay.Visible = true; context.Overlay.Title = Text(title);
+    }
+
+    private void Request(GameContext context, string id, bool resume = false, LevelSessionOptions? options = null)
+    {
+        resumeIntent = resume ? id : null;
+        chapterReturnIntent = null;
+        entryIntent = options == null ? null : (id, options);
+        context.RequestLevel(id);
+    }
+
+    private void Continue(GameContext context)
+    {
+        var entry = GameCatalog.Find(progress.LastLevelId);
+        if (GameCatalog.CanEnter(entry, progress))
+            Request(context, entry!.Id, true);
+        else Notify(context, "没有可继续的关卡。");
+    }
+
+    private void ShowMain(GameContext context)
+    {
+        screen = Screen.Main; BeginOverlay(context, "LUO");
+        HomeMenu.Open(GameCatalog.CanEnter(GameCatalog.Find(progress.LastLevelId), progress),
+            settings.ReduceMotion, settings.HighContrast);
+        if (saveRecovery.Warnings.Count > 0) Line(context, "存档需要检查，详情见日志。");
+        var labels = MenuArtwork.HomeLabels(English);
+        for (int i = 0; i < labels.Length; i++)
+        {
+            int index = i;
+            if (HomeMenu.CanActivate(index)) Button(context, labels[index], () => ActivateHomeMenu(context, index));
+            else Line(context, "暂无进行中的关卡");
+        }
+    }
+
+    // Screen-menu hosts use the same actions as the fallback overlay.
+    public bool ActivateHomeMenu(GameContext context, int index)
+    {
+        if (screen != Screen.Main || !HomeMenu.CanActivate(index)) return false;
+        HomeMenu.Select(index);
+        switch (index)
+        {
+            case 0: Continue(context); break;
+            case 1: OpenCatalogBrowser(context); break;
+            case 2: OpenAtlas(context); break;
+            case 3: OpenLevelRecords(context); break;
+            case 4: ShowSettings(context); break;
+            case 5: ShowAbout(context); break;
+            case 6: ConfirmQuit(context, ShowMain); break;
+            default: return false;
+        }
+        return true;
+    }
+
+    private void ShowAbout(GameContext context)
+    {
+        screen = Screen.About; BeginOverlay(context, "关于游戏");
+        Line(context, "LUO");
+        Line(context, "空间、渲染与运动系统的测试框架。");
+        Line(context, "当前内容包含测试场景 A / B / C。");
+        Button(context, "返回", () => ShowMain(context));
+    }
+
+    private void ConfirmAction(GameContext context, string title, string message, Action confirm,
+        Action<GameContext> cancel)
+    {
+        screen = Screen.Confirm; BeginOverlay(context, title);
+        Line(context, message);
+        cancelConfirmation = () => { cancelConfirmation = null; cancel(context); };
+        Button(context, "确认", () => { cancelConfirmation = null; confirm(); });
+        Button(context, "取消", CancelConfirmation);
+    }
+
+    private void CancelConfirmation() => cancelConfirmation?.Invoke();
+
+    private void ConfirmQuit(GameContext context, Action<GameContext> cancel) =>
+        ConfirmAction(context, "退出游戏", "退出游戏？未保存的设置将不会应用。", context.RequestExit, cancel);
+
+    private void ShowList(GameContext context, string parent, int requestedPage, string search)
+    {
+        screen = Screen.Catalog; listParent = parent; query = search;
+        var items = (string.IsNullOrWhiteSpace(search) ? GameCatalog.Children(parent) : GameCatalog.Search(search))
+            .OrderBy(x => x.SortOrder).ThenBy(x => x.Id, StringComparer.Ordinal).ToArray();
+        const int pageSize = 10;
+        int pages = Math.Max(1, (items.Length + pageSize - 1) / pageSize);
+        page = Math.Clamp(requestedPage, 0, pages - 1);
+        BeginOverlay(context, string.IsNullOrWhiteSpace(search) ? "章节目录" : "搜索  " + search);
+        Line(context, $"第 {page + 1}/{pages} 页  ·  {items.Length} 项");
+        foreach (var item in items.Skip(page * pageSize).Take(pageSize))
+        {
+            string suffix = item.Kind == "level" && !GameCatalog.CanEnter(item, progress) ? "  ·  未开放" : "";
+            if (item.Kind == "level" && Atlas.Get(item.Id)?.Favorite == true) suffix += " · 已收藏";
+            Button(context, CatalogLabel(item) + suffix, () =>
+            {
+                if (item.Kind == "level") ShowDetail(context, item);
+                else ShowList(context, item.Id, 0, "");
+            });
+        }
+        if (page > 0) Button(context, "上一页", () => ShowList(context, parent, page - 1, search));
+        if (page + 1 < pages) Button(context, "下一页", () => ShowList(context, parent, page + 1, search));
+        Button(context, "返回", () => BackFromList(context));
+    }
+
+    private void BackFromList(GameContext context)
+    {
+        if (!string.IsNullOrWhiteSpace(query)) { ShowList(context, "", 0, ""); return; }
+        var parent = GameCatalog.Find(listParent);
+        if (parent != null) ShowList(context, parent.ParentId, 0, "");
+        else if (player == null) ShowMain(context);
+        else if (finished) Request(context, MenuLevel);
+        else ShowPause(context);
+    }
+
+    private void ShowDetail(GameContext context, CatalogEntry entry)
+    {
+        entrySettingsReturnToBrowser = false; entrySettingsReturnToPause = false;
+        screen = Screen.Detail; BeginOverlay(context, CatalogLabel(entry));
+        AddLevelInfo(context, entry);
+        Button(context, Atlas.Get(entry.Id)?.Favorite == true ? "取消收藏" : "收藏", () =>
+        {
+            ChangeAtlasState(context, () => Atlas.ToggleFavorite(entry.Id));
+            ShowDetail(context, entry);
+        });
+        if (GameCatalog.CanEnter(entry, progress))
+        {
+            Button(context, "进入设置", () => ShowEntrySettings(context, entry, LevelSessionPolicy.Normalize(entry, null)));
+            Button(context, "开始", () => Request(context, entry.Id));
+        }
+        else Line(context, entry.Playable ? "前置条件未满足或尚未发布。" : "此条目尚无独立场景。");
+        Button(context, "返回", () => ShowList(context, listParent, page, query));
+    }
+
+    private void ToggleNoclip()
+    {
+        if (player == null) return;
+        player.SetNoclip(!player.Noclip);
+        JumpStats.Cancel(player.JumpCount);
+    }
+
+    private void ToggleGravity()
+    {
+        if (player == null) return;
+        player.SetGravity(-player.GravitySign);
+        JumpStats.Cancel(player.JumpCount);
+    }
+
+    private static string FormatJump(JumpResult jump) =>
+        $"{jump.Kind} {jump.DistanceHu:F2} HU · {jump.Tier} · {jump.Airtime:F3}s";
+
+    private void ShowRace(GameContext context)
+    {
+        if (player == null) return;
+        screen = Screen.Race; BeginOverlay(context, "本地竞速");
+        Line(context, $"{(Race.Active ? "进行中" : "已停止")} · {FormatTime(Race.Seconds)}");
+        foreach (var finish in Race.Finishes.OrderBy(f => f.Placement))
+            Line(context, $"#{finish.Placement} · {finish.Racer} · {FormatTime(finish.Seconds)}");
+        if (Race.Active)
+        {
+            if (!Race.Finishes.Any(f => f.Racer == RaceSession.LocalRacer))
+                Button(context, "结束本地参赛", () => { Race.Finish(RaceSession.LocalRacer); ShowRace(context); });
+            Button(context, "结束竞速", () => { Race.End(); ShowRace(context); });
+        }
+        else Button(context, "开始竞速并继续", () => { Race.Begin(); Resume(context); });
+        Button(context, "返回", () => ShowPause(context));
+    }
+
+    private void ShowRecords(GameContext context, int requestedPage = 0)
+    {
+        if (current == null) return;
+        screen = Screen.Records; BeginOverlay(context, "跑图成绩");
+        const int pageSize = 10;
+        int pages = Math.Max(1, (Records.Records.Count + pageSize - 1) / pageSize);
+        int selectedPage = Math.Clamp(requestedPage, 0, pages - 1);
+        Line(context, $"第 {selectedPage + 1}/{pages} 页 · {Records.Records.Count} 项");
+        foreach (var record in Records.Records.Skip(selectedPage * pageSize).Take(pageSize))
+            Line(context, $"课程 {record.Course} · #{Records.Rank(record)} · {FormatTime(record.Seconds)} · {record.Mode} · {(record.Valid ? "有效" : "无效")} · 传送 {record.Teleports}");
+        if (selectedPage > 0) Button(context, "上一页", () => ShowRecords(context, selectedPage - 1));
+        if (selectedPage + 1 < pages) Button(context, "下一页", () => ShowRecords(context, selectedPage + 1));
+        if (Records.Records.Count > 0) Button(context, "清空本关成绩", () => ConfirmClearRecords(context));
+        Button(context, "返回", () => ShowPause(context));
+    }
+
+    private void ConfirmClearRecords(GameContext context)
+    {
+        if (current == null) return;
+        screen = Screen.ConfirmRecords; BeginOverlay(context, "清空本关成绩");
+        Line(context, "清空后无法恢复本关的跑图成绩。");
+        Button(context, "确认清空", () =>
+        {
+            var previous = Records.Snapshot();
+            Records.Clear();
+            if (!Save(context, "luo.runrecords.v1." + current.Id, Records.Snapshot()))
+                Records = new(current.Id, previous);
+            ShowRecords(context);
+        });
+        Button(context, "取消", () => ShowRecords(context));
+    }
+
+    private void ShowAnalysis(GameContext context)
+    {
+        if (player == null) return;
+        screen = Screen.Analysis; BeginOverlay(context, "跳跃统计与测距");
+        if (JumpStats.Last is { } last)
+        {
+            Line(context, FormatJump(last));
+            Line(context, $"起跳 {last.TakeoffSpeedHu:F1} · 最高 {last.MaxSpeedHu:F1} · 落地 {last.LandingSpeedHu:F1} HU/s");
+            Line(context, $"转向 {last.Strafes} · 同步 {last.SyncPercent:F1}%");
+            if (ShowStrafeData)
+            {
+                foreach (var strafe in last.StrafeStats.Take(8))
+                    Line(context, $"{(strafe.Direction < 0 ? "左" : "右")} {strafe.Ticks} tick · +{strafe.GainHu:F2} / -{strafe.LossHu:F2} HU/s · {strafe.SyncPercent:F1}%");
+                if (last.StrafeStats.Count > 8) Line(context, $"另有 {last.StrafeStats.Count - 8} 次转向");
+            }
+        }
+        else Line(context, "尚无已完成的跳跃。");
+        Line(context, Measure.HasFirstPoint ? $"测距 {Measure.DistanceHu:F2} HU" : "尚未记录测距起点。");
+        Button(context, "当前位置设为起点并继续", () =>
+        { Measure.SetFirst(player.Feet); Resume(context); Notify(context, "测距起点已记录。"); });
+        Button(context, "当前位置设为终点并继续", () =>
+        { Measure.SetSecond(player.Feet); Resume(context); Notify(context, $"测距 {Measure.DistanceHu:F2} HU"); });
+        Button(context, "清除测距", () => { Measure.Clear(); ShowAnalysis(context); });
+        Button(context, "返回", () => ShowPause(context));
+    }
+
+    private void ShowPause(GameContext context)
+    {
+        paintCommandHeld = false; Paint.StopHolding();
+        Run.Pause(InZone(context, "anti-pause"));
+        screen = Screen.Pause; BeginOverlay(context, "已暂停");
+        Button(context, "继续", () => Resume(context));
+        Button(context, "重新开始", () => ConfirmAction(context, "重新开始", "重新开始当前关卡？",
+            () => RestartSession(context), ShowPause));
+        if ((current?.CheckpointIds.Length ?? 0) > 0)
+            Button(context, "读取检查点", () => { LoadLevelCheckpoint(context); Resume(context); });
+        Button(context, "章节信息", () => ShowTechnical(context));
+        Button(context, "关卡设置", () => OpenPausedLevelSettings(context));
+        Button(context, "跑图检查点", () => ShowCheckpoints(context));
+        Button(context, "跳跃统计与测距", () => ShowAnalysis(context));
+        Button(context, "跑图成绩", () => ShowRecords(context));
+        Button(context, "本地竞速", () => ShowRace(context));
+        Button(context, "回放", () => ShowReplayTools(context));
+        Button(context, "涂鸦", () => ShowPaint(context));
+        Button(context, "图鉴", () => OpenAtlas(context));
+        Button(context, "关卡记录", () => OpenLevelRecords(context));
+        if (playback != null) Button(context, "结束回放", () => StopReplay(context));
+        Button(context, "游戏设置", () => ShowSettings(context));
+        Button(context, "章节目录", () => ConfirmAction(context, "返回章节", "返回章节目录？", () => ReturnToChapters(context), ShowPause));
+        Button(context, "主菜单", () => ConfirmAction(context, "返回主菜单", "返回主菜单？",
+            () => Request(context, MenuLevel), ShowPause));
+        Button(context, "退出", () => ConfirmQuit(context, ShowPause));
+    }
+
+    private void ShowCheckpoints(GameContext context)
+    {
+        screen = Screen.Checkpoints; BeginOverlay(context, "跑图检查点");
+        Line(context, $"已建立 {manualCheckpoints.Count} 个");
+        Button(context, "建立检查点", () => { MakeCheckpoint(context); ShowCheckpoints(context); });
+        if (manualIndex >= 0)
+        {
+            Line(context, $"当前 CP #{manualIndex + 1}");
+            Button(context, "读取当前检查点", () => { Resume(context); LoadCheckpoint(context); });
+            if (manualIndex > 0) Button(context, "上一个检查点", () => { Resume(context); LoadCheckpoint(context, manualIndex - 1); });
+            if (manualIndex + 1 < manualCheckpoints.Count)
+                Button(context, "下一个检查点", () => { Resume(context); LoadCheckpoint(context, manualIndex + 1); });
+        }
+        Button(context, "返回", () => ShowPause(context));
+    }
+
+    private void Resume(GameContext context)
+    {
+        if (finished && playback == null) return;
+        if (!checkpointMenuPaused && Run.State == RunState.Paused) Run.Resume();
+        screen = Screen.Play; context.Paused = false; context.Overlay.Clear();
+    }
+
+    private void UpdateCamera(GameContext context)
+    {
+        if (player == null) return;
+        context.Camera.Position = player.EyePosition;
+        context.Camera.Rotation = player.CameraRotation;
+        context.Camera.VerticalFov = PlayerVerticalFov;
+        context.Camera.Near = player.Portals.Any ? PortalNear : PlayerNear;
+        context.Camera.Far = PlayerFar;
+        portalViews?.Update(context.Camera);
+    }
+
+    private void UpdateHud(GameContext context)
+    {
+        context.HudLines.Clear(); supplementalHud.Clear(); CheckpointPanel = null;
+        if (player == null || screen != Screen.Play || context.Paused) return;
+        UpdateCheckpointPanel(context);
+        if (current != null) SupplementalHudLine(context, CatalogLabel(current));
+        if (current?.Id == PortalLabLevel) SupplementalHudLine(context, "穿过墙面开口，转身可返回");
+        if (settings.ShowCenterPanel && current != null && LevelSessionPolicy.Timer(current, activeSession, settings)) HudLine(context, PlayerHud.FormatRunTime((float)Run.Seconds));
+        if (Run.State != RunState.Stopped)
+            SupplementalHudLine(context, $"跑图 {Run.Course}  {Run.State}  CP {Run.Checkpoint}");
+        if (current != null && LevelSessionPolicy.Speed(current, activeSession, settings))
+        {
+            var style = PlayerHud.SpeedStyle(player.Grounded, player.Water, player.Velocity, player.Up, player.LastJumpWasPerfect, settings.ShowDeadStrafe);
+            string indicator = style == SpeedIndicator.DeadStrafe ? " · DEADSTRAFE" : style == SpeedIndicator.Perfect ? " · PERF" : "";
+            HudLine(context, $"{player.HorizontalSpeedHu:F1} HU/s" + indicator);
+        }
+        if (settings.ShowCenterPanel && settings.ShowKeys) HudLine(context, hudKeys.ToString());
+        if (player.Crouched) SupplementalHudLine(context, "DUCK");
+        if (Race.Active) SupplementalHudLine(context, "竞速 " + FormatTime(Race.Seconds));
+        if (settings.DiagnosticsEnabled) SupplementalHudLine(context, $"诊断 {Diagnostics.Violations}");
+        if (ShowMovementData && playback == null && jumpHudRemaining > 0 && JumpStats.Last is { } last)
+            foreach (string line in JumpHudReport.Lines(last, ShowStrafeData)) HudLine(context, line);
+        if (settings.ShowControls)
+        {
+            string Key(ShortcutAction action) => ShortcutBindings.KeyFor(settings.ShortcutKeys, action);
+            string pause = PlayerControlBindings.KeyFor(settings.ControlKeys, PlayerControlAction.Pause);
+            if (pause == "Escape") pause = "Esc";
+            SupplementalHudLine(context, English
+                ? $"{pause} Pause · {Key(ShortcutAction.Gravity)} Gravity · {Key(ShortcutAction.FreeView)} Free View · {Key(ShortcutAction.CreateCheckpoint)}/{Key(ShortcutAction.LoadCheckpoint)} Checkpoints · {Key(ShortcutAction.SaveLocation)}/{Key(ShortcutAction.LoadLocation)} Save/Load Position"
+                : $"{pause} 暂停 · {Key(ShortcutAction.Gravity)} 重力 · {Key(ShortcutAction.FreeView)} 自由视角 · {Key(ShortcutAction.CreateCheckpoint)}/{Key(ShortcutAction.LoadCheckpoint)} 检查点 · {Key(ShortcutAction.SaveLocation)}/{Key(ShortcutAction.LoadLocation)} 存读位置");
+        }
+        if (settings.ShowSubtitles && Subtitles.Current.Length > 0) SupplementalHudLine(context, Subtitles.Current, false);
+        if (noticeTime > 0 && (!noticeIsGokzCommand || settings.ShowCenterPanel))
+        {
+            if (settings.ShowCenterPanel) HudLine(context, notice);
+            else SupplementalHudLine(context, notice);
+        }
+        if (playback != null) SupplementalHudLine(context, "回放");
+    }
+
+    public static string FormatTime(double seconds)
+    {
+        var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        return $"{(int)time.TotalMinutes:00}:{time.Seconds:00}.{time.Milliseconds:000}";
+    }
+}

@@ -1,0 +1,132 @@
+{
+  "version": 3,
+  "evidence": "saved-source-and-prefab-references",
+  "sceneRuntimePresent": true,
+  "approvedViewInShell": true,
+  "artworkTextureReferenceAssigned": true,
+  "artworkOutput": "Content/UI/ApprovedMenuArtwork.png",
+  "designSize": [
+    1672,
+    941
+  ],
+  "artworkRect": [
+    0,
+    0,
+    1672,
+    941
+  ],
+  "sourceBranch": "create-black-menu-camera",
+  "fallbackBranch": "load-menu-background-additively",
+  "runtimeVerified": false,
+  "uiResources": [
+    "Content/UI/NotoSansCJKsc-Regular.otf",
+    "Content/UI/NotoSansCJKsc-Bold.otf",
+    "Content/UI/NotoSansCJK-LICENSE.txt",
+    "Content/UI/HomeStage00.png",
+    "Content/UI/HomeStage01.png",
+    "Content/UI/HomeStage02.png",
+    "Content/UI/HomeStage03.png",
+    "Content/UI/HomeStage04.png",
+    "Content/UI/HomeStage05.png",
+    "Content/UI/HomeStage06.png",
+    "Content/UI/HomeStage07.png"
+  ],
+  "sources": {
+    "menuScene": {
+      "path": "Assets/Ridah/GameFramework/Scenes/MainMenu.unity",
+      "sha256": "8906791c72e325e6dad938578b21ca6accdcb3e4483a71000bf5e63ef4ef3202"
+    },
+    "runtime": {
+      "path": "Assets/Ridah/GameFramework/LuoMainMenuRuntime.cs",
+      "sha256": "f1c88768a1388a3e53931b1d10f4de872b0529d08c32f1d7b51c0ff6dd4c6216"
+    },
+    "runtimeMeta": {
+      "path": "Assets/Ridah/GameFramework/LuoMainMenuRuntime.cs.meta",
+      "sha256": "83020e01b73f887bfb93b8d457c4ae3c9c5cbfb8865db978651e657ce0344983"
+    },
+    "shell": {
+      "path": "Assets/Ridah/GameFramework/Resources/Menu/LuoMenuShell.prefab",
+      "sha256": "7f78a37c1bf0e9d8318454136a70df0ee2e9c4b13d67d6aec58904d9234d0e71"
+    },
+    "shellMeta": {
+      "path": "Assets/Ridah/GameFramework/Resources/Menu/LuoMenuShell.prefab.meta",
+      "sha256": "27285231ddc2b7c313e6b8af038d121286b9be0cbf1e196806ae5c2beda013da"
+    },
+    "view": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Prefabs/LuoApprovedMenuView.prefab",
+      "sha256": "1e8f3f879b9be7c52f6242dbb28257cc20590669029d2611f4d8c7266df59cdd"
+    },
+    "viewMeta": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Prefabs/LuoApprovedMenuView.prefab.meta",
+      "sha256": "94ee1d6043c0a7362f6e92d5da32ec3f43c764402e7087d84bf3a198c3ede5ab"
+    },
+    "viewScript": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Scripts/LuoApprovedMenuView.cs",
+      "sha256": "39e575a2aae900b303b14419e9e010e645f2d39c3a8af62cd93baaeb47e440b9"
+    },
+    "viewScriptMeta": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Scripts/LuoApprovedMenuView.cs.meta",
+      "sha256": "d2b20f27e4761f5c8f198a335df452d9ad684641f7acc0d648e7633aa5370bd4"
+    },
+    "artwork": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/ApprovedMenuArtwork.png",
+      "sha256": "cd8f3cf957fd2bc3bf8fb074f1fe0930548854285a65d892e220644e5cf8e0f5"
+    },
+    "artworkMeta": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/ApprovedMenuArtwork.png.meta",
+      "sha256": "d7ef58f65ab59ca2fc70b0ba9d012d203a184e7e635273f22a6512ec28e992d1"
+    },
+    "regularTmp": {
+      "path": "Assets/Ridah/GameFramework/Resources/Menu/LuoApprovedSans.asset",
+      "sha256": "eac6da37bab6e677bcfa87204656f2b520ad1260cd42790a410648aeed6195ef"
+    },
+    "boldTmp": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/LuoApprovedSansBold.asset",
+      "sha256": "4426be75dadc4b6b2d56231c3d1d184d572a55b2391bb1ad1a21853dd4f75f1b"
+    },
+    "resource:NotoSansCJKsc-Regular.otf": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/NotoSansCJKsc-Regular.otf",
+      "sha256": "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b"
+    },
+    "resource:NotoSansCJKsc-Bold.otf": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/NotoSansCJKsc-Bold.otf",
+      "sha256": "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a"
+    },
+    "resource:NotoSansCJK-LICENSE.txt": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/NotoSansCJK-LICENSE.txt",
+      "sha256": "88f117575237307bdd86a17ef15e21790fc9a662fe4dfb103ca1ca077f0d9982"
+    },
+    "resource:HomeStage00.png": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/HomeStage00.png",
+      "sha256": "ccaf3782ebc0826eb402dc1ed8a6033e0ae4234e42d09c8c887a0fd6ff4f131d"
+    },
+    "resource:HomeStage01.png": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/HomeStage01.png",
+      "sha256": "d2874fc9382a939b078d233d247c273fb148409c34162d360e81fd1355a0559d"
+    },
+    "resource:HomeStage02.png": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/HomeStage02.png",
+      "sha256": "1e25609f7cf65545b930c9343ca743a071625563e360850fa199292f636db3f2"
+    },
+    "resource:HomeStage03.png": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/HomeStage03.png",
+      "sha256": "0fae302808df27bd4a36eeec1142e121fcc5e78431124d8ed4a29487ea3fec90"
+    },
+    "resource:HomeStage04.png": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/HomeStage04.png",
+      "sha256": "2a265ab52de69220f1bb62f2ac21d86c133fdf89bdb3fc96b2e31f91769e596a"
+    },
+    "resource:HomeStage05.png": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/HomeStage05.png",
+      "sha256": "e9f598a46ba4e23aab53510b238cde460f11cf55380abe81400ce99298dd4915"
+    },
+    "resource:HomeStage06.png": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/HomeStage06.png",
+      "sha256": "07d7eaa2624d5d1e62194257440dee3a926836f01edaf99e47b7a63c1be8d3cd"
+    },
+    "resource:HomeStage07.png": {
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/Approved/HomeStage07.png",
+      "sha256": "45fb1eda1a55ad188bf35749b6e49d895526033e2e77ed286e59019eda6c7ef1"
+    }
+  }
+}

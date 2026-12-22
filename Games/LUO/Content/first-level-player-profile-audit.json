@@ -1,0 +1,64 @@
+{
+  "scope": "Serialized GOKZ profile defaults for the pinned first-level player. Runtime PlayerPrefs may override them.",
+  "scene": {
+    "path": "Assets/_Recovery/0.unity",
+    "sha256": "7D9E5A3A39D12C4FFCB6A79621494FBB80C556F86292334D68C92F836B5E187E"
+  },
+  "playerPrefab": {
+    "path": "Assets/Ridah/RidahPlayer/Prefabs/Player.prefab",
+    "sha256": "1E37714480649B4FB3005CD51E6D499E0288D7093DDBB87D5F47EF40A8BAA6E9"
+  },
+  "profileScript": {
+    "path": "Assets/Ridah/RidahPlayer/Movement/GokzProfile.cs",
+    "sha256": "45996b7df1f4b854be66a49298b980d030cc2489b78e74a183fcd68d2f9e0e54"
+  },
+  "componentFileId": 550106649824461076,
+  "mappedFields": {
+    "virtualButtonIndicators": "virtualButtonIndicators",
+    "buttonThroughPlayers": "buttonThroughPlayers",
+    "tpAngleFix": "tpAngleFix",
+    "checkpointSounds": "checkpointSounds",
+    "teleportSounds": "teleportSounds",
+    "errorSounds": "errorSounds",
+    "jumpstatsChatReport": "jumpstatsChatReport",
+    "jumpstatsConsoleReport": "jumpstatsConsoleReport",
+    "jumpstatsSounds": "jumpstatsSounds",
+    "jumpstatsFailstatsChat": "jumpstatsFailstatsChat",
+    "jumpstatsFailstatsConsole": "jumpstatsFailstatsConsole",
+    "quietSoundscapes": "quietSoundscapes",
+    "quietFallDamageSound": "quietFallDamageSound",
+    "quietAmbientSounds": "quietAmbientSounds",
+    "showPlayers": "showPlayers",
+    "centerPanel": "showCenterPanel",
+    "showTimeType": "showTimeType",
+    "timerText": "showTimer",
+    "speedText": "showSpeed",
+    "tips": "showTips",
+    "showControls": "showControls",
+    "showKeys": "showKeys",
+    "deadStrafe": "showDeadStrafe",
+    "checkpointMessages": "showCheckpointMessages",
+    "jumpstatsEnabled": "showJumpStats",
+    "showStrafeStats": "showStrafeStats",
+    "slayOnEnd": "slayOnEnd",
+    "safeguard": "safeguard",
+    "checkpointVolume": "checkpointVolume",
+    "teleportVolume": "teleportVolume",
+    "timerVolume": "timerVolume",
+    "errorVolume": "errorVolume",
+    "jumpstatsVolume": "jumpstatsVolume",
+    "jumpstatsMinimumBroadcastTier": "jumpstatsMinimumBroadcastTier",
+    "paintColor": "paintColor",
+    "paintSize": "paintSize"
+  },
+  "scriptDefaultsUsed": [
+    "showStrafeStats"
+  ],
+  "preservedOnlyFields": [
+    "virtualButtonIndicators",
+    "buttonThroughPlayers",
+    "safeguard",
+    "tpAngleFix"
+  ],
+  "unmappedSerializedFields": {}
+}

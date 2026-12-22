@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/iryoku/smaa",
+  "commit": "71c806a838bdd7d517df19192a20f0c61b3ca29d",
+  "gitBlobs": {
+    "SMAA.hlsl": "2c8d4979edb78d7ca9a8c251e01ae6518f48789f",
+    "Textures/AreaTex.h": "6c8a00b65cf797083b50407646c5a2598c827bc6",
+    "Textures/SearchTex.h": "9a65bba90d378d3d4bc43a746d142935c8f28fb0",
+    "LICENSE.txt": "dbce0e6bc8574fd9c8e3eb0500b04243bc1a42d6"
+  },
+  "shaderEncoding": "Upstream Windows-1252 converted to UTF-8 with LF. Shader code is unchanged.",
+  "sha256": {
+    "Engine/Shaders/SMAA.hlsl": "346475bbf46aedd1d2af4f7016883ad7450ade05b9f106dce288a14f2e456a0b",
+    "Engine/ThirdParty/SMAA/AreaTex.h": "1933bf43ce86ba71f7ed5f0fa94b148610c634dc3395b9bc67a817d51ee73af2",
+    "Engine/ThirdParty/SMAA/SearchTex.h": "1fac315ab5f87b60083c9b8387af17f056204d3d1bf21500f2acc5b3e8c1a37a",
+    "Engine/ThirdParty/SMAA/LICENSE.txt": "2b848b67ba50ac40b53e11cf1ccdaee2a190ca83b4652cba695a5f1ce81f52ae"
+  }
+}

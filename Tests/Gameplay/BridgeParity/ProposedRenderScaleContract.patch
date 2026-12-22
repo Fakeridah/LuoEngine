@@ -1,0 +1,42 @@
+--- a/Engine/Managed/Luo.Engine/RenderContracts.cs
++++ b/Engine/Managed/Luo.Engine/RenderContracts.cs
+@@ -78,6 +78,8 @@
+     public int Samples { get; set; } = 1;
+     // Directional shadow map resolution in pixels.
+     public int ShadowResolution { get; set; } = 2048;
++    // Main scene resolution as a percentage of the output window.
++    public int RenderScalePercent { get; set; } = 100;
+     public bool AnisotropicFiltering { get; set; } = true;
+     // Imported texture paths relative to the content root, with authored levels from 1 through 16.
+     public Dictionary<string,int> TextureAnisotropy { get; } = new(StringComparer.OrdinalIgnoreCase);
+@@ -89,7 +91,7 @@
+     public ScenePostProcess? PostProcess { get; set; }
+     public void Clear()
+     {
+-        Targets.Clear(); Videos.Clear(); VideoTimeSeconds=0; Views.Clear(); Main.Clear(); MainClipPlane = default; PostProcess = null; Samples = 1; ShadowResolution = 2048; AnisotropicFiltering = true; TextureAnisotropy.Clear(); AmbientOcclusion = null; LocalLights.Clear(); Skybox = null; ImageBasedLighting = null;
++        Targets.Clear(); Videos.Clear(); VideoTimeSeconds=0; Views.Clear(); Main.Clear(); MainClipPlane = default; PostProcess = null; Samples = 1; ShadowResolution = 2048; RenderScalePercent = 100; AnisotropicFiltering = true; TextureAnisotropy.Clear(); AmbientOcclusion = null; LocalLights.Clear(); Skybox = null; ImageBasedLighting = null;
+     }
+ }
+ 
+--- a/Apps/Player/RendererBridge.cs
++++ b/Apps/Player/RendererBridge.cs
+@@ -11,6 +11,7 @@
+     private ScenePostProcess? currentPost;
+     private int? currentSamples;
+     private int? currentShadowResolution;
++    private int? currentRenderScale;
+     private bool? currentAnisotropicFiltering;
+     private readonly Dictionary<string,int> currentTextureAnisotropy = new(StringComparer.OrdinalIgnoreCase);
+     private SceneAmbientOcclusion? currentAo;
+@@ -109,6 +110,11 @@
+     private void Quality(SceneRenderPlan plan, string root)
+     {
+         if (currentSamples != plan.Samples) { renderer.SetSamples(plan.Samples); currentSamples = plan.Samples; }
++        if (currentRenderScale != plan.RenderScalePercent)
++        {
++            renderer.SetRenderScale(plan.RenderScalePercent);
++            currentRenderScale = plan.RenderScalePercent;
++        }
+         if (currentShadowResolution != plan.ShadowResolution)
+         {
+             renderer.SetShadowResolution(plan.ShadowResolution);

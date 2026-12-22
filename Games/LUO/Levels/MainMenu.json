@@ -1,0 +1,11 @@
+{
+  "id": "luo.main-menu",
+  "name": "Main Menu",
+  "clearColor": {
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 1
+  },
+  "objects": []
+}

@@ -1,0 +1,54 @@
+using System.Reflection;
+using System.Text.Json;
+using Luo.Engine;
+using Luo.Runtime;
+
+namespace LuoPlayer;
+
+internal static class Program
+{
+    private sealed class MemorySaves : ISaveStore
+    {
+        private readonly Dictionary<string, string> values = new();
+        public T? Read<T>(string key) => values.TryGetValue(key, out var value)
+            ? JsonSerializer.Deserialize<T>(value, LuoJson.Options) : default;
+        public void Write<T>(string key, T value) => values[key] = JsonSerializer.Serialize(value, LuoJson.Options);
+    }
+
+    public static void Log(string message) => Console.WriteLine(message);
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        if (args.Length != 1) return 2;
+        try
+        {
+            var project = ProjectFile.Open(args[0]);
+            var saves = new MemorySaves();
+            using var session = new GameSession(project, saves: saves, log: Log);
+            using var form = new PlayerForm(project, null, saves: saves);
+            var update = typeof(PlayerForm).GetMethod("UpdateUi", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?? throw new MissingMethodException("PlayerForm.UpdateUi");
+            void CheckTitle(string expected)
+            {
+                update.Invoke(form, [session.Context]);
+                if (form.Text != expected) throw new InvalidOperationException("Unexpected window title: " + form.Text);
+                Console.WriteLine("PASS " + form.Text);
+            }
+            void Load(string id)
+            {
+                session.Context.RequestLevel(id);
+                if (!session.ApplyPendingLevel()) throw new InvalidOperationException(session.TakeLoadError());
+            }
+            string menuTitle = project.Data.Name + " | LuoEngine";
+            CheckTitle(menuTitle);
+            Load("luo.first-level");
+            CheckTitle(project.Data.Name + " | " + session.Context.Level.Name + " | LuoEngine");
+            if (session.Context.Level.Name != "第一关") throw new InvalidOperationException("Unexpected first-level name");
+            Load(project.Data.EntryLevel);
+            CheckTitle(menuTitle);
+            return 0;
+        }
+        catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
+}

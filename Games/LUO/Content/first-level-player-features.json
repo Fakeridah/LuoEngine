@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "jumpStatsEnabled": true,
+  "paintEnabled": true,
+  "paintInterval": 0.1,
+  "maximumPaintMarks": 512,
+  "maximumRecords": 100,
+  "recordOnStart": false,
+  "teleportAngleFixEnabled": true,
+  "autoFinishLocalRuntime": true,
+  "slayOnEnd": false
+}
