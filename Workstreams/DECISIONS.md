@@ -1,4 +1,4 @@
-# 已确认决策（D17–D32）
+# 已确认决策（D17–D33）
 
 > 本文件只记**决策结论**，不记过程流水。新增决策一行；过时决策替换而非追加。
 > 目标上限 80 行。详细原文见 `../FINAL_ENGINE_PLAN.md` 与 `COORDINATION.md` 归档段。
@@ -21,6 +21,7 @@
 | D30 | 参考引擎矩阵：Unity/Unreal/Source 为主要参考；有源码优先。 | 不改变首版范围 |
 | D31 | 引擎级大方向矩阵（P1/P2/P3）首版不扩展。 | 后续逐项实现签收 |
 | D32 | 当前执行优先级：P1/P2/P3 全部冻结，本轮只收口首版 D17–D28 与 F0–F4。 | 不得借 D29–D31 扩展 |
+| D33 | 碰撞终局架构第一版即实现：玩家 Source 原生 hull；静态世界 Source BSP/brush + plane/hull trace；Jolt 只管动态物体/碎块。静态 brush trace 已实现（`SourceBrushWorld.cs`，移植 CM_ClipBoxToBrush），SourcePlayer.Trace() 已切换；静态 Overlap 仍走 Jolt（brush overlap 无接触容差会破坏 spawn）。单元 12 项 + 第一关 E2E 全通过，Gameplay 216/10 无回归。 | 静态 trace 不得用 Jolt MeshShape/ShapeCast 顶替；逐 tick 差分证据待补才能关 F2 碰撞项 |
 
 ## 当前状态指针
 

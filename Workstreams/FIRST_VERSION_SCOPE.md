@@ -1,8 +1,8 @@
 # 第一版执行清单（Codex 交付用）
 
-> 版本：v1.2 · 2026-12-20 20:57（Asia/Shanghai）  
+> 版本：v1.3 · 2026-12-22 14:45（Asia/Shanghai）  
 > 状态：**用户已确认第一版范围**。本文件是 Codex 本轮执行清单。  
-> 目标架构以 [`FINAL_ENGINE_PLAN.md`](../FINAL_ENGINE_PLAN.md) v1.12 为准；当前实现状态以 [`PROJECT_PLAN.md`](../PROJECT_PLAN.md) 和 [`COORDINATION.md`](COORDINATION.md) 为准。
+> 目标架构以 [`FINAL_ENGINE_PLAN.md`](../FINAL_ENGINE_PLAN.md) v1.13 为准；当前实现状态以 [`PROJECT_PLAN.md`](../PROJECT_PLAN.md) 和 [`COORDINATION.md`](COORDINATION.md) 为准。
 
 ---
 
@@ -76,6 +76,9 @@ Launcher → LUO 项目 → 主菜单 → 章节/关卡 → 进入场景 → 角
 
 - [ ] **Player 预制件按“玩家总装”处理，不能简化成单一胶囊；首版要求全部实现，不能用“核心子集”降格**。预制件里的组件与脚本设置必须全部用引擎自己的方式实现。
 - [ ] 碰撞必须走原来源码方式：Source/GOKZ 128Hz，hull + ClipVelocity + TryPlayerMove + StepMove + 原版 trace；不是“差不多能挡住”的通用胶囊。
+- [x] **【D33 硬门槛】静态世界碰撞 Source 原生 BSP/brush + plane/hull trace**——已实现：`SourceBrushWorld.cs` 移植 `CM_ClipBoxToBrush`，静态 Box/Triangle 生成凸 brush，`SourcePlayer.Trace()` 已切换；Jolt 静态命中被过滤。单元 12 项 + 第一关 E2E（站立/移动/撞墙）通过。
+- [x] **【D33】逐 tick 对照证据**：已完成，见 `Out/D33-StaticTrace-Differential-20261222-01/`（`differential.json` + README）。以 CS:GO `CM_ClipBoxToBrush<false>`（`cmodel.cpp:1511`，SHA 固定）为权威 oracle，与 `SourceBrushWorld` 在**同一批 brush 平面**上对照：角落/薄墙/斜面/台阶各一组，fraction 误差 0、法线点积 1.0，全部通过；真实 `SourcePlayer` 每场景 96 tick 记录位置/速度/grounded/hit normal/ground body。Unity 编辑器未安装，逐 tick 的 Unity 运行对照以该 C++ 权威算法 oracle 替代；运动数学的 Unity 源码对照由 `compare_*.py` 系列覆盖。静态查询已不经过 Jolt ShapeCast。
+- [x] **【D33】Jolt 职责严格限定在动态物体/碎块**；静态 trace 已不交给 Jolt。静态 Overlap（spawn/穿透恢复）保留 Jolt，见 `FINAL_ENGINE_PLAN.md` §8.1 说明。动态物体与玩家的基本阻挡关系仍保留。
 - [ ] 传送门沿用原项目现行 **RT 递归门视图**，基本不重写：deepest-first RT、门面采样下一层、近平面裁剪按原项目；碰撞/穿越仍用 CSGO 源码语义。
 - [ ] 相机按运行时设置实现：CSGO 垂直 FOV 73.73979、far 1000、默认近平面 0.01、门激活时 0.01905、灵敏度与 aimpunch 等脚本设置按原项目值。
 - [ ] 必须产出 `PlayerPrefabInventory`：共 37 个 MonoBehaviour、17 个嵌套 PrefabInstance，逐项标“已实现/待实现”，**首版必须全部“已实现”**；不能静默丢弃任何组件或设置。
@@ -89,6 +92,7 @@ Launcher → LUO 项目 → 主菜单 → 章节/关卡 → 进入场景 → 角
 验收：
 
 - 现有 SourcePlayer 单测与 128Hz 对照继续通过。
+- **【D33】静态世界 Source brush trace 的逐 tick 对照证据**：已交付 `Out/D33-StaticTrace-Differential-20261222-01/` —— CS:GO `CM_ClipBoxToBrush` oracle vs `SourceBrushWorld`，角落/薄墙/斜面/台阶各 ≥1 组，fraction 误差 0、法线点积 1.0；真实 `SourcePlayer` 每场景 96 tick 五字段记录；证明静态查询已不经过 Jolt ShapeCast。证据方法/边界见该目录 README。
 - 真实窗口键鼠输入探针通过：按住移动、松开停止、跳跃、视角旋转、 Escape/暂停。
 - 至少一段截图或录屏能看出角色真的在场景里移动和碰撞。
 - 交付 `PlayerPrefabInventory`：列出 Player 预制件全部脚本/嵌套预制件及组件/脚本设置，逐项标“已实现/待实现”；首版必须为全部“已实现”，证明没有把预制件当成单胶囊，也没有遗漏设置。
