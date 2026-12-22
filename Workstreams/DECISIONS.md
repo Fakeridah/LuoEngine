@@ -21,7 +21,7 @@
 | D30 | 参考引擎矩阵：Unity/Unreal/Source 为主要参考；有源码优先。 | 不改变首版范围 |
 | D31 | 引擎级大方向矩阵（P1/P2/P3）首版不扩展。 | 后续逐项实现签收 |
 | D32 | 当前执行优先级：P1/P2/P3 全部冻结，本轮只收口首版 D17–D28 与 F0–F4。 | 不得借 D29–D31 扩展 |
-| D33 | 碰撞终局架构第一版即实现：玩家 Source 原生 hull；静态世界 Source BSP/brush + plane/hull trace；Jolt 只管动态物体/碎块。静态 brush trace 已实现（`SourceBrushWorld.cs`，移植 CM_ClipBoxToBrush），SourcePlayer.Trace() 已切换；静态 Overlap 仍走 Jolt（brush overlap 无接触容差会破坏 spawn）。单元 12 项 + 第一关 E2E 全通过，Gameplay 216/10 无回归。 | 静态 trace 不得用 Jolt MeshShape/ShapeCast 顶替；逐 tick 差分证据待补才能关 F2 碰撞项 |
+| D33 | 碰撞终局架构第一版即实现：玩家 Source 原生 hull；静态世界 Source BSP/brush + plane/hull trace；Jolt 只管动态物体/碎块。`SourceBrushWorld.cs` 已覆盖静态/动态/运动学与 Box/Mesh/Sphere/Capsule 不规则形状，Trace 与 Overlap 均走 Source brush（CM_ClipBoxToBrush / CM_TestBoxInBrush 语义），动态 brush 每步刷新自 Jolt 上一 tick 位姿；门户 hull 查询通过 `IHullQuery` 走同一 brush；动态 Mesh 由 Jolt 刚体求解（`LuoPhysicsAddMeshEx`）。`Tests/SourceBrushTrace` 全通过，第一关与 PortalLab E2E 全通过；逐 tick 差分证据见 `Out/D33-Collision-Differential-20261223-01/`（静态/动态/运动学/不规则 + Overlap，sweep/overlap 失败 0、Jolt 碰撞查询 0）。 | 静态/动态/不规则玩家碰撞不得用 Jolt ShapeCast/Overlap 顶替；F2 碰撞项逐 tick 证据已交付 |
 
 ## 当前状态指针
 

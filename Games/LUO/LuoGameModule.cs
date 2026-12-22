@@ -166,6 +166,9 @@ public sealed partial class LuoGameModule : IGameModule
         var spawn = SessionSpawn(context.Level);
         player = new SourcePlayer(context.Physics, spawn.Position, spawn.Rotation, settings.Mode, context.Level.Objects,
             layerTags: context.LayerTags, playerLayer: PlayerLayer(context), entityBodies: context.Bodies);
+        // D33: world-space gameplay queries (paint raycast) use the same Source
+        // brush world as the player, not the Jolt world.
+        context.WorldQuery = player.SolidWorld;
         if (!TrySessionSpawn(context.Level, player, out var clearSpawn))
             throw new InvalidDataException("关卡起点被占用：" + current.Id);
         if (clearSpawn.Position != spawn.Position || clearSpawn.Rotation != spawn.Rotation)
@@ -757,7 +760,7 @@ public sealed partial class LuoGameModule : IGameModule
     {
         var p = player!;
         var half = new Vector3(SourcePlayer.Radius, p.Height * .5f, SourcePlayer.Radius);
-        var hits = context.Physics.OverlapBox(p.Feet + p.Up * half.Y, half, Quaternion.Identity, sensors: true);
+        var hits = p.OverlapSensors(p.Feet + p.Up * half.Y, half);
         var now = hits.Select(h => h.Entity).ToHashSet();
         var entered = now.Except(inside).ToHashSet();
         var exited = inside.Except(now).ToHashSet();
@@ -925,7 +928,7 @@ public sealed partial class LuoGameModule : IGameModule
     {
         if (player == null) return;
         var ray = Vector3.Transform(Vector3.UnitZ, player.ViewRotation) * 2f;
-        var hit = context.Physics.Raycast(player.EyePosition, ray, sensors: true);
+        var hit = player.RaycastSensors(player.EyePosition, ray);
         if (hit is not { } h) return;
         var obj = context.Level.Objects.FirstOrDefault(o => o.Id == h.Entity && o.Role == "interact");
         if (obj == null) return;
@@ -1039,6 +1042,7 @@ public sealed partial class LuoGameModule : IGameModule
         liveBeforeReplay = player;
         player = new SourcePlayer(context.Physics, player.Feet, player.ViewRotation, player.Mode, context.Level.Objects,
             layerTags: context.LayerTags, playerLayer: PlayerLayer(context), entityBodies: context.Bodies);
+        context.WorldQuery = player.SolidWorld;
         playback = data; replayIndex = 0; manualRecording = false;
         screen = Screen.Play; finished = false; SetPaused(context, false); context.Overlay.Clear();
         Emit("replay-start", current.Id);
@@ -1050,6 +1054,7 @@ public sealed partial class LuoGameModule : IGameModule
         bool stayPaused = pausedBeforeReplay || context.Paused;
         playback = null;
         player = liveBeforeReplay; liveBeforeReplay = null;
+        context.WorldQuery = player?.SolidWorld;
         bool restored = player != null && (player.Noclip || player.IsClear(player.Feet, player.GravitySign, player.Crouched));
         if (restored)
         {

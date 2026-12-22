@@ -3,7 +3,7 @@ using Luo.Engine;
 
 namespace LUO.Game.Movement;
 
-// Source engine static-world collision, ported from the CS:GO brush trace path.
+// Source engine world collision, ported from the CS:GO brush trace path.
 //
 // The authoritative algorithm is CM_ClipBoxToBrush in cstrike15_src-master:
 //   engine/cmodel.cpp:1511
@@ -13,17 +13,27 @@ namespace LUO.Game.Movement;
 // deterministic slab clip: no broadphase, no convex-sweep separating axes, and
 // no penetration heuristics from a general-purpose physics engine.
 //
-// Scope (D33): STATIC world geometry only. Jolt continues to solve/query dynamic
-// bodies. SourcePlayer combines both: brush hits for static geometry, Jolt hits
-// for non-brush (dynamic) bodies.
+// Scope (D33): player collision against BOTH static world geometry and moving
+// rigid bodies is resolved here with Source brush/plane semantics. Static
+// colliders are built once; dynamic/kinematic bodies are re-read from their
+// previous-tick Jolt poses and rebuilt as brushes. Jolt only solves rigid body
+// dynamics; it no longer supplies the player's hull queries.
+//
+// Shape coverage:
+//   Box      -> 6 oriented planes.
+//   Mesh     -> one thin convex prism brush per triangle (irregular shapes).
+//   Sphere   -> convex polytope brush from a 252-direction tangent set.
+//   Capsule  -> convex polytope brush from the same direction set over its
+//               segment support; exact top/bottom plates along local Y.
 
 /// <summary>One brush side plane in world space: dot(normal, p) = distance.</summary>
 public readonly record struct SourcePlane(Vector3 Normal, float Distance);
 
 /// <summary>
-/// A convex brush. Boxes become 6 planes (oriented by the object transform).
-/// Static triangle meshes are represented as thin one-sided planes with an
-/// outer slab so a hull sweep has a well-defined contact interval.
+/// A convex brush. Boxes become oriented plane sets; static or moving triangle
+/// meshes expand into one thin convex brush per triangle; sphere/capsule use
+/// support-plane polytopes. Every brush obeys Source's convention: the solid is
+/// on the negative side of every plane.
 /// </summary>
 public sealed class SourceBrush
 {
@@ -31,21 +41,41 @@ public sealed class SourceBrush
     public required uint Entity { get; init; }
     public required uint Layer { get; init; }
     public required SourcePlane[] Planes { get; init; }
+    public bool Dynamic { get; init; }
+    // Non-solid volumes (water, triggers) are built from the same Source plane
+    // geometry but live in a separate list: solid hull queries never see them,
+    // and sensor queries never see solid brushes (mirrors Jolt's sensors flag).
+    public bool Sensor { get; init; }
 }
 
 /// <summary>
-/// Deterministic Source-style hull vs brush trace. Pure C#, synchronous, no Jolt.
+/// Deterministic Source-style hull vs brush queries. Pure C#, synchronous, no Jolt queries.
 /// </summary>
-public sealed class SourceBrushWorld
+public sealed class SourceBrushWorld : IHullQuery
 {
     private const float DIST_EPSILON = 0.03125f * (1f / 52.4934383202f); // Source DIST_EPSILON in world units
+    private const float MeshThickness = 0.02f;
     private static readonly Vector3[] BoxAxes = [Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ];
+    // Fixed support directions for curved primitives. Index 0..5 are the six
+    // world axes so axis-aligned contacts (floor/ceiling/walls) stay exact;
+    // the rest are a frequency-5 icosphere set (252 directions).
+    private static readonly Vector3[] SupportDirections = BuildSupportDirections();
     private readonly List<SourceBrush> brushes = [];
+    private readonly List<SourceBrush> sensorBrushes = [];
+    private readonly List<DynamicSpec> dynamicSpecs = [];
+    private readonly Dictionary<uint, List<SourceBrush>> dynamicByBody = [];
+    private readonly Dictionary<uint, BodyPose> dynamicPoses = [];
+    private readonly HashSet<uint> coveredBodies = [];
+
+    private sealed record DynamicSpec(SceneObject Object, ColliderSpec Spec, uint Body, Vector3 Scale);
 
     private SourceBrushWorld() { }
 
     /// <summary>Read-only view of the built brushes, for differential verification.</summary>
     public IReadOnlyList<SourceBrush> Brushes => brushes;
+
+    /// <summary>Body handles whose solid collision is answered by this brush world.</summary>
+    public IReadOnlySet<uint> CoveredBodies => coveredBodies;
 
     /// <summary>
     /// Build a brush world with real Jolt body ids so SourcePlayer can ignore
@@ -58,25 +88,61 @@ public sealed class SourceBrushWorld
         foreach (var obj in objects)
         {
             var spec = obj.Collider;
-            if (spec is null || spec.Sensor || spec.Motion != MotionKind.Static) continue;
-            if (!CollisionAllowed(layerTags, spec.Layer, (int)playerLayer)) continue;
+            if (spec is null || spec.Kind == ShapeKind.None) continue;
+            bool sensor = spec.Sensor;
+            // Solids respect the player's layer matrix; sensor volumes (water,
+            // trigger zones) are queried by entity like Jolt's sensors flag and
+            // are not filtered by the solid collision matrix.
+            if (!sensor && !CollisionAllowed(layerTags, spec.Layer, (int)playerLayer)) continue;
             if (!entityToBody.TryGetValue(obj.Id, out uint body)) continue;
 
-            // A Box is one convex brush. A mesh expands into one convex
-            // triangle-brush per triangle; each is an independent solid slab.
-            if (spec.Kind == ShapeKind.Box)
+            if (spec.Motion == MotionKind.Static)
             {
-                var planes = BoxPlanes(obj, spec);
-                if (planes.Length > 0)
-                    world.brushes.Add(new SourceBrush { Body = body, Entity = obj.Id, Layer = spec.Layer, Planes = planes });
+                // Collider origin includes the collider center offset; meshes store
+                // vertices relative to that origin (matches NativePhysicsWorld.AddBody).
+                Vector3 origin = obj.Position + Vector3.Transform(spec.Center * obj.Scale, obj.Rotation);
+                var built = BuildBrushes(spec, obj.Id, body, origin, obj.Rotation, obj.Scale,
+                    dynamic: false, sensor: sensor);
+                (sensor ? world.sensorBrushes : world.brushes).AddRange(built);
+                if (!sensor) world.coveredBodies.Add(body);
             }
-            else if (spec.Kind == ShapeKind.Mesh)
+            else
             {
-                foreach (var planes in MeshBrushes(obj, spec))
-                    world.brushes.Add(new SourceBrush { Body = body, Entity = obj.Id, Layer = spec.Layer, Planes = planes });
+                // Dynamic and kinematic bodies are refreshed from their Jolt pose
+                // at the start of each player step (previous-tick snapshot).
+                world.dynamicSpecs.Add(new DynamicSpec(obj, spec, body, obj.Scale));
+                if (!sensor) world.coveredBodies.Add(body);
             }
         }
         return world;
+    }
+
+    /// <summary>
+    /// Rebuild brushes for moving bodies from their current rigid-body poses.
+    /// SourcePlayer calls this once per fixed step before any trace/overlap, so
+    /// the player reads the previous Jolt tick's pose snapshot.
+    /// </summary>
+    public void RefreshDynamic(IPhysicsWorld physics)
+    {
+        if (dynamicSpecs.Count == 0) return;
+        bool changed = false;
+        foreach (var item in dynamicSpecs)
+        {
+            BodyPose pose = physics.GetPose(item.Body);
+            if (dynamicPoses.TryGetValue(item.Body, out var previous) &&
+                (previous.Position - pose.Position).LengthSquared() <= 1e-12f &&
+                MathF.Abs(Quaternion.Dot(previous.Rotation, pose.Rotation)) >= 1f - 1e-7f) continue;
+            dynamicPoses[item.Body] = pose;
+            dynamicByBody[item.Body] = BuildBrushes(item.Spec, item.Object.Id, item.Body,
+                pose.Position, pose.Rotation, item.Scale, dynamic: true, sensor: item.Spec.Sensor);
+            changed = true;
+        }
+        if (!changed) return;
+        brushes.RemoveAll(brush => brush.Dynamic);
+        sensorBrushes.RemoveAll(brush => brush.Dynamic);
+        foreach (var item in dynamicByBody.Values)
+            foreach (var brush in item)
+                (brush.Sensor ? sensorBrushes : brushes).Add(brush);
     }
 
     private static bool CollisionAllowed(LayerTagSettings? tags, uint other, int player)
@@ -85,16 +151,68 @@ public sealed class SourceBrushWorld
         return tags.GetCollision(player, (int)other);
     }
 
-    // World-space planes of an oriented box. The object's scale is applied to
-    // the collider half-extents before rotation, matching Jolt AddBody.
-    private static SourcePlane[] BoxPlanes(SceneObject obj, ColliderSpec spec)
+    private static List<SourceBrush> BuildBrushes(ColliderSpec spec, uint entity, uint body,
+        Vector3 origin, Quaternion rotation, Vector3 scale, bool dynamic, bool sensor)
     {
-        Vector3 half = spec.HalfExtents * Vector3.Abs(obj.Scale);
-        Vector3 center = obj.Position + Vector3.Transform(spec.Center * obj.Scale, obj.Rotation);
+        List<SourceBrush> result = [];
+        switch (spec.Kind)
+        {
+            case ShapeKind.Box:
+                result.Add(new SourceBrush
+                {
+                    Body = body, Entity = entity, Layer = spec.Layer, Planes = BoxPlanes(origin, rotation, spec, scale),
+                    Dynamic = dynamic, Sensor = sensor
+                });
+                break;
+            case ShapeKind.Mesh:
+                foreach (var planes in MeshBrushes(origin, rotation, scale, spec))
+                    result.Add(new SourceBrush
+                    {
+                        Body = body, Entity = entity, Layer = spec.Layer, Planes = planes, Dynamic = dynamic,
+                        Sensor = sensor
+                    });
+                break;
+            case ShapeKind.Sphere:
+            {
+                float radius = spec.Radius * MathF.Max(MathF.Abs(scale.X), MathF.Max(MathF.Abs(scale.Y), MathF.Abs(scale.Z)));
+                if (radius > 0)
+                    result.Add(new SourceBrush
+                    {
+                        Body = body, Entity = entity, Layer = spec.Layer,
+                        Planes = SupportPlanes(origin, origin, radius), Dynamic = dynamic, Sensor = sensor
+                    });
+                break;
+            }
+            case ShapeKind.Capsule:
+            {
+                float radius = spec.Radius * MathF.Max(MathF.Abs(scale.X), MathF.Abs(scale.Z));
+                float halfCylinder = MathF.Max(0, spec.Height * MathF.Abs(scale.Y) * .5f - radius);
+                if (radius > 0)
+                {
+                    Vector3 axis = Vector3.Transform(Vector3.UnitY, rotation);
+                    axis = axis.LengthSquared() < 1e-12f ? Vector3.UnitY : Vector3.Normalize(axis);
+                    Vector3 a = origin - axis * halfCylinder, b = origin + axis * halfCylinder;
+                    result.Add(new SourceBrush
+                    {
+                        Body = body, Entity = entity, Layer = spec.Layer,
+                        Planes = SupportPlanes(a, b, radius), Dynamic = dynamic, Sensor = sensor
+                    });
+                }
+                break;
+            }
+        }
+        return result;
+    }
+
+    // World-space planes of an oriented box. origin is the collider origin
+    // (object position + rotated center offset); scale already applied to half extents.
+    private static SourcePlane[] BoxPlanes(Vector3 origin, Quaternion rotation, ColliderSpec spec, Vector3 scale)
+    {
+        Vector3 half = Vector3.Abs(spec.HalfExtents) * Vector3.Abs(scale);
         var axes = new Vector3[3];
         for (int i = 0; i < 3; i++)
         {
-            Vector3 axis = Vector3.Transform(BoxAxes[i], obj.Rotation);
+            Vector3 axis = Vector3.Transform(BoxAxes[i], rotation);
             axes[i] = axis.LengthSquared() < 1e-12f ? BoxAxes[i] : Vector3.Normalize(axis);
         }
         var planes = new SourcePlane[6];
@@ -105,26 +223,27 @@ public sealed class SourceBrushWorld
             // support-dot formula mixed local components and collapsed rotated
             // boxes: a 1 HU-thick slanted wall became several HU thick.)
             float extent = half[i];
-            planes[i * 2] = new(axes[i], Vector3.Dot(axes[i], center) + extent);
-            planes[i * 2 + 1] = new(-axes[i], -Vector3.Dot(axes[i], center) + extent);
+            planes[i * 2] = new(axes[i], Vector3.Dot(axes[i], origin) + extent);
+            planes[i * 2 + 1] = new(-axes[i], -Vector3.Dot(axes[i], origin) + extent);
         }
         return planes;
     }
 
-    // A static triangle becomes a thin convex prism: front face, back face,
-    // and three edge planes pointing inward. This is a closed convex brush,
-    // so CM_ClipBoxToBrush's enter/leave interval is well defined.
-    private const float MeshThickness = 0.02f;
-    private static IEnumerable<SourcePlane[]> MeshBrushes(SceneObject obj, ColliderSpec spec)
+    // A triangle becomes a thin convex prism: front face, back face, and three
+    // edge planes whose outward normals keep the triangle interior negative.
+    // This is a closed convex brush, so CM_ClipBoxToBrush's interval is defined.
+    private static IEnumerable<SourcePlane[]> MeshBrushes(Vector3 origin, Quaternion rotation, Vector3 scale,
+        ColliderSpec spec)
     {
         if (spec.MeshVertices is not { Length: >= 3 } v || spec.MeshIndices is null) yield break;
-        for (int i = 0; i + 2 < spec.MeshIndices.Length; i += 3)
+        var indices = MeshTransform.IndicesForScale(spec.MeshIndices, scale);
+        for (int i = 0; i + 2 < indices.Length; i += 3)
         {
-            int ia = (int)spec.MeshIndices[i], ib = (int)spec.MeshIndices[i + 1], ic = (int)spec.MeshIndices[i + 2];
+            int ia = (int)indices[i], ib = (int)indices[i + 1], ic = (int)indices[i + 2];
             if (ia >= v.Length || ib >= v.Length || ic >= v.Length) continue;
-            Vector3 a = obj.Position + Vector3.Transform(v[ia] * obj.Scale, obj.Rotation);
-            Vector3 b = obj.Position + Vector3.Transform(v[ib] * obj.Scale, obj.Rotation);
-            Vector3 c = obj.Position + Vector3.Transform(v[ic] * obj.Scale, obj.Rotation);
+            Vector3 a = origin + Vector3.Transform(v[ia] * scale, rotation);
+            Vector3 b = origin + Vector3.Transform(v[ib] * scale, rotation);
+            Vector3 c = origin + Vector3.Transform(v[ic] * scale, rotation);
             Vector3 n = Vector3.Cross(b - a, c - a);
             if (n.LengthSquared() < 1e-12f) continue;
             n = Vector3.Normalize(n);
@@ -155,72 +274,197 @@ public sealed class SourceBrushWorld
         planes.Add(new(side, Vector3.Dot(side, p0)));
     }
 
+    // Convex polytope brush for a sphere (a == b) or capsule (segment a..b with
+    // radius). Each direction d gets the support plane d·p = max(d·a, d·b) + r,
+    // so the polytope circumscribes the curved primitive; axes included above
+    // keep cardinal contacts exact. Direction spacing is ~10 degrees, radial
+    // error below 0.4% of the radius.
+    private static SourcePlane[] SupportPlanes(Vector3 a, Vector3 b, float radius)
+    {
+        var planes = new SourcePlane[SupportDirections.Length];
+        for (int i = 0; i < planes.Length; i++)
+        {
+            Vector3 direction = SupportDirections[i];
+            float support = MathF.Max(Vector3.Dot(direction, a), Vector3.Dot(direction, b)) + radius;
+            planes[i] = new(direction, support);
+        }
+        return planes;
+    }
+
+    private static Vector3[] BuildSupportDirections()
+    {
+        List<Vector3> directions =
+        [
+            Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ
+        ];
+        // Regular icosahedron, subdivided by frequency 5 and projected to the unit sphere.
+        float golden = (1f + MathF.Sqrt(5f)) * .5f;
+        Vector3[] vertices =
+        [
+            new(-1, golden, 0), new(1, golden, 0), new(-1, -golden, 0), new(1, -golden, 0),
+            new(0, -1, golden), new(0, 1, golden), new(0, -1, -golden), new(0, 1, -golden),
+            new(golden, 0, -1), new(golden, 0, 1), new(-golden, 0, -1), new(-golden, 0, 1)
+        ];
+        for (int i = 0; i < vertices.Length; i++) vertices[i] = Vector3.Normalize(vertices[i]);
+        int[][] faces =
+        [
+            [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+            [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+            [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+            [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]
+        ];
+        const int frequency = 5;
+        HashSet<(int, int, int)> seen = [];
+        foreach (int[] face in faces)
+        {
+            Vector3 a = vertices[face[0]], b = vertices[face[1]], c = vertices[face[2]];
+            for (int i = 0; i <= frequency; i++)
+                for (int j = 0; j <= frequency - i; j++)
+                {
+                    int k = frequency - i - j;
+                    Vector3 p = a * i + b * j + c * k;
+                    if (p.LengthSquared() < 1e-12f) continue;
+                    p = Vector3.Normalize(p);
+                    var key = ((int)MathF.Round(p.X * 100000f), (int)MathF.Round(p.Y * 100000f),
+                        (int)MathF.Round(p.Z * 100000f));
+                    if (seen.Add(key)) directions.Add(p);
+                }
+        }
+        return directions.ToArray();
+    }
+
+    private static float HalfReach(Vector3 boundingHalf, Vector3 normal) =>
+        MathF.Abs(normal.X) * boundingHalf.X +
+        MathF.Abs(normal.Y) * boundingHalf.Y +
+        MathF.Abs(normal.Z) * boundingHalf.Z;
+
+    // Oriented hull frame for hull-vs-brush queries (player hulls are always
+    // axis-aligned; portal-mapped hulls may be rotated). Reach is the support
+    // half-extent of the box along a brush plane normal.
+    private readonly struct BoxHull
+    {
+        public readonly Vector3 Center, Half, AxisX, AxisY, AxisZ;
+        public readonly bool Oriented;
+
+        private BoxHull(Vector3 center, Vector3 half, Vector3 x, Vector3 y, Vector3 z, bool oriented)
+        {
+            Center = center; Half = half; AxisX = x; AxisY = y; AxisZ = z; Oriented = oriented;
+        }
+
+        public static BoxHull Create(Vector3 center, Vector3 half, Quaternion rotation)
+        {
+            bool identity = MathF.Abs(rotation.W) >= 1f - 1e-6f;
+            if (identity)
+                return new(center, half, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, false);
+            return new(center, half,
+                Vector3.Normalize(Vector3.Transform(Vector3.UnitX, rotation)),
+                Vector3.Normalize(Vector3.Transform(Vector3.UnitY, rotation)),
+                Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, rotation)), true);
+        }
+
+        public float Reach(Vector3 normal) => Oriented
+            ? MathF.Abs(Vector3.Dot(normal, AxisX)) * Half.X +
+              MathF.Abs(Vector3.Dot(normal, AxisY)) * Half.Y +
+              MathF.Abs(Vector3.Dot(normal, AxisZ)) * Half.Z
+            : HalfReach(Half, normal);
+    }
+
     /// <summary>
     /// Sweep an axis-aligned hull against every brush. Mirrors Source's
     /// CM_ClipBoxToBrush: expand each side by the hull extents, clip the
     /// [enter, leave] interval, keep the largest entering fraction.
     /// </summary>
     public IReadOnlyList<PhysicsHit> SweepBoxAll(Vector3 center, Vector3 half, Vector3 delta,
-        uint mask, uint ignore)
+        uint mask, uint ignore, bool staticOnly = false) =>
+        SweepBoxAllCore(BoxHull.Create(center, half, Quaternion.Identity), delta, mask, ignore, staticOnly);
+
+    /// <summary>Oriented hull sweep, used by portal hull mapping (IHullQuery).</summary>
+    public IReadOnlyList<PhysicsHit> SweepBoxAll(Vector3 center, Vector3 half, Quaternion rotation, Vector3 delta,
+        uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false) =>
+        SweepBoxAllCore(BoxHull.Create(center, half, rotation), delta, mask, ignore, false);
+
+    private IReadOnlyList<PhysicsHit> SweepBoxAllCore(in BoxHull hull, Vector3 delta,
+        uint mask, uint ignore, bool staticOnly)
     {
         List<PhysicsHit> hits = [];
         foreach (var brush in brushes)
         {
             if (brush.Body == ignore) continue;
+            if (staticOnly && brush.Dynamic) continue;
             if ((mask & (1u << (int)brush.Layer)) == 0) continue;
-            if (ClipBoxToBrush(center, half, delta, brush, out float fraction, out Vector3 normal))
+            if (ClipBoxToBrush(hull, delta, brush, out float fraction, out Vector3 normal))
                 hits.Add(new PhysicsHit(brush.Body, brush.Entity, fraction, 0f, normal,
-                    center + delta * fraction));
+                    hull.Center + delta * fraction));
         }
         hits.Sort((a, b) => a.Fraction.CompareTo(b.Fraction));
         return hits;
     }
 
     /// <summary>
-    /// Overlap an axis-aligned hull against static brushes. Returns the
-    /// penetration depth and separating normal for each overlapping brush,
-    /// matching the PhysicsHit fields SourcePlayer reads for occupancy checks.
+    /// Overlap an axis-aligned hull against brushes using Source's
+    /// CM_TestBoxInBrush core: the hull overlaps a brush when it is not wholly
+    /// in front of any side plane. Penetration is the smallest translation that
+    /// separates the hull (`-max signed distance`), and the normal is that
+    /// limiting plane. Results are grouped per body, deepest brush wins.
     /// </summary>
-    public IReadOnlyList<PhysicsHit> OverlapBox(Vector3 center, Vector3 half, uint mask, uint ignore)
+    public IReadOnlyList<PhysicsHit> OverlapBox(Vector3 center, Vector3 half, uint mask, uint ignore,
+        bool staticOnly = false) =>
+        OverlapBoxCore(brushes, BoxHull.Create(center, half, Quaternion.Identity), mask, ignore, staticOnly);
+
+    /// <summary>Oriented hull overlap, used by portal hull mapping (IHullQuery).</summary>
+    public IReadOnlyList<PhysicsHit> OverlapBox(Vector3 center, Vector3 half, Quaternion rotation,
+        uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false) =>
+        OverlapBoxCore(brushes, BoxHull.Create(center, half, rotation), mask, ignore, false);
+
+    /// <summary>
+    /// Hull overlap against static/dynamic non-solid volumes (water, trigger
+    /// zones) using the same Source plane test. Keeps trigger checks Source-native
+    /// instead of asking Jolt for sensor bodies.
+    /// </summary>
+    public IReadOnlyList<PhysicsHit> OverlapSensors(Vector3 center, Vector3 half,
+        uint mask = uint.MaxValue, uint ignore = 0) =>
+        OverlapBoxCore(sensorBrushes, BoxHull.Create(center, half, Quaternion.Identity), mask, ignore, false);
+
+    private static IReadOnlyList<PhysicsHit> OverlapBoxCore(List<SourceBrush> source, in BoxHull hull,
+        uint mask, uint ignore, bool staticOnly)
     {
-        List<PhysicsHit> hits = [];
-        foreach (var brush in brushes)
+        Dictionary<uint, PhysicsHit> byBody = [];
+        foreach (var brush in source)
         {
             if (brush.Body == ignore) continue;
+            if (staticOnly && brush.Dynamic) continue;
             if ((mask & (1u << (int)brush.Layer)) == 0) continue;
 
-            float deepest = float.NegativeInfinity;
+            float maxSigned = float.NegativeInfinity;
             Vector3 contactNormal = Vector3.Zero;
             foreach (var plane in brush.Planes)
             {
-                float reach = Vector3.Dot(Vector3.Abs(plane.Normal), half);
-                float signed = Vector3.Dot(plane.Normal, center) - (plane.Distance + reach);
-                if (signed > deepest)
+                float signed = Vector3.Dot(plane.Normal, hull.Center) - (plane.Distance + hull.Reach(plane.Normal));
+                if (signed > maxSigned)
                 {
-                    deepest = signed;
+                    maxSigned = signed;
                     contactNormal = plane.Normal;
                 }
             }
-            // Brush convention: inside means every plane signed <= 0. The
-            // largest signed value is the penetration depth (positive).
-            // A hull resting exactly on a face registers a tiny positive value
-            // from float error; ignore it just like Jolt's contact offset so a
-            // grounded player is not reported as overlapping the floor.
-            if (deepest <= DIST_EPSILON) continue;
-            // Match Jolt: Penetration positive, Normal is the separating
-            // direction from the brush surface toward the hull.
-            hits.Add(new PhysicsHit(brush.Body, brush.Entity, 0f, deepest - DIST_EPSILON, contactNormal, center));
+            if (maxSigned > 0f) continue; // wholly in front of a face: no overlap
+            float penetration = -maxSigned;
+            if (penetration <= 0f) continue;
+            if (byBody.TryGetValue(brush.Body, out var existing) && existing.Penetration >= penetration) continue;
+            // Match Jolt: Penetration positive, Normal points from the brush
+            // surface toward the hull (the direction that separates it).
+            byBody[brush.Body] = new PhysicsHit(brush.Body, brush.Entity, 0f, penetration, contactNormal, hull.Center);
         }
-        return hits;
+        return byBody.Values.OrderByDescending(h => h.Penetration).ThenBy(h => h.Body).ToArray();
     }
 
     /// <summary>
     /// Port of CM_ClipBoxToBrush<cstrike15_src-master/engine/cmodel.cpp:1511>.
     /// Returns true only when the sweep enters the brush before leaving it.
     /// </summary>
-    private static bool ClipBoxToBrush(Vector3 start, Vector3 half, Vector3 delta, SourceBrush brush,
+    private static bool ClipBoxToBrush(in BoxHull hull, Vector3 delta, SourceBrush brush,
         out float fraction, out Vector3 normal)
     {
+        Vector3 start = hull.Center;
         fraction = 1f;
         normal = Vector3.Zero;
         float enter = -1f, leave = 1f;
@@ -230,10 +474,7 @@ public sealed class SourceBrushWorld
         foreach (var plane in brush.Planes)
         {
             // Source: dist = plane.dist + DotProductAbs(normal, extents)
-            float expanded = plane.Distance +
-                MathF.Abs(plane.Normal.X) * half.X +
-                MathF.Abs(plane.Normal.Y) * half.Y +
-                MathF.Abs(plane.Normal.Z) * half.Z;
+            float expanded = plane.Distance + hull.Reach(plane.Normal);
 
             float d1 = Vector3.Dot(start, plane.Normal) - expanded;
             float d2 = Vector3.Dot(start + delta, plane.Normal) - expanded;
@@ -260,23 +501,36 @@ public sealed class SourceBrushWorld
             }
         }
 
-        if (!startOut) return false; // started inside; Jolt handles recovery
+        if (!startOut) return false; // started inside; overlap handles recovery
         if (enter >= leave || enter < 0f || enter >= 1f || lead is null) return false;
         fraction = enter;
         normal = lead.Value.Normal;
         return true;
     }
 
-    /// <summary>Point/ray sweep against static brushes.</summary>
-    public PhysicsHit? Raycast(Vector3 origin, Vector3 displacement, uint mask, uint ignore)
+    /// <summary>IHullQuery raycast: sensor flag selects the non-solid list.</summary>
+    PhysicsHit? IHullQuery.Raycast(Vector3 origin, Vector3 displacement, uint mask, uint ignore, bool sensors) =>
+        sensors ? RaycastSensors(origin, displacement, mask, ignore) : Raycast(origin, displacement, mask, ignore);
+
+    /// <summary>Point/ray sweep against all solid brushes.</summary>
+    public PhysicsHit? Raycast(Vector3 origin, Vector3 displacement, uint mask, uint ignore, bool staticOnly = false) =>
+        RaycastCore(brushes, origin, displacement, mask, ignore, staticOnly);
+
+    /// <summary>Point/ray sweep against non-solid sensor volumes.</summary>
+    public PhysicsHit? RaycastSensors(Vector3 origin, Vector3 displacement, uint mask = uint.MaxValue, uint ignore = 0) =>
+        RaycastCore(sensorBrushes, origin, displacement, mask, ignore, false);
+
+    private static PhysicsHit? RaycastCore(List<SourceBrush> source, Vector3 origin, Vector3 displacement,
+        uint mask, uint ignore, bool staticOnly)
     {
         PhysicsHit? best = null;
-        foreach (var brush in brushes)
+        var hull = BoxHull.Create(origin, Vector3.Zero, Quaternion.Identity);
+        foreach (var brush in source)
         {
             if (brush.Body == ignore) continue;
+            if (staticOnly && brush.Dynamic) continue;
             if ((mask & (1u << (int)brush.Layer)) == 0) continue;
-            var zero = Vector3.Zero;
-            if (ClipBoxToBrush(origin, zero, displacement, brush, out float fraction, out Vector3 normal))
+            if (ClipBoxToBrush(hull, displacement, brush, out float fraction, out Vector3 normal))
             {
                 if (best is not { } b || fraction < b.Fraction)
                     best = new PhysicsHit(brush.Body, brush.Entity, fraction, 0f, normal, origin + displacement * fraction);

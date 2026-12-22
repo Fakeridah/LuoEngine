@@ -168,6 +168,7 @@ static class Program
         }
 
         failures += PerfectJumpCheck.Run();
+        failures += CoverageCheck.Run();
 
         Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILED");
         Environment.ExitCode = failures;

@@ -168,6 +168,7 @@ LUO_API uint32_t LUO_CALL LuoPhysicsAddBox(void* world, LuoVec3 position, LuoQua
 LUO_API uint32_t LUO_CALL LuoPhysicsAddSphere(void* world, LuoVec3 position, LuoQuat rotation, float radius, int32_t motion, uint32_t layer, int32_t sensor, float friction, float restitution, float mass, uint32_t entity);
 LUO_API uint32_t LUO_CALL LuoPhysicsAddCapsule(void* world, LuoVec3 position, LuoQuat rotation, float radius, float halfCylinder, int32_t motion, uint32_t layer, int32_t sensor, float friction, float restitution, float mass, uint32_t entity);
 LUO_API uint32_t LUO_CALL LuoPhysicsAddMesh(void* world, const LuoVec3* vertices, int32_t vertexCount, const uint32_t* indices, int32_t indexCount, LuoVec3 position, LuoQuat rotation, uint32_t layer, int32_t sensor, uint32_t entity);
+LUO_API uint32_t LUO_CALL LuoPhysicsAddMeshEx(void* world, const LuoVec3* vertices, int32_t vertexCount, const uint32_t* indices, int32_t indexCount, LuoVec3 position, LuoQuat rotation, int32_t motion, uint32_t layer, int32_t sensor, float friction, float restitution, float mass, uint32_t entity);
 LUO_API void LUO_CALL LuoPhysicsRemove(void* world, uint32_t body);
 LUO_API int32_t LUO_CALL LuoPhysicsSetPose(void* world, uint32_t body, LuoVec3 position, LuoQuat rotation);
 LUO_API int32_t LUO_CALL LuoPhysicsGetPose(void* world, uint32_t body, LuoVec3* position, LuoQuat* rotation);

@@ -140,7 +140,7 @@ P3 = 条件性/长期，只在原项目确实需要时做
 | D30 | 参考引擎矩阵 | 用户 21:11 明确当前主要参考 Unity、Unreal、Source，Source 2 无源码但仍可参考。补充有源码优先的参考矩阵（§1.1）：原 Unity 项目是行为事实；Source/GOKZ 是玩家运动和碰撞语义权威；Unreal 做高端渲染参考；Godot / O3DE / Stride / Wicked Engine / Filament / Diligent / CryEngine / id Tech 经典源码按用途参考。无源码引擎只做公开资料级参考，不猜实现；所有外部参考服从 D28 来源优先级 |
 | D31 | 大方向矩阵 | 用户 21:17 明确“每个功能去一个一个实现，按照最先进和最合适的来”，并询问还有哪些引擎级大方向没提到。新增 §1.3 大方向完整矩阵：渲染、编译、资源、序列化、场景空间、运行时核心、线程、内存、物理、动画、音频、输入、UI、VFX、游戏逻辑/I/O、AI、网络、可观测性、工具、本地化、许可、CI、平台层。首版不扩展；后续按 P1/P2/P3 逐项实现，每项按 D28 日志与证据闭环 |
 | D32 | 当前执行优先级 | **用户 21:23 明确“大方向先这样吧，第一版实现了先”**。P1/P2/P3 大方向全部冻结，不在本轮启动。Codex 本轮只收口首版 D17–D28 与 `FIRST_VERSION_SCOPE.md` F0–F4：武器本体与换武器系统、玩家自己放门穿越、Player 预制件 37+17 全量清单、真实窗口输入、音频/发布/演示说明页，全部有证据后才交给用户看。不得借 D29–D31 的阴影、参考引擎、大方向矩阵扩展当前工作 |
-| D33 | 碰撞终局架构第一版即实现 | **用户 2026-12-22 明确“我要的是最好的，第一版只是过渡，但终局架构第一版就要实现”**。碰撞分层按各层最强方案，且**不是留到后续，是第一版硬门槛**：①玩家 = Source 原生 hull 运动（`gamemovement.cpp` 语义，128Hz、ClipVelocity/TryPlayerMove/StepMove）；②静态世界 = **Source 原生 BSP/brush + plane/hull trace**，不是 Jolt MeshShape / ShapeCast 顶替；③动态物体/碎块 = Jolt 刚体。Jolt 只做动态物理，不承担玩家与静态世界的碰撞判定。此条收紧 D9/D15/D18/F2 里“静态世界 trace”的含义，统一为 Source 原生。来源优先级按 D28：原 Unity 项目 > Source 源码 > 冻结文档 > 当前代码；玩家/静态碰撞语义以 Source 源码为准。**【2026-12-22 实现状态】静态 brush trace 已在 `Games/LUO/Movement/SourceBrushWorld.cs` 实现并接入 `SourcePlayer.Trace()`：移植 `CM_ClipBoxToBrush`（cmodel.cpp:1511）的 slab clipping，静态 Box/Triangle 生成凸 brush，Jolt 只提供动态体命中。单元测试 `Tests/SourceBrushTrace`（12 项）+ 第一关 E2E（站立/移动/撞墙）全通过，Gameplay 216/10 与改动前基线一致。静态 Overlap（spawn/穿透恢复）仍走 Jolt（见 §8.1 说明）。逐 tick 与原 Unity 的差分对照仍待补。** |
+| D33 | 碰撞终局架构第一版即实现 | **用户 2026-12-22 明确“我要的是最好的，第一版只是过渡，但终局架构第一版就要实现”**。碰撞分层按各层最强方案，且**不是留到后续，是第一版硬门槛**：①玩家 = Source 原生 hull 运动（`gamemovement.cpp` 语义，128Hz、ClipVelocity/TryPlayerMove/StepMove）；②静态世界 = **Source 原生 BSP/brush + plane/hull trace**，不是 Jolt MeshShape / ShapeCast 顶替；③动态物体/碎块 = Jolt 刚体。Jolt 只做动态物理，不承担玩家与静态世界的碰撞判定。此条收紧 D9/D15/D18/F2 里“静态世界 trace”的含义，统一为 Source 原生。来源优先级按 D28：原 Unity 项目 > Source 源码 > 冻结文档 > 当前代码；玩家/静态碰撞语义以 Source 源码为准。**【2026-12-22 终局实现状态】`SourceBrushWorld.cs` 覆盖静态/动态/运动学与 Box/Mesh/Sphere/Capsule 不规则形状；`SourcePlayer` 的有 `entityBodies` 路径全部 Trace/Overlap 及门户 hull 查询（`IHullQuery`）走 Source brush，动态/运动学 brush 每步从 Jolt 上一 tick 位姿刷新；动态 Mesh 由 Jolt 刚体求解（`LuoPhysicsAddMeshEx`）。`Tests/SourceBrushTrace` 全通过，第一关与 PortalLab E2E 全通过；静态 trace 逐 tick 差分见 `Out/D33-StaticTrace-Differential-20261222-01/`。** |
 
 ---
 
@@ -648,9 +648,9 @@ PerObject {
 - **算法来源**：`Games/LUO/Movement/SourceBrushWorld.cs` 移植 `CM_ClipBoxToBrush`（`cstrike15_src-master/engine/cmodel.cpp:1511`）的 slab clipping：每个 brush side 按 `plane.dist + DotProductAbs(normal, extents)` 外扩，裁剪 [enter, leave] 区间，最大进入面的法线即接触法线。`DIST_EPSILON` 用 Source 的 `0.03125 HU` 换算到世界单位。
 - **brush 构建**：静态 Box → 6 个有向 plane（应用 scale + rotation）；静态 Triangle Mesh → 每三角形一个封闭薄凸体（前面/后面/三条边 plane，边法线朝外，保证实体在 plane 负侧，符合 Source 约定）。动态体和 sensor 不建 brush。
 - **接线**：`SourcePlayer` 新增可选 `entityBodies` 参数（entity→body，来自 `GameContext.Bodies`），`LuoGameModule` 两处构造点均传入。`Trace()` 把 Jolt 命中里的静态 brush body 过滤掉，改由 `SourceBrushWorld.SweepBoxAll` 提供静态命中，合并后沿用原有 portal / standable / 法线过滤。Source brush hit 跳过 Jolt convex-sweep 法线补偿（brush 法线已是精确 plane normal）。
-- **边界**：静态 Overlap（spawn 恢复、浅穿透修正、占位检查）**仍走 Jolt**。原因：Jolt 的 contact-offset 语义能把贴地 hull 判为非嵌入；brush overlap 没有等价容差，实测会让第一关起点被误判占用、spawn 被推飞。D33 的核心是静态 **trace**（碰撞响应），overlap 属通用几何查询，保留 Jolt 不影响 Source 手感。
+- **边界**：Source brush 同时承担 Trace 与 Overlap：Overlap 移植 `CM_TestBoxInBrush` 的平面夹紧语义，hull 以 `Skin` 收缩，贴地 hull 的 signed 距离为正，不再把 spawn/贴地误判为嵌入；实际第一关与 PortalLab E2E 已通过。Jolt 只保留动态刚体求解（含动态/运动学 Mesh）与旧测试无 `entityBodies` 时的兼容路径；静态/动态 solid 的 Trace/Overlap、水体/触发器 sensor 查询、交互与喷漆射线均由 Source brush 回答。
 - **验证**：`Tests/SourceBrushTrace` 单元测试 12 项（地面/墙/角落/擦肩/ignore/raycast/Mesh 三角形）全通过；第一关 E2E（通过 `GameSession` 真实加载 + `entityBodies`）验证了站立稳定在 y=0.5 不穿地、水平移动、撞墙精确停在 `face+radius`（`-27.6446` vs 期望 `-27.6452`）；Gameplay 216 passed/10 failed 与改动前基线完全一致（无回归）。
-- **待补**：与原 Unity 项目 `SourceMovementCore` 的逐 tick 差分对照（位置/速度/grounded/法线/ground body，角落/薄墙/斜面/台阶各一组），用于关闭 F2 碰撞项的数值一致证据。
+- **已补**：D33 逐 tick 差分证据见 `Out/D33-Collision-Differential-20261223-01/`（`differential.json` + README）：CS:GO `CM_ClipBoxToBrush`（sweep）与 `CM_TestBoxInBrush`（overlap）双 oracle vs `SourceBrushWorld`，9 场景（static×4、irregular Mesh/Sphere/Capsule、moving Dynamic Box/Kinematic 平台），真实 `SourcePlayer` 逐 tick 记录位置/速度/grounded/法线/ground body；sweep 失败 0、overlap 失败 0、Jolt 碰撞查询 0（GetPose 只用于动态/运动学物体）。补上了原“待补”的逐 tick 数值一致证据；Unity `SourceMovementCore` 运行时对照仍受编辑器未安装限制，以权威算法 oracle 替代（运动数学由 `compare_*.py` 覆盖）。
 
 **为什么静态也要 Source 而不是继续用 Jolt**（用户 2026-12-22 反复确认）：用户明确“要最好的，第一版只是过渡，终局架构第一版就实现”。当前 Jolt 静态 trace 在功能上能挡住人，但不是 Source 语义，属于妥协。既然终局必须是 Source 原生，就不在第一版留妥协版本。Jolt 是被保留用于动态物理的成熟后端，不是玩家/静态碰撞的答案——这两层从一开始就该由 Source 负责。
 
@@ -707,7 +707,7 @@ PerObject {
 | 全局光照 | Unity 烘焙数据、基础 IBL/SSAO，动态 GI 缺失 | 烘焙 GI 基线 + GTAO/SSR 默认 + DDGI 动态目标 |
 | 阴影 | 单张方向光 shadow map + 3×3 PCF + 1024/2048/4096 | 第一版保持；目标稳定 CSM + 接触阴影 + 阴影图集，RT 高配可选 |
 | 抗锯齿 | SMAA/FXAA/Off + MSAA；TAA/Temporal 已实现但定位为过渡 | SMAA 基线 → TSR 类时域超分目标 → FXAA 回退 |
-| 物理 | 静态世界 Source brush trace（SourceBrushWorld，已实现）+ 玩家 Source hull + 动态物体 Jolt；Overlap 仍走 Jolt | 玩家 Source hull + 静态世界 Source BSP/brush trace + 物体 Jolt 锁步（D33，第一版硬门槛，静态 trace 已落地） |
+| 物理 | 玩家 Source hull + SourceBrushWorld 承担全部 static/dynamic/kinematic/不规则 solid Trace 与 Overlap + 门户 hull 查询 + 水体/触发器 sensor 查询；动态 Mesh 由 Jolt 求解 | 玩家 Source hull + Source 原生 BSP/brush 全量碰撞 + 动态物体 Jolt 锁步（D33，已落地；F2 逐 tick 差分证据见 `Out/D33-Collision-Differential-20261223-01/`） |
 | 范围 | 完整范围，武器必须有 | 完整范围 |
 
 原则：不推翻现有实现；目标是演进不是即刻重写；C# 优先不是教条；当前状态以 `PROJECT_PLAN.md` / `COORDINATION.md` 为准。

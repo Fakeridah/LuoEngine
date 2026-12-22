@@ -155,8 +155,11 @@ public sealed class PaintTool
         if (!settings.PaintEnabled) return false;
         var camera = context.Camera;
         Vector3 forward = Vector3.Transform(Vector3.UnitZ, camera.Rotation);
-        var hit = context.Physics.Raycast(camera.Position, forward * Math.Clamp(camera.Far, .01f, 1000),
-            mask: DefaultRaycastLayers, sensors: false);
+        var straight = forward * Math.Clamp(camera.Far, .01f, 1000);
+        // D33: solid world raycast comes from the Source brush world when set.
+        var hit = context.WorldQuery is { } world
+            ? world.Raycast(camera.Position, straight, DefaultRaycastLayers, 0, false)
+            : context.Physics.Raycast(camera.Position, straight, mask: DefaultRaycastLayers, sensors: false);
         if (hit is not { } h || h.Normal.LengthSquared() < 1e-8f) return false;
         if (hasLast && Vector3.DistanceSquared(h.Point, lastPoint) * SourcePlayer.HuPerUnit * SourcePlayer.HuPerUnit < 1) return false;
         var mark = Project(h.Point, h.Normal, camera.Rotation, color, diameterHu);

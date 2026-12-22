@@ -95,7 +95,17 @@ public sealed class ColliderSpec
 public readonly record struct PhysicsHit(uint Body, uint Entity, float Fraction,
     float Penetration, Vector3 Normal, Vector3 Point);
 public readonly record struct BodyPose(Vector3 Position, Quaternion Rotation);
-public interface IPhysicsWorld : IDisposable
+// Solid hull queries. Both the Jolt world and the Source brush world implement
+// this, so portal hull checks use whichever collision source D33 assigns.
+public interface IHullQuery
+{
+    IReadOnlyList<PhysicsHit> SweepBoxAll(Vector3 center, Vector3 half, Quaternion rotation, Vector3 displacement,
+        uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false);
+    IReadOnlyList<PhysicsHit> OverlapBox(Vector3 center, Vector3 half, Quaternion rotation,
+        uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false);
+    PhysicsHit? Raycast(Vector3 origin, Vector3 displacement, uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false);
+}
+public interface IPhysicsWorld : IHullQuery, IDisposable
 {
     // Entries are symmetric 32-bit layer masks. Apply on the simulation thread between steps.
     void SetLayerCollisionMatrix(IReadOnlyList<uint> masks);
@@ -107,16 +117,7 @@ public interface IPhysicsWorld : IDisposable
     Vector3 GetVelocity(uint body);
     void SetGravity(Vector3 gravity);
     void Step(float dt);
-    PhysicsHit? Raycast(Vector3 origin, Vector3 displacement, uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false);
     PhysicsHit? SweepBox(Vector3 center, Vector3 half, Quaternion rotation, Vector3 displacement,
-        uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false);
-    IReadOnlyList<PhysicsHit> SweepBoxAll(Vector3 center, Vector3 half, Quaternion rotation, Vector3 displacement,
-        uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false)
-    {
-        var hit = SweepBox(center, half, rotation, displacement, mask, ignore, sensors);
-        return hit is { } h ? new[] { h } : Array.Empty<PhysicsHit>();
-    }
-    IReadOnlyList<PhysicsHit> OverlapBox(Vector3 center, Vector3 half, Quaternion rotation,
         uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false);
 }
 public sealed class CameraState
@@ -168,6 +169,10 @@ public interface ISaveStore
 public sealed class GameContext
 {
     public required IPhysicsWorld Physics { get; init; }
+    // World-space solid query used by gameplay tools (e.g. paint raycast).
+    // The game module points it at the Source brush world so world queries do
+    // not fall back to Jolt; null keeps the host physics world.
+    public IHullQuery? WorldQuery { get; set; }
     public LayerTagSettings LayerTags { get; init; } = new();
     public IAudioSystem Audio { get; init; } = SilentAudioSystem.Instance;
     public IDisplayControl? Display { get; init; }

@@ -7778,3 +7778,25 @@ r72 诊断发现合成 MouseMove 的 Button 为 None，捕获仍有效。r73 使
 [首关窗口](../Out/FIRST-LEVEL-WINDOW-R74-20261222-01/result.json)与[渲染发布回归](../Out/ReleaseR74Rendering-20261222-01/run.json)通过。[六图哈希](../Out/R-FIXED-IDENTITY-R74-20261222-01/result.json)与 r73 一致，旧场景严格比较仍失败。[音频回环](../Out/I-AUDIO-LOOPBACK-R74-20261222-01/result.json)通过，物理听感未验证。完整范围仍未签收，未关机。
 
 隔离阶段曾因测试路径、输出目录、程序集解析和文字调用点预检停止。最终候选采用限定调用点，发布后重新验证。音频首批缺探针原生依赖，补齐后回环通过，见[启动与恢复日志](../Out/I-PACKAGE-R74-20261222-01/result.json)及[回环结果](../Out/I-AUDIO-LOOPBACK-R74-20261222-01/result.json)。
+
+## D33 碰撞收口（动态 Mesh / 门户 brush / 全 solid query）· 20261222
+
+- 原生 `Engine/Native/src/physics.cpp` 新增 `LuoPhysicsAddMeshEx`（保留旧 `LuoPhysicsAddMesh` 为静态兼容入口）：动态/运动学 Mesh 进入 Jolt 求解，动态 Mesh 以网格 AABB 实心盒近似惯量并按 `Mass` 缩放；`luo_api.h`、`Native.cs`、`NativePhysicsWorld.AddBody` 同步接入；静态 Mesh 仍走旧入口，ABI 版本不变。
+- `SourceBrushWorld` 实现 `IHullQuery`，新增带旋转的 `SweepBoxAll/OverlapBox`（按定向轴求 support reach），`Contracts.cs` 定义 `IHullQuery` 并由 `IPhysicsWorld` 继承；`PortalNetwork` 全部查询参数改为 `IHullQuery`，`SourcePlayer` 在 brushWorld 存在时把门户 `IsHullClear/TraceRemote/TryCross` 全部切到 brush，无 `entityBodies` 的旧单测保留 Jolt。
+- 验证：原生 CMake Release 构建 `Out/native/Release/LuoNative.dll` 成功；`Tests/SourceBrushTrace` 默认套件 ALL PASS（新增定向 hull、动态 Mesh 自由落体、动态 Mesh 阻挡玩家等检查，覆盖项共 20+）；`LUO.luoproject` E2E ALL PASS（首关站立/移动/撞墙 + PortalLab 整条穿越路线 `crossed=True title=关卡完成`）；`Tests/Gameplay` mesh 三个定向项（`--movement-mesh-contacts/-native/-shell`）ALL PASS。L1 交接：未建验收批次；水体等传感器触发与无 `entityBodies` 兼容路径仍走 Jolt；`Out/native` 为新构建产物，发布包/player 尚未重打包；`MeshShellRecovery` 仍从 Jolt 读取静态 mesh 位姿（仅位姿查询，碰撞几何已走 brush）。
+
+## D33 碰撞第二部分完成（静态/动态/不规则）· 20261222
+
+`Games/LUO/Movement/SourceBrushWorld.cs` 扩展为 Source 原生碰撞唯一来源：静态 Box/旋转 Box/Mesh 三角棱柱一次建 brush；Dynamic/Kinematic 物体保存规格，`RefreshDynamic` 每玩家步从上一 Jolt tick 位姿重建 brush；Sphere 用 252 方向支撑平面凸包，Capsule 用两端线段支撑多面体（轴向支撑面精确）；`OverlapBox` 按 CS:GO `CM_TestBoxInBrush` 语义返回每个 body 最深平面穿透。`Games/LUO/Movement/SourcePlayer.cs` 在传入 `entityBodies`（真实游戏路径）时，`Step` 开头刷新动态 brush，所有 Trace/Overlap（含步进、落地、蹲起、卡住恢复、斜坡检测）只走 brush，不再查询 Jolt 货舱；无 `entityBodies` 的旧单测保持 Jolt 路径。`Tests/SourceBrushTrace/CoverageCheck.cs` 新增 16 项覆盖（Sphere/Capsule/旋转 Mesh、贴地与下陷 Overlap、Dynamic Box 阻挡、Kinematic 平台承载），随 `SourceBrushTrace` 全量通过（ALL PASS），并跑通 `LUO.luoproject` 首关 E2E（ALL PASS）。L1 交接：未做验收批次；动态 Mesh 的 Jolt 刚体求解仍受 `LuoPhysicsAddMesh` 仅静态限制；`PortalNetwork` 内部查询暂保留 Jolt；MeshShellRecovery 与水体传感器查询未改。
+
+## D33 静态查询彻底脱离 Jolt（传感器 / 网格位姿 / 喷漆射线）· 20261223
+
+真实游戏路径下玩家相关查询已无静态 Jolt 依赖：`SourceBrushWorld` 用同一套 Source 平面几何额外构建非实体 sensor brush（水体/触发区/交互体），新增 `OverlapSensors/RaycastSensors`；`SourcePlayer.RefreshWater`、`LuoGameModule.CheckTriggers/Interact` 改走 sensor brush；`PaintTool` 经 `GameContext.WorldQuery`（`IHullQuery.Raycast`，由 `SourceBrushWorld` 实现）走 brush 射线；`SourcePlayer.CarryGround/RememberGround` 只在 ground 为 Dynamic/Kinematic 时读 Jolt 位姿，静态地面不再查询；`MeshShellRecovery` 静态网格位姿改由 SceneObject 快照（`position + Rotated(center*scale)`）提供，brush 路径不再 `GetPose`。Jolt 仅保留：动态刚体求解/动态 Mesh、动态/Kinematic 物体的 `GetPose` 与 `RefreshDynamic` 读位姿、以及无 `entityBodies` 的旧单测兼容路径。新增 sensor 覆盖 6 项（sensor 重叠/射线/固体查询隔离/玩家水体采样），`Tests/SourceBrushTrace` ALL PASS；`Tests/Gameplay` 三个 mesh 恢复定向项 PASS。L1 交接：未建验收批次；未重新打包 `Out/player`；改动未提交 git。
+
+## D33 全碰撞逐 tick 差分证据补齐 · 20261223
+
+`Tests/SourceBrushTrace/Differential.cs` 扩展为 F2 逐 tick 差分证据套件：新增 `CM_TestBoxInBrush`（`cmodel.cpp:1698`）overlap oracle、`CountingPhysics` 统计 Jolt 碰撞查询/`GetPose`；场景从 4 个静态扩到 9 个（static: corner/thin-wall/slope/step；irregular: mesh-ramp/sphere/capsule；moving: dynamic-box 用真实 Jolt Dynamic + kinematic-platform 用 Kinematic 平台）。每场景记录 sweep（fraction/法线）、overlap（命中/穿透/法线）与真实 `SourcePlayer` 逐 tick Feet/Velocity/Grounded/命中法线/ground body，并校验行为断言。运行结果写入 `Out/D33-Collision-Differential-20261223-01/`（`differential.json` + README）：9 场景 AllPass、sweep 失败 0、overlap 失败 0、**Jolt 碰撞查询 0**（静态场景 `GetPose` 也为 0；dynamic-box 258 次、kinematic-platform 97 次 `GetPose` 仅用于动态/运动学物体位姿）。已同步更新 `FIRST_VERSION_SCOPE.md` F2、`DECISIONS.md` D33、`FINAL_ENGINE_PLAN.md` §8.1/状态表的“待补”表述。L1/L2 边界：未重新打包 `Out/player`、未提交 git；Unity 编辑器未安装，运行时对照仍以 CS:GO 权威算法 oracle 替代。
+
+## D33 预览包重新打包与验证 · 20261223
+
+完整 `Publish.ps1` 因本机缺 `Tests/Rendering/Captures/UnityFormalFxaa-2026-12-20/Reference`（gitignore 的渲染参考图，不在本机）在 snapshot 阶段无法运行；改为复制既有预览包 `Out/D33-Preview-20261222-01` 为 `Out/D33-Preview-20261223-01`，自包含重发 `LuoPlayer`，重新构建 `LUO.Game`（含最新 `Luo.Engine/Luo.Physics` 与 `LuoNative.dll` 23:38 版本），重算 `package-manifest.json`，再用官方 `Publish.ps1 -VerifyOnly` 校验通过：文件哈希一致，`LUO/PortalLab/Test1` 三个项目 `--verify` 通过，`luo.main-menu / luo.first-level / luo.portal-lab / test.coordinate.start / test.coordinate.checkpoint / test.progress.finish` 六个 `--render-check` 全部通过（证据 `Out/PublishEvidence-b2a7bb72131c4621983ad9bd55ff2243`）。碰撞改动与文档已提交 git。L1 交接：完整生产发布审计（GPU 对照等）仍缺参考图未跑。
