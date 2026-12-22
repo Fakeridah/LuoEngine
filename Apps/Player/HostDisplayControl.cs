@@ -228,10 +228,27 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
 
 internal static class FramePacer
 {
+    [System.Runtime.InteropServices.DllImport("winmm.dll")]
+    private static extern uint timeBeginPeriod(uint milliseconds);
+
+    // Raise the OS timer resolution so Thread.Sleep(1) really sleeps ~1 ms
+    // instead of a full 15.6 ms tick when a frame limit is active.
+    static FramePacer() { try { timeBeginPeriod(1); } catch { } }
+
     internal static void Wait(long frameStart, int limit)
     {
-        if (limit <= 0) { Thread.Sleep(1); return; }
-        double remaining = 1000.0 / limit - Stopwatch.GetElapsedTime(frameStart).TotalMilliseconds;
+        if (limit <= 0)
+        {
+            // No engine-side limit. With VSync on, Present already blocks until
+            // the display refresh (180 Hz here); sleeping here used to cost a
+            // whole 15.6 ms tick and pinned the host near 60 FPS.
+            Thread.Sleep(0);
+            return;
+        }
+        double targetMs = 1000.0 / limit;
+        double remaining = targetMs - Stopwatch.GetElapsedTime(frameStart).TotalMilliseconds;
         if (remaining >= 1) Thread.Sleep((int)Math.Floor(remaining));
+        while (Stopwatch.GetElapsedTime(frameStart).TotalMilliseconds < targetMs)
+            Thread.SpinWait(64);
     }
 }
