@@ -36,6 +36,7 @@ internal static class Program
     {
         bool verify = args.Contains("--verify");
         bool renderCheck = args.Contains("--render-check");
+        bool launcherRequested = args.Contains("--launcher");
         bool fromLauncher = args.Contains("--from-launcher");
         try
         {
@@ -44,7 +45,7 @@ internal static class Program
             {
                 if (args[i] == "--project") project = ++i < args.Length ? args[i] : throw new ArgumentException("--project requires a path");
                 else if (args[i] == "--level") level = ++i < args.Length ? args[i] : throw new ArgumentException("--level requires an ID");
-                else if (args[i] == "--verify" || args[i] == "--render-check" || args[i] == "--from-launcher") { }
+                else if (args[i] == "--verify" || args[i] == "--render-check" || args[i] == "--from-launcher" || args[i] == "--launcher") { }
                 else if (args[i].EndsWith(".luoproject", StringComparison.OrdinalIgnoreCase)) project = args[i];
                 else throw new ArgumentException("Unknown argument: " + args[i]);
             }
@@ -71,6 +72,13 @@ internal static class Program
                     Console.WriteLine("Verified " + id + " (" + session.Context.Level.Objects.Count + " objects)");
                 }
                 return 0;
+            }
+            // Double-clicking the packaged exe opens the bundled LUO game directly;
+            // pass --launcher or --project for the project picker / another project.
+            if (project == null && !launcherRequested)
+            {
+                string bundled = Path.Combine(AppContext.BaseDirectory, "Games", "LUO", "LUO.luoproject");
+                if (File.Exists(bundled)) project = bundled;
             }
             ApplicationConfiguration.Initialize();
             if (project == null) Application.Run(new LauncherForm());
