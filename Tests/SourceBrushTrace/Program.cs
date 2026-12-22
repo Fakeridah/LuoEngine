@@ -73,6 +73,36 @@ static class Program
             }
         }
 
+        // 2b. Rotated box: 45-degree slanted wall. Its local X half-extent (.1)
+        // must remain .1 along the rotated axis; the support-dot formula used to
+        // mix in the long axis and make the wall several HU thick.
+        {
+            var wall = new SceneObject
+            {
+                Id = 20, Name = "rotated", Layer = 0, Position = Vector3.Zero,
+                Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4f),
+                Scale = Vector3.One,
+                Collider = new ColliderSpec
+                {
+                    Kind = ShapeKind.Box, Motion = MotionKind.Static, Layer = 0,
+                    HalfExtents = new(0.1f, 1f, 1f)
+                }
+            };
+            var map = new Dictionary<uint, uint> { [20] = 200 };
+            var world = SourceBrushWorld.Create([wall], 0, null, map);
+            var hits = world.SweepBoxAll(new(-5, 0, 0), new(.01f), new(10, 0, 0), solid, 0);
+            // Near face is the -axes0 side: dot(axes0, p) = -.1, axes0 = (cos45, sin45, 0);
+            // at y=0 that is x*0.7071 = -.1 -> x=-.14142.
+            // Near (-X) face: |dot(axes0, p)| = .1 at y=0 -> x=-0.14142; the hull
+            // half .01 expands it by .02 in x -> x=-0.16142 -> frac=(5-0.16142)/10.
+            float expected = (5f - 0.1f / MathF.Sin(MathF.PI / 4f) - 0.02f) / 10f;
+            Check(hits.Count > 0, "rotated box sweep hits", $"count={hits.Count}");
+            if (hits.Count > 0)
+                Check(MathF.Abs(hits[0].Fraction - expected) < .01f,
+                    "rotated box face stays at local half extent",
+                    $"frac={hits[0].Fraction:F4} expected~{expected:F4}");
+        }
+
         // 3. Two walls forming a corner: diagonal sweep hits the nearer one.
         {
             var wallX = Box(3, new(2, 0, 0), new(.5f, 5, 5)); // x face at 1.5

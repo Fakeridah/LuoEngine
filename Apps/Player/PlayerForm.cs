@@ -41,9 +41,17 @@ internal sealed class PlayerForm : Form
     {
         public Viewport() => SetStyle(ControlStyles.Opaque | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint, true);
         public bool ReleasingLeftButton { get; private set; }
+        public Action<Message>? RawInput { get; set; }
         protected override void WndProc(ref Message message)
         {
             const int WmLeftButtonUp = 0x0202;
+            const int WmInput = 0x00FF;
+            if (message.Msg == WmInput)
+            {
+                RawInput?.Invoke(message);
+                base.WndProc(ref message);
+                return;
+            }
             if (message.Msg != WmLeftButtonUp)
             {
                 base.WndProc(ref message);
@@ -102,8 +110,9 @@ internal sealed class PlayerForm : Form
     public PlayerForm(ProjectFile project, string? initialLevel, IPlayerMouseCapture? mouseCapture = null, ISaveStore? saves = null)
     {
         this.project = project; this.initialLevel = initialLevel;
-        this.mouseCapture = mouseCapture ?? new DesktopMouseCapture(project.Data);
+        this.mouseCapture = mouseCapture ?? new RawInputMouseCapture(project.Data);
         this.saves = saves;
+        viewport.RawInput = message => (this.mouseCapture as RawInputMouseCapture)?.OnRawInput(message);
         Text = project.Data.Name + " | LuoEngine";
         ClientSize = new Size(1280, 720);
         MinimumSize = new Size(640, 400);
@@ -358,19 +367,20 @@ internal sealed class PlayerForm : Form
         try { mouseCapture.End(); }
         finally { mouseLook = Vector2.Zero; }
     }
-    private InputState TakeInput()
+    private InputState TakeInput(Vector2? lookOverride = null)
     {
         var move = new Vector2((Down(Keys.D, Keys.Right) ? 1 : 0) - (Down(Keys.A, Keys.Left) ? 1 : 0),
                                (Down(Keys.W, Keys.Up) ? 1 : 0) - (Down(Keys.S, Keys.Down) ? 1 : 0));
         var input = new InputState
         {
-            Move = move, Look = menuInputActive ? Vector2.Zero : mouseLook,
+            Move = move, Look = menuInputActive ? Vector2.Zero : (lookOverride ?? mouseLook),
             JumpPressed = !menuInputActive && pressed.Contains(nameof(Keys.Space)),
             JumpHeld = GameplayHeld(Keys.Space), Crouch = GameplayHeld(Keys.ControlKey) || GameplayHeld(Keys.C),
             Sprint = GameplayHeld(Keys.ShiftKey), Pressed = new HashSet<string>(pressed, StringComparer.Ordinal),
             Held = new HashSet<string>(held.Where(key => GameplayHeld(key)).Select(key => key.ToString()), StringComparer.Ordinal)
         };
-        pressed.Clear(); mouseLook = Vector2.Zero;
+        pressed.Clear();
+        if (lookOverride is null) mouseLook = Vector2.Zero;
         return input;
     }
     private void OnIdle(object? sender, EventArgs e)
@@ -412,11 +422,19 @@ internal sealed class PlayerForm : Form
         else
         {
             accumulator += elapsed;
-            while (accumulator >= step)
+            int steps = (int)(accumulator / step);
+            if (steps > 0)
             {
-                game.FixedUpdate(TakeInput(), (float)step);
-                accumulator -= step;
-                if (game.Context.Paused || game.ExitRequested) { accumulator = 0; break; }
+                // Spread this frame's accumulated look across every tick it runs,
+                // otherwise tick 1 swallows the whole delta and the rest get zero.
+                Vector2 lookPerStep = mouseLook / steps;
+                for (int i = 0; i < steps; i++)
+                {
+                    game.FixedUpdate(TakeInput(lookPerStep), (float)step);
+                    accumulator -= step;
+                    if (game.Context.Paused || game.ExitRequested) { accumulator = 0; break; }
+                }
+                mouseLook = Vector2.Zero;
             }
         }
         presentation.Reset();

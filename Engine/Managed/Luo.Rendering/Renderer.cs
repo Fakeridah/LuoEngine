@@ -81,6 +81,8 @@ public sealed class RenderOptions
     public IReadOnlyList<ScreenSprite>? ScreenSprites { get; init; }
     // Text is drawn in order after all screen sprites.
     public IReadOnlyList<ScreenText>? ScreenTexts { get; init; }
+    // Debug: overlay every collider as an unlit green wireframe.
+    public bool ShowColliders { get; init; }
     // Keys are object IDs in the supplied level. Meshes must be registered with UV2.
     public IReadOnlyDictionary<uint, BakedLightmap>? Lightmaps { get; init; }
     // Linear RGB coefficients for x, y, z, 1, xy, yz, zz, zx, xx-yy.
@@ -652,6 +654,8 @@ public sealed partial class Renderer : IDisposable
             draws.Add((Draw(obj, contentRoot, options?.UnlitObjects?.Contains(obj.Id) == true,
                 options?.NonShadowCasters?.Contains(obj.Id) == true), lightmap, surface, obj.Id));
         }
+        if (options?.ShowColliders == true)
+            ColliderWireframe.Append(level.Objects, contentRoot, Mesh, draws);
         var decals = new List<DecalData>();
         if (options?.Decals != null)
             foreach (var d in options.Decals)
