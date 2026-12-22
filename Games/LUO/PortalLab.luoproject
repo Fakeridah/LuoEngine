@@ -6,8 +6,8 @@
   "entryLevel": "luo.portal-lab",
   "tickRate": 128,
   "mouseRadiansPerPixel": {
-    "x": 0.0017453292519943296,
-    "y": 0.0017453292519943296
+    "x": 0.0008726646259971648,
+    "y": 0.0008726646259971648
   },
   "levels": {
     "luo.portal-lab": "Levels/PortalLab.json",

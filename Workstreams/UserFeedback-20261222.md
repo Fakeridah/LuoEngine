@@ -93,3 +93,15 @@
 [复验](../Out/GameplayLandingDeviceR65-20261222-01/audit.json)通过。使用 r65 冻结候选的原生库，游戏模块在盒体场景中跳跃落地后，当前进程流峰值为 0.158386，均方根为 0.008551。跳跃前峰值为 0.000031。构建零警告、零错误，源码和发布输入核对均通过。
 
 [源码核对日志](../Out/GameplayLandingDeviceR65-20261222-01/source-check.log)覆盖 1,898 个快照文件和 1,588 个发布输入。物理听感未验证，r65 完整游戏发布包尚未由本测试验证。
+
+## UF-1 实测修正 · 2026-12-22 20:05（推翻 0.1°/count 假设）
+
+在 Unity 6000.6.8f1 新建最小探针工程（InputManager Mouse X/Y 与原项目逐字段一致：sensitivity 0.1、type 1、axis 0；Cursor.lockState=Locked 与 PlayerAiming.Start 一致），对同一进程注入 `mouse_event` 原始计数并读 `Input.GetAxisRaw("Mouse X")` 累计值：
+
+- 25×40 counts（共 1000）→ GetAxisRaw 累计 50.00（每发 40 counts = 2.000）
+- 5×5 counts → 每次 0.250；2×200 counts → 每次 10.000；总计 425 counts → 21.25
+- 结论：Unity 原版 `GetAxisRaw` 每原始计数恒为 **0.05**（=轴灵敏度 0.1 × 内部 0.5）。无加速曲线。
+- 原版 `PlayerAiming.Update`：`xMovement(度) = GetAxisRaw × hSens(1.0) × (3s+0.1)`，默认 s=0.3 → **0.05°/count**。
+- LuoEngine 此前 `mouseRadiansPerPixel=0.0017453` rad（0.1°/count）× `(3s+0.1)` → **2 倍过快**，与用户手感一致。
+
+修正：`mouseRadiansPerPixel` 改为 0.0008726646259971648 rad（0.05°/count），涉及 `Games/LUO/LUO.luoproject`、`PortalLab.luoproject`、`Test1.luoproject` 及 D33 预览包副本。滑条 0.01–2 的线性映射 `(3s+0.1)` 两边一致。
