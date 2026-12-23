@@ -1,8 +1,8 @@
 # 任务板（TASKS）
 
-> 规则见 `MASTER_PLAN.md` §0/§3/§9。每 lane 同一时刻最多一条 `[~]`；只改自己 lane 的行和顶部令牌。
+> 规则见 `AGENTS.md` 与 `MASTER_PLAN.md` §0/§3/§9。每 lane 同一时刻最多一条 `[~]`；只改自己 lane 的行和顶部令牌。
 > 状态：`[ ]` 待做；`[~] 名字@HH:MM` 进行中；`[x] <commit> [待用户试玩]` 完成；`[!] 原因` 阻塞。
-> 任务细节、写文件、审查清单见 `MASTER_PLAN.md` §6/§7 同名 ID；每轮只读本 lane 段落 + 任务 `读:` 列出的文件。
+> 任务细节、写文件、审查清单见 `MASTER_PLAN.md` §6/§7 同名 ID；每轮只读本 lane 段落 + 任务 `读:` 列出的文件。用户新需求写在 `MASTER_PLAN.md` §9「需求池」，开工先扫。
 
 令牌: 空闲（占用格式：`<lane> -> <文件> @<HH:MM>`）
 
@@ -10,7 +10,7 @@
 
 ## procmesh（默认 Codex 窗口 A；开场 lane=procmesh）
 
-- [ ] T-M0 建模核骨架与契约 · 写：`Engine/Managed/Luo.Engine/ProcMeshTypes.cs`、`Engine/Managed/Luo.Engine/Contracts.cs`（仅 `SceneObject.Proc` + JSON 选项核对）、`Engine/Managed/Luo.ProcMesh/Luo.ProcMesh.csproj`、`ProcMesh.cs`、`ProcMeshRequest.cs`、`ProcMeshResult.cs`、`ProcMeshCache.cs`、`ProcMeshBudget.cs` · 读：`Contracts.cs`、`Luo.Engine.csproj`、项目 JSON 加载代码、`Build.ps1` · 清单见 MASTER_PLAN §6 M0
+- [ ] T-M0 建模核骨架与契约 · 写：`Engine/Managed/Luo.Engine/ProcMeshTypes.cs`、`Engine/Managed/Luo.Engine/Contracts.cs`（仅 `SceneObject.Proc` + JSON 选项核对）、`Engine/Managed/Luo.ProcMesh/Luo.ProcMesh.csproj`、`ProcMesh.cs`、`ProcMeshRequest.cs`、`ProcMeshResult.cs`、`ProcMeshCache.cs`、`ProcMeshBudget.cs` · 读：`Contracts.cs`、`Luo.Engine.csproj`、项目 JSON 加载代码 · 清单见 MASTER_PLAN §6 M0
 - [ ] T-M1 P0 基本体生成器 box/plane/cylinder/sphere · 写：`Luo.ProcMesh/Generators/{Box,Plane,Cylinder,Sphere}Generator.cs` · 读：`Luo.Rendering/{MeshGeometry,UnityPrimitiveGeometry,UnityPlaneGeometry}.cs`、`Contracts.cs` · 清单见 §6 M1
 - [ ] T-M2 旧名兼容 + Renderer 接入【用户门】 · 写：`Luo.ProcMesh/Compat/LegacyPrimitiveMap.cs`、`Luo.Rendering/Renderer.cs` 相关调用点 · 读：`Renderer.cs`、`MeshGeometry.cs` 调用处、`Games/LUO/Levels/FirstLevel.json` · 清单见 §6 M2；完成后等用户试玩第一关
 - [ ] T-M3 CollisionBuilder + SourceBrushWorld 接入【用户门】 · 写：`Luo.ProcMesh/Collision/CollisionBuilder.cs`、`Games/LUO/Movement/SourceBrushWorld.cs`（令牌）、`ProcMeshTypes.cs`/`Contracts.cs` 必要扩展（令牌） · 读：`SourceBrushWorld.cs`、`SourcePlayer.cs`、`Contracts.cs` · 清单见 §6 M3
@@ -42,4 +42,4 @@
 
 ## steward（可选，用户或空闲窗口；开场 lane=steward）
 
-- [ ] 每次：读 `Workstreams/REQUESTS.md` 未分诊行 → 归类插入对应 lane 的 TASKS（给下一个 ID）并标 `已并入 T-xxx`；整理 TASKS 过期 `[x]` 行到 PROGRESS；必要时对 `[x]` 任务做静态抽查（不改功能代码）。
+- [ ] 每次：读 `MASTER_PLAN.md` §9「需求池」未并入行 → 按 §9 归入对应 lane 的 TASKS（给下一个 ID）并标 `→ 已并入 T-xxx`；删除过期 `[x]` 行；必要时对 `[x]` 任务静态抽查（不改功能代码）。

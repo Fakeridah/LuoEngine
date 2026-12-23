@@ -1,8 +1,0 @@
-cmake_minimum_required(VERSION 3.20)
-project(LuoStepSelection LANGUAGES CXX)
-if(NOT DEFINED REFERENCE_DIR)
-    message(FATAL_ERROR "REFERENCE_DIR is required")
-endif()
-add_library(StepReference SHARED reference.cpp)
-target_compile_features(StepReference PRIVATE cxx_std_17)
-target_include_directories(StepReference PRIVATE "${REFERENCE_DIR}")
