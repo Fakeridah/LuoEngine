@@ -1,6 +1,0 @@
-cmake_minimum_required(VERSION 3.20)
-project(LuoSamplerProbe LANGUAGES CXX)
-add_executable(LuoSamplerProbe SamplerProbe.cpp)
-target_compile_features(LuoSamplerProbe PRIVATE cxx_std_17)
-target_compile_definitions(LuoSamplerProbe PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(LuoSamplerProbe PRIVATE d3d11 d3dcompiler)

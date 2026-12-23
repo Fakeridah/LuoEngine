@@ -1,6 +1,0 @@
-cmake_minimum_required(VERSION 3.20)
-project(LuoAudioLoopbackProbe LANGUAGES CXX)
-add_library(LuoAudioLoopbackProbe SHARED LoopbackProbe.cpp)
-target_compile_features(LuoAudioLoopbackProbe PRIVATE cxx_std_20)
-target_compile_definitions(LuoAudioLoopbackProbe PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A00000B)
-target_link_libraries(LuoAudioLoopbackProbe PRIVATE mmdevapi ole32)

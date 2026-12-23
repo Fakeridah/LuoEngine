@@ -1,8 +1,9 @@
 # LuoEngine 总方案（最高优先级主计划）
 
-版本 v1.0 · 2026-12-23 · 适用仓库 `D:\Unity\LuoEngine`
-输入方案：`PROC_MESH_PLAN.md`（程序化建模）+ `THREEJS_WEB_PLAN.md`（Three.js 网页版），两者已并入本文件；细节冲突以本文件为准。
-优先级：**用户当轮明确指令 > 本文件 > `AGENTS.md` > 仓库旧文档**（`COORDINATION.md`、`FINAL_ENGINE_PLAN.md`、各 `*-Batches.md` 只作历史参考，默认不读）。
+版本 v2.0 · 2026-12-23 · 适用仓库 `D:\Unity\LuoEngine`
+**唯一总方案**：本文件包含引擎、程序化建模、Three.js 网页版等全部功能与需求；旧文档（`PROC_MESH_PLAN.md`、`THREEJS_WEB_PLAN.md`、`FINAL_ENGINE_PLAN.md`、`COORDINATION.md` 等）已并入本文件并从仓库删除。
+**用户加需求**：直接写到本文件 §9「需求池」（一句话一行即可），worker 开工自动认领，不需要再通知任何对话。
+优先级：**用户当轮明确指令 > 本文件 > `AGENTS.md`**。
 
 ---
 
@@ -12,11 +13,11 @@
 
 **每轮只读**：
 1. 本 §0（别读全文；需要细节再按章节号定位）
-2. `Workstreams/TASKS.md` 里自己 lane 的段落（只读自己 lane）
-3. 本任务 `读:` 列出的 3–5 个文件（用 Grep/Read 局部，不整目录扫描）
-4. `Workstreams/REQUESTS.md` 中 `lane:我的lane` 或 `lane:any` 的未分诊行（有则先并入 TASKS）
+2. 本文件 §9「需求池」末尾未处理的 `[ ]` 行（有本 lane 或未标 lane 的先并入 TASKS 再开工）
+3. `Workstreams/TASKS.md` 里自己 lane 的段落（只读自己 lane）
+4. 本任务 `读:` 列出的 3–5 个文件（用 Grep/Read 局部，不整目录扫描）
 
-**永不读**：`Workstreams/COORDINATION.md`（860 KB）、`FINAL_ENGINE_PLAN.md`、`Workstreams/*-Batches.md`、`Out/**`、`ThirdParty/**`、git 历史（除非任务明确给出路径并已缩小范围）。
+**永不读**：`Out/**`、`ThirdParty/**`、git 历史（除非任务明确给出路径并已缩小范围）、别的 lane 任务细节。
 
 **永不产出**：
 - 任何备份/副本/快照（`.bak`、`.orig`、`copy`、`Out/*-stage`、源码快照）
@@ -34,11 +35,10 @@
 1. `git status --short`（确认工作区干净；有无关改动就不碰它们）
 2. 做任务 → 静态自审清单
 3. 更新 `TASKS.md`（本条 `[ ]` → `[x]`，写 commit 短哈希）与本任务标注的用户试玩点
-4. `Workstreams/PROGRESS.md` 追加一行（≤160 字）
-5. `git add <本次明确文件>` → `git commit -m "T-<id>: <一句话>"`
-6. 用 **≤8 行**汇报：改了什么 / 文件 / 审查结论 / 需要用户做什么 / 下一条；**本对话到此结束**
-7. **一条任务 = 一个对话**：下一条任务必须由用户**开新对话**、粘贴开场白后再做；同一对话不接第二条（长对话每轮重发全部历史最费 token，新对话只读 AGENTS + 本 §0 + 本 lane ≈ 100 行）
-   - 开场白模板：`读 D:\Unity\LuoEngine\AGENTS.md 和 MASTER_PLAN.md §0。我是 <procmesh|webcore|webfront|steward> 窗口，按 Workstreams/TASKS.md 本 lane 第一条 [ ] 做一条后停下。`
+4. `git add <本次明确文件>` → `git commit -m "T-<id>: <一句话>"`
+5. 用 **≤8 行**汇报：改了什么 / 文件 / 审查结论 / 需要用户做什么 / 下一条；**本对话到此结束**
+6. **一条任务 = 一个对话**：下一条任务必须由用户**开新对话**再做（可不带 lane，窗口自动取 TASKS 第一条 `[ ]`）；同一对话不接第二条（长对话每轮重发全部历史最费 token，新对话只读 AGENTS + 本 §0 + 本 lane ≈ 100 行）
+   - 开场白模板（可省略）：`读 D:\Unity\LuoEngine\AGENTS.md 和 MASTER_PLAN.md §0。按 TASKS 第一条 [ ] 做一条后停下。`
 
 ---
 
@@ -114,22 +114,22 @@ Luo.Engine (net8.0, 契约: SceneObject/ProcMeshSpec/ColliderSpec/SceneRenderPla
 
 | Lane | 职责 / 默认写范围 | 默认工具 | 队列 |
 | --- | --- | --- | --- |
-| `procmesh` | `Engine/Managed/Luo.ProcMesh/**`、`Engine/Managed/Luo.Engine/ProcMeshTypes.cs`、`Luo.Rendering/Renderer.cs` 及几何适配、`Games/LUO/Movement/SourceBrushWorld.cs`（仅碰撞接入任务）、`Tests/ProcMesh/**`、`Tools/ConvertLegacyMeshes*` | Codex 窗口 A | TASKS §procmesh |
+| `procmesh` | `Engine/Managed/Luo.ProcMesh/**`、`Engine/Managed/Luo.Engine/ProcMeshTypes.cs`、`Luo.Rendering/Renderer.cs` 及几何适配、`Games/LUO/Movement/SourceBrushWorld.cs`（仅碰撞接入任务）、`Tools/ConvertLegacyMeshes*` | Codex 窗口 A | TASKS §procmesh |
 | `webcore` | `Engine/Managed/Luo.WebHost/**`、`Engine/Managed/Luo.Runtime/**`（接口拆分）、`Engine/Managed/Luo.Physics/**`（Web 实现）、`Engine/Managed/Luo.Engine/Contracts.cs`（共享令牌）、`Engine/Native/wasm/**`、`Workstreams/WEB_ENV.md` | Codex 窗口 B（或 Grok 窗口 B） | TASKS §webcore |
 | `webfront` | `Web/**`、`Tools/PublishWeb.ps1`、`Web/README.md` | Grok Build 窗口 A | TASKS §webfront |
-| `steward`（可选） | `Workstreams/TASKS.md` 整理、`REQUESTS.md` 分诊、跨 lane 静态代码审查；不写功能代码 | 用户或空闲窗口 | TASKS §steward |
+| `steward`（可选） | `Workstreams/TASKS.md` 整理、`MASTER_PLAN.md` §9 需求池并入、跨 lane 静态审查；不写功能代码 | 用户或空闲窗口 | TASKS §steward |
 
 **窗口铁律**
 1. **一个窗口 = 一个 lane**；同一 lane 永不同时开两个窗口。开工前看 TASKS：本 lane 队首已是 `[~]`（别人在做）→ 什么也不改，直接报告"被占用"。
-2. 窗口开场白（用户复制粘贴即可）：
+2. 窗口开场白（用户复制粘贴即可；也可只说"按 MASTER_PLAN 做一条"）：
 
    ```text
-   先读 D:\Unity\LuoEngine\AGENTS.md 与 MASTER_PLAN.md 第 0 节。你是 <procmesh|webcore|webfront> 窗口。
-   按 Workstreams/TASKS.md 里本 lane 第一条 [ ] 任务执行，只做这一条；完成后更新 TASKS/PROGRESS 并 git commit，用不超过 8 行汇报后停下。
+   先读 D:\Unity\LuoEngine\AGENTS.md 与 MASTER_PLAN.md §0/§9。我是 <procmesh|webcore|webfront> 窗口（不写 lane 则取 TASKS 第一条 [ ]）：
+   按 Workstreams/TASKS.md 本 lane 第一条 [ ] 做一条后停下。
    ```
 
-3. **共享文件令牌**：`Contracts.cs`、`Models`、`GameSession.cs`、`LuoGameModule.cs`、`Build.ps1`、`Publish.ps1`、根 csproj/AGENTS.md/MASTER_PLAN.md 同一时刻只允许一个 lane 改；只有任务 `写:` 列出的才可改，开始前在 TASKS 顶部 `令牌:` 行登记（`<lane> -> <文件> @<时间>`），提交后清除；被别人占着就挑本 lane 下一条不冲突任务。
-4. **用户加需求**：用户在任何窗口说"加功能：…"或直接编辑 `Workstreams/REQUESTS.md`。窗口把需求按格式追加到 `REQUESTS.md`（一行，带 `lane:` 猜测和可选 `P0/P1/P2`；`P0` 表示立刻插队）。本 lane 窗口每轮开始先扫自己的未分诊行，并入 `TASKS.md` 后按优先级优先做；不确定归属的留给 `steward` 或用户。
+3. **共享文件令牌**：`Contracts.cs`、`Models`、`GameSession.cs`、`LuoGameModule.cs`、`CMakeLists.txt`、根 csproj/AGENTS.md/MASTER_PLAN.md 同一时刻只允许一个 lane 改；只有任务 `写:` 列出的才可改，开始前在 TASKS 顶部 `令牌:` 行登记（`<lane> -> <文件> @<时间>`），提交后清除；被别人占着就挑本 lane 下一条不冲突任务。
+4. **用户加需求**：用户直接编辑 `MASTER_PLAN.md` §9「需求池」（或对任意窗口说"加功能：…"由窗口代写）。窗口开工先扫需求池未并入的行，按 §9 规则并入 `TASKS.md` 再做；用户不需要再通知其他对话。
 5. **用户人工验收点**：标了「门」的任务完成后，agent 在 TASKS 状态写 `[x] 待用户试玩`，并用 2 行说明用户该试什么、预期看到什么；用户说"通过"后下一依赖任务才解锁。**agent 不自己去跑游戏补证据。**
 
 ---
@@ -139,9 +139,9 @@ Luo.Engine (net8.0, 契约: SceneObject/ProcMeshSpec/ColliderSpec/SceneRenderPla
 1. **读**：只读 §0、本 lane 队列、任务 `读:` 列表（通常 ≤5 个文件）；大文件用 `Grep -n`/`Read offset`，不整读；同一轮不重复读同一文件；不 `ls -R`、不读二进制/图片/日志/`Out`。
 2. **写**：只改任务 `写:` 列出的源文件；用定点 `Edit`，禁止为小改动整文件 `Write`；新文件只建任务要求的。
 3. **输出**：汇报 ≤8 行；不贴完整 diff/源码/日志；不解释方案背景；不输出"我接下来打算…"的长篇计划。命令输出一律 `... 2>&1 | tail -20`。
-4. **一轮一条任务**：完成后停下等"继续"；不要自动连做下一条（避免长对话上下文滚雪球和抢跑你的验收）。
-5. **不重复**：别人的 `[x]` 结论直接信（有疑问用静态读代码核对，不重跑）；同一源码不第二次编译；已记录在 TASKS/PROGRESS 的不重查。
-6. **不新建文档/目录**：不建 `Out/`、不建批次目录、不建总结 md、不建备份；除任务指定。旧 `COORDINATION.md` 不再追加（已 860 KB，违反自身 30 KB 规则，冻结为历史）。
+4. **一条任务 = 一个对话**：完成后停下、本对话结束；下一条由用户开新对话（不自动连做，避免上下文滚雪球和抢跑验收）。
+5. **不重复**：别人的 `[x]` 结论直接信（有疑问用静态读代码核对，不重跑）；同一源码不第二次编译；TASKS 已标 `[x]` 的不重查。
+6. **不新建文档/目录**：不建 `Out/`、不建批次目录、不建总结 md、不建备份；除任务指定。旧文档已全部删除，不恢复。
 7. **gemini/codex/grok 通用**：不依赖某个模型专属工具；只用读写文件、grep、git、以及 §5 允许的命令。
 
 ---
@@ -154,18 +154,18 @@ Luo.Engine (net8.0, 契约: SceneObject/ProcMeshSpec/ColliderSpec/SceneRenderPla
 | --- | --- | --- |
 | **V0 静态审查（默认）** | 所有任务 | 读自己的改动 + 对照任务「审查清单」逐条核对；不执行任何编译/运行/测试/脚本；无任何输出文件 |
 | V1 编译检查（可选） | 用户说"编译一下"或任务明确写"可编译核对" | 仅对改动工程跑一次 `dotnet build <proj> -c Release -v q --nologo 2>&1 \| tail -20`；**不运行** exe/测试/游戏 |
-| V2 运行验收（仅用户点名） | 用户说"运行/验收/打包/截图/跑测试" | 才允许 `Build.ps1`、`--verify`、`--render-check`、网页本地服务器、测试、`Publish*.ps1`、`Out/` 证据 |
+| V2 运行/打包（仅用户点名） | 用户说"运行/打包/验收" | 才允许 `dotnet publish`/`dotnet run`、`--verify`、`--render-check`、网页本地服务器；不建证据目录 |
 
 - 任务「审查清单」由静态检查项组成（几何数值、绕序、边界、无 NaN、接口引用方向、文件写入范围、是否破坏旧路径等）；逐条确认即可。
 - 原方案中的 T1–T10 / W1–W10 自动化测试表**不强制生成测试代码、不默认运行**；转为任务的静态审查清单 + 用户按需人工验收；只有用户明确要求才写/跑自动化测试。
-- 任务完成定义：代码已改 + 审查清单逐条过 + 无未说明的 `TODO`/`!` 阻塞 + TASKS 更新 + PROGRESS 一行 + 单独 commit。**不建证据目录、不写 D28 九字段。**
-- 已知历史约束（不要试图跑）：本机没有 Unity 编辑器；完整 `Publish.ps1` 因缺少 git 忽略的 `Tests/Rendering/Captures/.../Reference` 参考图无法启动（之前已记录）；需要发布包时只在用户明确要求下，按 `Out/D33-Preview-20261223-01` 方式刷新并用 `-VerifyOnly` 校验。
+- 任务完成定义：代码已改 + 审查清单逐条过 + 无未说明的 `TODO`/`!` 阻塞 + TASKS 更新 + 单独 commit。**不建证据目录、不写 D28 九字段。**
+- 已知约束（不要试图跑）：本机没有 Unity 编辑器；旧 `Build.ps1`/`Publish.ps1`/`Tests/` 已删除。用户明确要求打包桌面预览时：`dotnet publish Apps\Player\LuoPlayer.csproj -c Release -r win-x64 --self-contained true -o <新目录>`，再按 `Out/D33-Preview-20261223-01` 的布局补 `LUO.Game.dll`、`LuoNative.dll`（`Out/native/Release`，原生改动先 CMake 构建）与 `Shaders/`，最后复制/刷新 `package-manifest.json`。
 
 ---
 
 ## 6. 轨道 M：程序化建模（`procmesh`）
 
-文件总落点（详见 `PROC_MESH_PLAN.md` §4，但以本表为准）：
+文件总落点（以本表为准）：
 
 ```text
 Engine/Managed/Luo.ProcMesh/
@@ -178,7 +178,7 @@ Engine/Managed/Luo.Engine/ProcMeshTypes.cs
 
 | ID | 任务 | 写 / 读 | 审查清单（静态） | 依赖 |
 | --- | --- | --- | --- | --- |
-| **M0** | 建模核骨架与契约 | 写：`Luo.Engine/ProcMeshTypes.cs`、`Luo.Engine/Contracts.cs`（只加 `SceneObject.Proc`，并检查 JSON 序列化选项是否需注册）、`Luo.ProcMesh.csproj`、`ProcMesh.cs`、`Request/Result/Cache/Budget`；读：`Contracts.cs`、`Luo.Engine.csproj`、`Build.ps1`、JSON 项目加载代码 | net8.0 + nullable、无 `PlatformTarget`、只引 `Luo.Engine`；`ProcMeshSpec` 字段齐全可 JSON 往返；`cacheKey` 含 generator/version/seed/canonical(params)/budget 且不含 Scale；`Generate` 入口可无窗口调用；旧字段体积不变 | - |
+| **M0** | 建模核骨架与契约 | 写：`Luo.Engine/ProcMeshTypes.cs`、`Luo.Engine/Contracts.cs`（只加 `SceneObject.Proc`，并检查 JSON 序列化选项是否需注册）、`Luo.ProcMesh.csproj`、`ProcMesh.cs`、`Request/Result/Cache/Budget`；读：`Contracts.cs`、`Luo.Engine.csproj`、JSON 项目加载代码 | net8.0 + nullable、无 `PlatformTarget`、只引 `Luo.Engine`；`ProcMeshSpec` 字段齐全可 JSON 往返；`cacheKey` 含 generator/version/seed/canonical(params)/budget 且不含 Scale；`Generate` 入口可无窗口调用；旧字段体积不变 | - |
 | **M1** | P0 基本体生成器：`box`/`plane`/`cylinder`/`sphere` | 写：`Generators/*.cs`、`Compat` 不需要；读：`Luo.Rendering/MeshGeometry.cs`、`UnityPrimitiveGeometry.cs`、`UnityPlaneGeometry.cs`、`Contracts.cs` | 单位 `box` 包围盒严格 `[-0.5,0.5]^3`；`plane`/`cylinder`/`sphere` 顶点/法线/UV/绕序与现内置几何一致（照抄数值与顺序，不重新发明）；法线单位、无零面积三角、无 NaN；`LocalBounds` 与顶点一致；Collision 默认：box→Box、plane→薄 Box/双面平面、sphere→Sphere、cylinder→凸包近似 | M0 |
 | **M2** | 旧名兼容 + 渲染接入（**用户门**） | 写：`Compat/LegacyPrimitiveMap.cs`、`Luo.Rendering/Renderer.cs`（及其内置网格调用点）；读：`Renderer.cs`、`MeshGeometry.cs` 调用处、`Levels/FirstLevel.json` | `cube/plane/cylinder/sphere` 与 `proc:*` 都走 `ProcMesh.Generate`；OBJ 路径保留；GPU 缓存键用 `CacheKey`（旧键清理/不混用）；`Scale` 仍只在绘制矩阵；无 WinForms/渲染反向引用建模核。不改 `FirstLevel.json` | M1 |
 | **M3** | `CollisionBuilder` + `SourceBrushWorld` 代理接入（**用户门**） | 写：`Collision/CollisionBuilder.cs`、`SourceBrushWorld.cs`、必要的最新 `ColliderSpec`/`ProcMeshTypes.cs` 扩展（令牌）；读：`SourceBrushWorld.cs`、`SourcePlayer.cs` 构造/查询、`Contracts.cs` | `auto` 映射集中在 `CollisionBuilder`；`brush`→Box/斜面 brush，`compound`→多 Box（门洞/台阶），`convex`→凸包，`mesh`→低模 ≤256 三角进现有 Mesh brush，`none`→无；静态 proc 物体同时给 Jolt 一个等价静态代理（动态刚体求解用）；旧 `ColliderSpec` 路径零行为变化；平面法线朝外、可站面 `n·Up ≥ WalkableNormal`；不用渲染平滑法线做碰撞 | M2 |
@@ -216,7 +216,7 @@ Tools/PublishWeb.ps1
 | **F3** | webfront | 128 Hz 固定步循环与 HUD | 写：`src/main.js`、`HudOverlay.js`；读：`WebGameHost` tick 接口、`GameSession` 固定步语义、HUD 字段 | rAF 累加器按 1/128 调 `fixedTick`（丢帧上限与追帧策略写明，不改变节奏——同 W3 要求）；输入在 tick 边界注入；刷新/重启可重新加载项目；HUD 文本/准星/菜单元素按计划绘制，不参与游戏状态 | F1、F2；W2 接口（mock 可先行） |
 | **F4** | webfront | 主菜单、暂停、选关、存档 | 写：菜单相关 JS + `storage/WebSaveStore.js`；读：游戏模块 HUD/菜单数据结构、`ISaveStore`、现有菜单流程 | 菜单/暂停/切关/重开由 WASM 状态驱动，JS 只渲染和回传点击/按键；存档走 localStorage/IndexedDB 适配 `ISaveStore`；刷新后可重新开始；焦点丢失/恢复行为正确 | F3 |
 | **F5** | webfront | 传送门最小可见（如第一关已有） | 写：`ThreeRenderer.js` 中视图/渲染目标/裁剪；读：`SceneRenderPlan.Views/Targets/ClipPlane` 字段、桌面 Portal 渲染最小语义 | 递归层数先 1；离屏 `WebGLRenderTarget` 贴到门面；`ClipPlane` 做近平面裁剪（或 `clippingPlanes`）；穿越后相机/视图正确；桌面已有渲染不受影响 | F4 |
-| **F6** | webfront | `Tools/PublishWeb.ps1` 与资源打包 | 写：`Tools/PublishWeb.ps1`、`Web/README.md` 发布节；读：`.luoproject`/关卡 JSON、素材引用路径、`Publish.ps1` 风格 | 产物 `Out/web/LuoEngine`：index.html、JS、vendor、wasm 产物、`Games/LUO`（luoproject/Levels 及实际引用纹理/音频/字体）、`package.json` 不必须；仅带引用到的资源；缺文件时页面显示缺失路径而非黑屏；给出 `npx serve` 本地命令；`file://` 不要求；构建步骤清晰可重复（默认不自动跑，用户要求时执行） | W2/W3、F1–F5 |
+| **F6** | webfront | `Tools/PublishWeb.ps1` 与资源打包 | 写：`Tools/PublishWeb.ps1`、`Web/README.md` 发布节；读：`.luoproject`/关卡 JSON、素材引用路径 | 产物 `Out/web/LuoEngine`：index.html、JS、vendor、wasm 产物、`Games/LUO`（luoproject/Levels 及实际引用纹理/音频/字体）、`package.json` 不必须；仅带引用到的资源；缺文件时页面显示缺失路径而非黑屏；给出 `npx serve` 本地命令；`file://` 不要求；构建步骤清晰可重复（默认不自动跑，用户要求时执行） | W2/W3、F1–F5 |
 | **F7** | webfront | W1–W10 人工验收清单（写进 `Web/README.md`） | 写：`Web/README.md`；不改代码 | 每条列出：用户操作步骤、预期现象、失败时看哪条日志/控制台信息；覆盖独立打开、离线播放器不启动、128Hz 固定步、桌面/网页落地位置对照方法、输入焦点、菜单点击、缺文件报错、`proc:box` 与碰撞对齐（脚轮/物品位置）、刷新重开 | F1–F6 |
 
 ---
@@ -230,16 +230,20 @@ Tools/PublishWeb.ps1
 3. **关键路径**：
    - 桌面程序化：M0→M1→M2 →（用户试玩第一关）→ M3→M4 →（用户试玩 ProcLab）→ M5→（M6/M7/M8 按需求）。
    - 网页：W0/W1→W2/W3/W4 → F0→F1→F2→F3→F4→F5→F6 →（用户手动打开网页验收）→ F7 完成清单。
-4. **用户验收门**：M2、M4、F3/F4、F5 完成后停；agent 不跑，等用户说"通过/有问题：…"。有问题按新需求写进 `REQUESTS.md`，不在原任务上偷偷改大范围。
+4. **用户验收门**：M2、M4、F3/F4、F5 完成后停；agent 不跑，等用户说"通过/有问题：…"。有问题按新需求写进本文件 §9「需求池」，不在原任务上偷偷改大范围。
 
 ---
 
-## 9. `TASKS.md` / `REQUESTS.md` / `PROGRESS.md` 规则
+## 9. 任务板（`TASKS.md`）与需求池（用户在此追加需求）
 
-- `Workstreams/TASKS.md`：按 lane 分节，每行 `- [ ] T-<ID> ...`。状态：`[ ]` 待做、`[~] <lane>@<time>` 进行中（同一时刻每 lane 最多一条）、`[x] <commit> [待用户试玩]` 完成、`[!] <原因>` 阻塞。**只改本 lane 行和顶部令牌**。`[x]` 保留 2 周或写进 PROGRESS 后移除（文件 ≤12 KB，超了就删除最早的 `[x]` 行）。
-- `Workstreams/REQUESTS.md`：用户需求收件箱。一行一条：`- [ ] R-<n> | P0/P1/P2 | lane:<lane|any> | <需求一句话> | 验收：<用户会看什么>`。用户可以直接写，也可以让任意窗口代写。窗口领取任务前先把本 lane / any 的未分诊行并入 TASKS（给任务 ID，如 `M10`/`W8`/`F8`），并在需求行标 `已并入 T-xxx`。
-- `Workstreams/PROGRESS.md`：一行一条完成任务：`YYYY-MM-DD T-<ID> <commit7> <一句话> [待试玩/已通过]`；只追加，保留最近 60 条，旧的删掉。
-- 不再使用/追加 `COORDINATION.md`、`*-Batches.md`；它们保留原地不动。
+- `Workstreams/TASKS.md`：按 lane 分节，每行 `- [ ] T-<ID> ...`。状态：`[ ]` 待做、`[~] <lane>@<time>` 进行中（同一时刻每 lane 最多一条）、`[x] <commit> [待用户试玩]` 完成、`[!] <原因>` 阻塞。**只改本 lane 行和顶部令牌**。`[x]` 保留 2 周后删除（文件 ≤12 KB）。
+- **需求池（用户唯一入口，见本节末尾）**：用户所有要加的功能写在那里，一句话一行即可，可带 `P0/P1/P2`、`lane:<名>`、`验收：…`；也可以直接对窗口说"加功能：…"由窗口代写。
+- **自动认领**：任何窗口每轮开工先扫需求池未标 `→ 已并入 T-<ID>` 的行。属于本 lane 的（或未标 lane 且按关键词归本 lane：Web/Three.js→`webfront`，WASM/WebHost/接口拆分→`webcore`，建模/碰撞/桌面→`procmesh`，整理/审查→`steward`）立即并入本 lane（`P0` 放队首，其余队尾），给新 ID（同类顺延：`M10…`/`W5…`/`F8…`），并在这行末标 `→ 已并入 T-<ID>`；不属于本 lane 的不动，留给对应 lane 的窗口。
+- 任务细节只写 ID、写/读路径、审查清单（§6/§7 同名 ID）；完成记录只写 TASKS 行 + git commit，不另建进度/交接文件。
+
+### 需求池（用户追加；一句话一行）
+
+- （目前无新增需求；已有功能见 §1、§6、§7）
 
 ---
 
@@ -254,21 +258,21 @@ Tools/PublishWeb.ps1
 
 ## 11. 已知事实与风险（照此避坑）
 
-- 桌面现状（截至 2026-12-23，commit `a6f9fe9`）：D33 碰撞已完成（静态/动态/不规则 Source brush，sensor 走 brush，逐 tick 差分证据已存 `Out/D33-Collision-Differential-20261223-01`）；预览包在 `Out/D33-Preview-20261223-01`（用户可运行）。
+- 桌面现状（截至 2026-12-23，commit `a6f9fe9`）：D33 碰撞已完成（静态/动态/不规则 Source brush，sensor 走 brush）；最新可玩预览包 `Out/D33-Preview-20261223-01`（旧包/证据/Tests 已清理）。
 - 原 Unity 工程 `D:\Unity\LUO` 只读参考；本机没有 Unity 编辑器。
-- `Publish.ps1` 完整发布当前会失败：缺 git 忽略的 `Tests/Rendering/Captures/UnityFormalFxaa-2026-12-20/Reference` 参考图（`PrepareProduction.py` 的 `tools()` 检查）。只在用户点名打包时按已用的预览刷新法处理，默认不碰。
+- 旧 `Build.ps1`/`Publish.ps1`/`Tools/`/`Tests/` 已删除；桌面打包按 §5 的 dotnet publish 方法。
 - 本机工具链：`dotnet` 9.0.305 SDK（工程目标 net8.0），Node v22.23.4 已有；`emcc` 未安装（PATH 找不到），`wasm-tools` 工作负载未知（W0 查）。**browser-wasm 注意**：SDK 9 的 wasm workload 对 `net8.0` 目标可能不匹配；若不行，安装 .NET 8 SDK 或仅将 `Luo.WebHost` 目标设为 `net9.0`（核心库保持 net8.0），把决定写进 `Workstreams/WEB_ENV.md`。
 - 首次 Web 构建、需要下载 SDK/emsdk/工作负载时：先写清单，等用户明确说"装"再做。
 - `LuoNative.dll` 一个库同时含物理/渲染/音频；wasm 必须拆分，只编物理子集（+未来音频可选）。
 - 渲染侧旧几何代码在 `Engine/Managed/Luo.Rendering/UnityPrimitiveGeometry.cs`、`UnityPlaneGeometry.cs`、`MeshGeometry.cs`：M1 照抄数值与绕序，别重写规则。
-- 旧文档规模：`COORDINATION.md` 860 KB、`FINAL_ENGINE_PLAN.md` 大；默认不读，避免 token 爆掉。需要某条历史决策只 `grep` 关键词局部读。
+- 旧文档（COORDINATION/FINAL_ENGINE_PLAN 等）已删除，需要查历史用 git（`git log`/`git show`）；不再新建大文档。
 
 ---
 
 ## 12. 立刻开始（用户操作）
 
-1. 开 Codex 窗口 → 粘贴 §3 开场白，lane 填 `procmesh`。
-2. 开 Grok Build 窗口 → 粘贴开场白，lane 填 `webfront`。
-3. （可选）开第三个窗口（任一工具）→ lane 填 `webcore`，先把 `W0`/`W1` 做了，网页能更快跑起来。
-4. 以后要新功能：直接对任意窗口说"加功能：…（验收看…）"或自己往 `Workstreams/REQUESTS.md` 写一行；窗口会并入 `TASKS.md` 排队。`P0` 可插队。
-5. 每个任务汇报后，如果涉及你能玩到的变化，自己双击 `Out\...\LuoPlayer.exe` 或浏览器试一下；通过就回"通过，继续"，不通过就描述看到的现象（不用贴长日志）。
+1. 开 Codex 窗口（对话一）→ 粘贴 §3 开场白，lane 填 `procmesh`。
+2. 开 Grok Build 窗口（对话二）→ 粘贴开场白，lane 填 `webfront`。
+3. （可选）开第三个窗口（对话三）→ lane 填 `webcore`，先把 `W0`/`W1` 做了，网页能更快跑起来。
+4. 以后要新功能：直接写进本文件 §9「需求池」（或对任意窗口说"加功能：…"让它代写），窗口开工自动认领，不用再对各对话重复说明；`P0` 可插队。
+5. 每个任务做完就开新对话做下一条（一条任务 = 一个对话，最省 token）。涉及你能玩到的变化时，自己双击 `Out\D33-Preview-20261223-01\LuoPlayer.exe` 或浏览器试一下，通过/不通过直接反馈。
