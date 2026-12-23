@@ -159,7 +159,7 @@ Luo.Engine (net8.0, 契约: SceneObject/ProcMeshSpec/ColliderSpec/SceneRenderPla
 - 任务「审查清单」由静态检查项组成（几何数值、绕序、边界、无 NaN、接口引用方向、文件写入范围、是否破坏旧路径等）；逐条确认即可。
 - 原方案中的 T1–T10 / W1–W10 自动化测试表**不强制生成测试代码、不默认运行**；转为任务的静态审查清单 + 用户按需人工验收；只有用户明确要求才写/跑自动化测试。
 - 任务完成定义：代码已改 + 审查清单逐条过 + 无未说明的 `TODO`/`!` 阻塞 + TASKS 更新 + 单独 commit。**不建证据目录、不写 D28 九字段。**
-- 已知约束（不要试图跑）：本机没有 Unity 编辑器；旧 `Build.ps1`/`Publish.ps1`/`Tests/` 已删除。用户明确要求打包桌面预览时：`dotnet publish Apps\Player\LuoPlayer.csproj -c Release -r win-x64 --self-contained true -o <新目录>`，再按 `Out/D33-Preview-20261223-01` 的布局补 `LUO.Game.dll`、`LuoNative.dll`（`Out/native/Release`，原生改动先 CMake 构建）与 `Shaders/`，最后复制/刷新 `package-manifest.json`。
+- 已知约束（不要试图跑）：本机没有 Unity 编辑器；旧 `Build.ps1`/`Publish.ps1`/`Tests/` 已删除。用户明确要求打包桌面预览时（精简包 ~23 MB）：`dotnet publish Apps\Player\LuoPlayer.csproj -c Release -r win-x64 --self-contained false -p:DebugType=none -o <新目录>`（framework-dependent，依赖本机已装的 .NET 8 Desktop Runtime），`dotnet build Games\LUO\LUO.Game.csproj -c Release` 后取 `Games\LUO\bin\Release\net8.0\LUO.Game.dll` 与 `LUO.Game.deps.json`，补 `LuoNative.dll`（`Out/native/Release`，原生改动先 CMake 构建）、`Engine/Shaders`、`ThirdPartyNotices`、`Games/LUO/{LUO.luoproject,PortalLab.luoproject,Levels,Audio,Content}`；包内 `Content/UI/NotoSansCJKsc-{Regular,Bold}.otf` 用 fonttools 子集化为 GB2312 全集 + 游戏用字（约 3.4/3.5 MB，字形与渲染完全一致），不含 `Diagnostics`；最后生成 `package-manifest.json`。当前成品见 `Out/D33-Preview-20261223-01`。
 
 ---
 
@@ -258,7 +258,7 @@ Tools/PublishWeb.ps1
 
 ## 11. 已知事实与风险（照此避坑）
 
-- 桌面现状（截至 2026-12-23，commit `a6f9fe9`）：D33 碰撞已完成（静态/动态/不规则 Source brush，sensor 走 brush）；最新可玩预览包 `Out/D33-Preview-20261223-01`（旧包/证据/Tests 已清理）。
+- 桌面现状（截至 2026-12-23，commit `a6f9fe9`）：D33 碰撞已完成（静态/动态/不规则 Source brush，sensor 走 brush）；最新可玩预览包 `Out/D33-Preview-20261223-01` 为精简包（~23 MB，107 文件；framework-dependent 需 .NET 8 Desktop Runtime，字体按 GB2312+游戏用字子集化，不含 `Diagnostics`/`Test1.luoproject`）；`Out/native` 为 75 MB CMake 构建缓存可删可重建。`Games/LUO/Diagnostics/Test1/{scene,level}.json` 被 `.gitignore` 例外跟踪（`LUO.Game.csproj` 内嵌 `scene.json`，缺了会用不了）。
 - 原 Unity 工程 `D:\Unity\LUO` 只读参考；本机没有 Unity 编辑器。
 - 旧 `Build.ps1`/`Publish.ps1`/`Tools/`/`Tests/` 已删除；桌面打包按 §5 的 dotnet publish 方法。
 - 本机工具链：`dotnet` 9.0.305 SDK（工程目标 net8.0），Node v22.23.4 已有；`emcc` 未安装（PATH 找不到），`wasm-tools` 工作负载未知（W0 查）。**browser-wasm 注意**：SDK 9 的 wasm workload 对 `net8.0` 目标可能不匹配；若不行，安装 .NET 8 SDK 或仅将 `Luo.WebHost` 目标设为 `net9.0`（核心库保持 net8.0），把决定写进 `Workstreams/WEB_ENV.md`。

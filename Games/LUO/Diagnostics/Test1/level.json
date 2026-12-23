@@ -1,0 +1,184 @@
+{
+  "ambient": {
+    "x": 0.212,
+    "y": 0.227,
+    "z": 0.259
+  },
+  "clearColor": {
+    "w": 0.0,
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "id": "diagnostic.test1",
+  "lightColor": {
+    "x": 1.0,
+    "y": 0.9046611849094459,
+    "z": 0.672443181729193
+  },
+  "lightDirection": {
+    "x": -0.32139377574590977,
+    "y": -0.766044424252469,
+    "z": 0.5566704419883379
+  },
+  "lightIntensity": 1.0,
+  "name": "Test1",
+  "objects": [
+    {
+      "id": 85866236,
+      "material": {
+        "alphaClip": false,
+        "alphaCutoff": 0.5,
+        "baseColor": {
+          "w": 1.0,
+          "x": 1.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "baseTexture": "Diagnostics/Test1/f5702c408b1cefb41833c518b9020cd5.png",
+        "doubleSided": false,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "metallic": 0.0,
+        "smoothness": 0.5,
+        "transparent": true
+      },
+      "mesh": "plane",
+      "name": "Plane (1)",
+      "position": {
+        "x": -5.21,
+        "y": 5.47,
+        "z": -4.0
+      },
+      "properties": {
+        "castsMainShadow": "true"
+      },
+      "rotation": {
+        "w": 0.0,
+        "x": 0.0,
+        "y": -0.7071067811865476,
+        "z": 0.7071067811865476
+      },
+      "scale": {
+        "x": 0.059349556,
+        "y": 0.5278668,
+        "z": 0.059349556
+      },
+      "visible": true
+    },
+    {
+      "id": 672252337,
+      "material": {
+        "alphaClip": false,
+        "alphaCutoff": 0.5,
+        "baseColor": {
+          "w": 1.0,
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "baseTexture": "Diagnostics/Test1/6701cc3e888317b4d83c939b68f3c292.png",
+        "doubleSided": false,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "metallic": 0,
+        "smoothness": 0.5,
+        "transparent": false
+      },
+      "mesh": "plane",
+      "name": "Plane (11)",
+      "position": {
+        "x": -7.9314,
+        "y": 5.1778,
+        "z": -4.0
+      },
+      "properties": {
+        "castsMainShadow": "true",
+        "surfaceEffect": "Distort"
+      },
+      "rotation": {
+        "w": 0.0,
+        "x": 0.0,
+        "y": -0.7071067811865476,
+        "z": 0.7071067811865476
+      },
+      "scale": {
+        "x": 0.16479006,
+        "y": 0.9853489,
+        "z": 0.16096659
+      },
+      "visible": true
+    },
+    {
+      "id": 752021086,
+      "material": {
+        "alphaClip": false,
+        "alphaCutoff": 0.5,
+        "baseColor": {
+          "w": 1.0,
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "baseTexture": "Diagnostics/Test1/3eca7e0349b870e4c9dd98f7b2fde721.png",
+        "doubleSided": false,
+        "emission": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "metallic": 0,
+        "smoothness": 0.5,
+        "transparent": false
+      },
+      "mesh": "plane",
+      "name": "Plane (13)",
+      "position": {
+        "x": 3.22,
+        "y": 2.3600000000000003,
+        "z": -4.0
+      },
+      "properties": {
+        "castsMainShadow": "true",
+        "surfaceEffect": "Glitch"
+      },
+      "rotation": {
+        "w": 0.0,
+        "x": 0.0,
+        "y": -0.7071067811865476,
+        "z": 0.7071067811865476
+      },
+      "scale": {
+        "x": 0.9199315,
+        "y": 3.188786,
+        "z": 0.5209201
+      },
+      "visible": true
+    }
+  ],
+  "spawnPosition": {
+    "x": 0.0,
+    "y": 1.0,
+    "z": -10.0
+  },
+  "spawnRotation": {
+    "w": 1.0,
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "textureAnisotropy": {
+    "Diagnostics/Test1/023063eefef7e1048988a79ba8ac5d49.tga": 1,
+    "Diagnostics/Test1/3eca7e0349b870e4c9dd98f7b2fde721.png": 1,
+    "Diagnostics/Test1/4ce34d59fa5403f4cbb19ed554d82d3b.png": 1,
+    "Diagnostics/Test1/6701cc3e888317b4d83c939b68f3c292.png": 1,
+    "Diagnostics/Test1/8d6c58cfdee11c143adb2df3851fc6f4.jpg": 1,
+    "Diagnostics/Test1/f5702c408b1cefb41833c518b9020cd5.png": 1
+  }
+}
