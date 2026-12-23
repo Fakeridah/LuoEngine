@@ -36,7 +36,9 @@
 3. 更新 `TASKS.md`（本条 `[ ]` → `[x]`，写 commit 短哈希）与本任务标注的用户试玩点
 4. `Workstreams/PROGRESS.md` 追加一行（≤160 字）
 5. `git add <本次明确文件>` → `git commit -m "T-<id>: <一句话>"`
-6. 用 **≤8 行**汇报：改了什么 / 文件 / 审查结论 / 需要用户做什么 / 下一条；**然后停下等用户说「继续」**（一轮只做一条任务）
+6. 用 **≤8 行**汇报：改了什么 / 文件 / 审查结论 / 需要用户做什么 / 下一条；**本对话到此结束**
+7. **一条任务 = 一个对话**：下一条任务必须由用户**开新对话**、粘贴开场白后再做；同一对话不接第二条（长对话每轮重发全部历史最费 token，新对话只读 AGENTS + 本 §0 + 本 lane ≈ 100 行）
+   - 开场白模板：`读 D:\Unity\LuoEngine\AGENTS.md 和 MASTER_PLAN.md §0。我是 <procmesh|webcore|webfront|steward> 窗口，按 Workstreams/TASKS.md 本 lane 第一条 [ ] 做一条后停下。`
 
 ---
 
