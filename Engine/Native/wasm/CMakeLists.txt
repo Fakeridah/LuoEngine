@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(LuoPhysicsWasm LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_executable(luo_physics_wasm physics_wasm.cpp)
+set_target_properties(luo_physics_wasm PROPERTIES OUTPUT_NAME "luo_physics_wasm")
