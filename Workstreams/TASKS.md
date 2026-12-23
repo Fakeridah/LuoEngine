@@ -16,6 +16,9 @@
 - [x] e6f97ec T-M3 CollisionBuilder + SourceBrushWorld 接入 [待用户试玩]
 - [x] 295b96e T-M4 P1 KZ 积木 + ProcLab [待用户试玩]
 - [x] 4ba5d71 T-M5 预算/缓存上限 + `--dump-proc`
+- [x] T-M10 P0 武器骨架与开火输入
+- [x] T-M11 PortalPlacement 玩家放门（动态 PortalNetwork 对）
+- [x] T-M12 MagnetGun / LaserWeapon 最小切换（1/2/3、滚轮；磁/镭射 stub）
 - [ ] T-M6 P2 构造：extrude/lathe/array
 - [ ] T-M7 P3 SDF 节点 + Surface Nets
 - [ ] T-M8 程序化材质预设 lit.checker/noise/brick

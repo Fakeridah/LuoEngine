@@ -67,7 +67,7 @@
 | --- | --- | --- |
 | 已实现（桌面现状） | `Apps/Player` 启动器、`Games/LUO`（主菜单、第一关 `FirstLevel.json`、传送门实验场、回归测试关 Test_A/B/C）、D33 碰撞（静态/动态/运动学/不规则 Source brush，Jolt 只解算动态刚体）、固定传送门、跑图/存档/设置/HUD/涂鸦/跳跃统计等现有代码 | 可作为基线直接试玩，不是待做任务 |
 | 当前里程碑（本文件要求） | §6 轨道 M（`procmesh`：`Luo.ProcMesh` 程序化建模与碰撞代理）、§7 轨道 W（`webcore` + `webfront`：Three.js 网页版）、§9 需求池新增项 | **唯一在排期范围** |
-| 未纳入当前里程碑（暂缓） | 旧文档 D25/D26 的 `PortalPlacement` 武器链与玩家自行放门（PortalGun / MagnetGun / LaserWeapon / RingMenu / 径向换武器）、原 `Player` 预制件 37+17 项逐项复刻、旧“首版 F0–F8”功能表、旧网页 W1–W10 验收表 | **不默认做、不是当前任务约束**；旧 README/旧文档提到也不构成要求 |
+| 未纳入当前里程碑（暂缓） | 武器链 **深度对齐**（Unity `Portal.cs` 全量开孔/递归视图、Magnet/Laser 玩法、RingMenu UI）、原 `Player` 预制件 37+17 项逐项复刻、旧“首版 F0–F8”功能表、旧网页 W1–W10 验收表 | 基础 PortalPlacement + 武器切换已入 §9；其余未写需求池即不做 |
 | 若要恢复 | 用户在 §9 需求池写一行（如 `P0 恢复武器与玩家放门：…`，可带 `lane:procmesh`），窗口按 §9 并入 TASKS 后再做 | 未写即不做 |
 
 口径：当前范围只看本文件；`Games/LUO/README.md` 只写关卡、操作、工具与已知差异，不再出现“必须做 D25/D26”之类范围要求。
@@ -263,7 +263,7 @@ Tools/PublishWeb.ps1
 
 ### 需求池（用户追加；一句话一行）
 
-- （目前无新增需求；已有功能见 §1、§6、§7）
+- P0 第一版含武器链：对照只读 `D:\Unity\LUO\Assets\Ridah\RidahWeapons`（`WeaponController`、`PortalPlacement`、`MagnetGun`、`LaserWeapon`、`RingMenu` 等），桌面 `Games/LUO` 实现可玩放门与切换；`lane:procmesh` → 已并入 T-M10/T-M11/T-M12
 
 ---
 

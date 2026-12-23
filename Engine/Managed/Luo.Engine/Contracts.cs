@@ -144,6 +144,9 @@ public sealed class InputState
     public bool JumpHeld { get; set; }
     public bool Crouch { get; set; }
     public bool Sprint { get; set; }
+    /// <summary>Mouse / gamepad fire edges (desktop host sets <c>MouseLeft</c> / <c>MouseRight</c> in <see cref="Pressed"/> too).</summary>
+    public bool PrimaryFirePressed { get; set; }
+    public bool SecondaryFirePressed { get; set; }
     // Raw per-direction move buttons. Source/KZTimer prestrafe needs A and D
     // separately: holding W+A+D cancels Move.X to 0 but both strafe keys are down.
     public bool MoveLeftHeld { get; set; }
