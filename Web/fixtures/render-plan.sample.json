@@ -1,10 +1,14 @@
 {
-  "_comment": "Placeholder DTO for T-W4 alignment. Field names may change when RenderPlanDto lands.",
-  "schemaVersion": 0,
+  "_comment": "W4 SceneRenderPlanDto sample (schemaVersion 1). Meshes use proc buffers only.",
+  "schemaVersion": 1,
   "shadowResolution": 2048,
   "renderScalePercent": 100,
+  "ambient": [0.22, 0.22, 0.22],
+  "lightDirection": [0.3, -1, 0.4],
+  "lightColor": [1, 1, 1],
+  "lightIntensity": 1,
   "camera": {
-    "position": [0, 1.6, 0],
+    "position": [0, 1.6, 4],
     "rotation": [0, 0, 0, 1],
     "verticalFov": 74,
     "near": 0.01,
@@ -15,7 +19,7 @@
       "isMain": true,
       "target": "",
       "camera": {
-        "position": [0, 1.6, 0],
+        "position": [0, 1.6, 4],
         "rotation": [0, 0, 0, 1],
         "verticalFov": 74,
         "near": 0.01,
@@ -24,17 +28,26 @@
       "clipPlane": [0, 0, 0, 0]
     }
   ],
-  "drawables": [],
+  "drawables": [
+    {
+      "objectId": 1,
+      "meshKey": "procmesh:box|v1|s0|{}|8000:256:64",
+      "materialKey": "mat:1",
+      "worldMatrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1]
+    }
+  ],
   "meshes": {},
-  "materials": {},
+  "materials": {
+    "mat:1": { "baseColor": [0.2, 0.55, 0.85, 1], "metallic": 0, "smoothness": 0.5, "doubleSided": false }
+  },
   "localLights": [],
   "hud": {
     "screenTexts": [
       {
-        "text": "LuoEngine Web (F0 skeleton)",
-        "rect": [16, 16, 400, 32],
+        "text": "LuoEngine Web — fixed 128 Hz host",
+        "rect": [16, 16, 520, 28],
         "color": [1, 1, 1, 1],
-        "fontSize": 18
+        "fontSize": 16
       }
     ],
     "screenSprites": []
