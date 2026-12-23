@@ -23,7 +23,7 @@
 
 ## webcore（默认 Codex 窗口 B 或 Grok 窗口 B；开场 lane=webcore）
 
-- [x] 89169d9 T-W0 环境核对 + 安装清单（V0 例外：本任务允许只读探测命令，不安装） · 写：`Workstreams/WEB_ENV.md` · 只读命令探测 dotnet/workload/node/emcc/python；不自动装 SDK · 清单见 §7 W0
+- [x] d444a3e T-W0 环境核对 + 安装清单（V0 例外：本任务允许只读探测命令，不安装） · 写：`Workstreams/WEB_ENV.md` · 只读命令探测 dotnet/workload/node/emcc/python；不自动装 SDK · 清单见 §7 W0
 - [ ] T-W1 桌面依赖拆接口 · 写：`Luo.Engine/Contracts.cs`（令牌）、`Luo.Runtime/*` · 读：`GameSession.cs`、`LuoGameModule.cs`、`GameScreenshotCapture.cs` · 清单见 §7 W1
 - [ ] T-W2 `Luo.WebHost` 工程 + 导出 · 写：`Engine/Managed/Luo.WebHost/**` · 读：`GameSession.cs`、`ProjectFile`、`InputState`、`SceneRenderPlan`、`CameraState`、`Web/README.md` · 清单见 §7 W2
 - [ ] T-W3 物理 WASM（Jolt 子集）+ WebPhysicsWorld · 写：`Engine/Native/wasm/**`、`Luo.Physics` Web 实现 · 读：`luo_api.h`、`physics.cpp` 导出、`IPhysicsWorld`、`NativePhysicsWorld.cs` · 清单见 §7 W3
