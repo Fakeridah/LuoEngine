@@ -259,6 +259,7 @@ Tools/PublishWeb.ps1
 ## 11. 已知事实与风险（照此避坑）
 
 - 桌面现状（截至 2026-12-23，commit `a6f9fe9`）：D33 碰撞已完成（静态/动态/不规则 Source brush，sensor 走 brush）；最新可玩预览包 `Out/D33-Preview-20261223-01` 为精简包（~23 MB，107 文件；framework-dependent 需 .NET 8 Desktop Runtime，字体按 GB2312+游戏用字子集化，不含 `Diagnostics`/`Test1.luoproject`）；`Out/native` 已删除（原 75 MB CMake 缓存，不入库；原生源码在 `Engine/Native` + `Engine/ThirdParty/SMAA` + `ThirdParty/JoltPhysics-5.7.0`，按 §5 命令可重建）。`Games/LUO/Diagnostics/Test1/{scene,level}.json` 被 `.gitignore` 例外跟踪（`LUO.Game.csproj` 内嵌 `scene.json`，缺了会用不了）。
+- GitHub 仓库只放源码与素材：`Games/LUO`（游戏代码/关卡/素材/完整字体原件，可直接编辑）、`Engine/`（托管+原生源码+着色器+SMAA）、`ThirdParty/JoltPhysics-5.7.0`（Jolt 源码，编译原生引擎用）、`Apps/Player`、`CMakeLists.txt`、`MASTER_PLAN.md`/`AGENTS.md`/`Workstreams/`。`Out/`、`bin/`、`obj/`、`ThirdParty/*.tar.gz`、`Games/LUO/Diagnostics` 媒体均被忽略，不入库。
 - 原 Unity 工程 `D:\Unity\LUO` 只读参考；本机没有 Unity 编辑器。
 - 旧 `Build.ps1`/`Publish.ps1`/`Tools/`/`Tests/` 已删除；桌面打包按 §5 的 dotnet publish 方法。
 - 本机工具链：`dotnet` 9.0.305 SDK（工程目标 net8.0），Node v22.23.4 已有；`emcc` 未安装（PATH 找不到），`wasm-tools` 工作负载未知（W0 查）。**browser-wasm 注意**：SDK 9 的 wasm workload 对 `net8.0` 目标可能不匹配；若不行，安装 .NET 8 SDK 或仅将 `Luo.WebHost` 目标设为 `net9.0`（核心库保持 net8.0），把决定写进 `Workstreams/WEB_ENV.md`。
