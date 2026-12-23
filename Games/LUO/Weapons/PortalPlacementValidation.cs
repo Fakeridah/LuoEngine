@@ -1,6 +1,6 @@
+using System.Linq;
 using System.Numerics;
 using Luo.Engine;
-using LUO.Game.Gameplay;
 using LUO.Game.Movement;
 
 namespace LUO.Game.Weapons;
@@ -8,6 +8,8 @@ namespace LUO.Game.Weapons;
 internal static class PortalPlacementValidation
 {
     private const float BumpForgivenessHu = 2f;
+    private const float PortalHalfDepthHu = 2f;
+    private const float FloorSnapHu = 1.5f;
 
     public static bool TryAdjustAndValidate(IHullQuery world, ref PortalFrame frame, uint hostEntity, uint mask,
         out string? error)
@@ -22,22 +24,15 @@ internal static class PortalPlacementValidation
             if (!OverhangPointsOnSurface(world, frame, hostEntity, mask, out error))
                 return false;
         }
-        if (!IsGroundedPlacement(frame))
+        FixIntersects(world, ref frame, mask);
+        ApplySourceFloorSnap(world, ref frame, mask);
+        if (!CheckOverlapClear(world, frame, mask))
         {
-            error = "portal cannot hang in open air";
+            error = "portal volume intersects solid geometry";
             return false;
         }
         error = null;
         return true;
-    }
-
-    private static bool IsGroundedPlacement(PortalFrame frame)
-    {
-        var normal = frame.Normal;
-        if (normal.LengthSquared() < 1e-12f) return true;
-        normal = Vector3.Normalize(normal);
-        if (MathF.Abs(normal.Y) < 0.35f) return true;
-        return normal.Y > 0.5f;
     }
 
     private static bool OverhangPointsOnSurface(IHullQuery world, PortalFrame frame, uint hostEntity, uint mask,
@@ -98,5 +93,57 @@ internal static class PortalPlacementValidation
         if (best >= float.PositiveInfinity) return false;
         frame = new PortalFrame(bestPos, frame.Rotation, frame.HalfSize);
         return true;
+    }
+
+    private static void FixIntersects(IHullQuery world, ref PortalFrame frame, uint mask)
+    {
+        Vector3 right = Vector3.Transform(Vector3.UnitX, frame.Rotation);
+        Vector3 up = Vector3.Transform(Vector3.UnitY, frame.Rotation);
+        Vector3 forward = Vector3.Transform(Vector3.UnitZ, frame.Rotation);
+        ReadOnlySpan<Vector3> dirs = [right, -right, up, -up];
+        ReadOnlySpan<float> dists = [frame.HalfSize.X, frame.HalfSize.X, frame.HalfSize.Y, frame.HalfSize.Y];
+        Vector3 position = frame.Position;
+        for (int i = 0; i < dirs.Length; i++)
+        {
+            var origin = position - forward * 0.1f;
+            var hit = world.Raycast(origin, dirs[i] * dists[i], mask, ignore: 0);
+            if (hit is null) continue;
+            float traveled = hit.Value.Fraction * dists[i];
+            position += dirs[i] * (traveled - dists[i]);
+        }
+        frame = new PortalFrame(position, frame.Rotation, frame.HalfSize);
+    }
+
+    private static void ApplySourceFloorSnap(IHullQuery world, ref PortalFrame frame, uint mask)
+    {
+        var up = Vector3.Transform(Vector3.UnitY, frame.Rotation);
+        if (Vector3.Dot(up, Vector3.UnitY) <= 0.7f) return;
+        float smallForward = 0.05f * SourcePlayer.UnitPerHu;
+        float halfHeight = frame.HalfSize.Y;
+        var forward = Vector3.Transform(Vector3.UnitZ, frame.Rotation);
+        var origin = frame.Position - forward * smallForward;
+        float probeDistance = halfHeight + FloorSnapHu * SourcePlayer.UnitPerHu;
+        var floor = world.Raycast(origin, -up * probeDistance, mask, ignore: 0);
+        if (floor is null) return;
+        float verifyDistance = halfHeight - 0.1f * SourcePlayer.UnitPerHu;
+        if (verifyDistance > 0 &&
+            world.Raycast(origin, -up * verifyDistance, mask, ignore: 0) is not null)
+            return;
+        var snapped = floor.Value.Point + up * halfHeight + forward * smallForward;
+        frame = new PortalFrame(snapped, frame.Rotation, frame.HalfSize);
+    }
+
+    private static bool CheckOverlapClear(IHullQuery world, PortalFrame frame, uint mask)
+    {
+        float forgiveness = BumpForgivenessHu * SourcePlayer.UnitPerHu;
+        float halfDepth = PortalHalfDepthHu * SourcePlayer.UnitPerHu;
+        var half = new Vector3(
+            MathF.Max(1e-4f, frame.HalfSize.X - forgiveness),
+            MathF.Max(1e-4f, frame.HalfSize.Y - forgiveness),
+            halfDepth);
+        var forward = Vector3.Transform(Vector3.UnitZ, frame.Rotation);
+        var center = frame.Position - forward * (halfDepth * 2f);
+        return world.OverlapBox(center, half, frame.Rotation, mask)
+            .All(h => h.Penetration <= 0.0015f);
     }
 }

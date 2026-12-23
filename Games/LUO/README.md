@@ -51,7 +51,7 @@ python -B Games\LUO\Tools\audit_menu.py --unity-root D:\Unity\LUO --check
 ## 已知差异与未实现（现状）
 
 - 传送门只支持世界竖直轴（±Y）的固定门对；动态物体跨门、远端平台携带、跨门克隆尚未实现。
-- 武器（第一关 / PortalLab）：Tab **RingMenu**（Unity 环菜单契约）、**PortalGun**（Source 32×56 HU 简校验）、**MagnetGun**（overlap+Gilbert，无 `Magnet` 组件/VFX）、**LaserGun**（递归 trace+贴花，无 LineRenderer/VFX）。仍缺 Unity `Portal.cs` 全量 `FixIntersects`/开孔探针、磁体场景组件、激光反射器/接收器实体。
+- 武器（第一关 / PortalLab）：Tab **RingMenu**（800 设计画布）、**PortalGun**（32×56 HU、`FixOverhangs`/交叠/地板吸附、放置探针忽略门曲面）、**MagnetGun**（`role=magnet` 或动态刚体 + Gilbert）、**LaserGun**（≤500 段、门/反射/接收器标签）。未移植：Unity `Portal.cs` 墙体雕刻开孔、Magnet/Laser 预制 VFX 与 `LineRenderer` 网格。
 - 菜单 / HUD 的屏幕内布局与鼠标直接操作部分仍由宿主侧栏回退；与 Unity 原版的逐像素画面对照尚未完成。
 - 导出器只覆盖当前已导出场景；更多嵌套 Prefab、场景脚本、完整输入重绑定未迁移。
 

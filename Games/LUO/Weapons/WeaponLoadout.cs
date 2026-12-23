@@ -56,7 +56,8 @@ public sealed class WeaponLoadout
     public void FixedUpdate(GameContext context, SourcePlayer player, InputState input, float dt)
     {
         context.WeaponRingMenuOpen = Ring.IsOpen;
-        bool inputBlocked = context.Paused || context.Overlay.Visible || Ring.IsOpen;
+        bool inputBlocked = WeaponInput.IsConsoleBlocked(context);
+        PortalPlacement.UpdatePlacementGates(player);
 
         if (PressedKey(input, "D1", "Digit1")) { Select(0); Ring.Close(); }
         if (PressedKey(input, "D2", "Digit2")) { Select(1); Ring.Close(); }

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Luo.Engine;
 using LUO.Game.Gameplay;
+using LUO.Game.Movement;
 
 namespace LUO.Game.Weapons;
 
@@ -40,6 +41,14 @@ public sealed class PlayerPortalPlacement
         1 => orangePlaceEnabled,
         _ => false,
     };
+
+    public void UpdatePlacementGates(SourcePlayer player)
+    {
+        var half = new Vector3(SourcePlayer.Radius, player.Height * 0.5f, SourcePlayer.Radius);
+        var center = player.Feet + player.Up * half.Y;
+        bluePlaceEnabled = blue is not { } b || !PortalSpace.Fits(b, center, half);
+        orangePlaceEnabled = orange is not { } o || !PortalSpace.Fits(o, center, half);
+    }
 
     public bool TryPlace(IHullQuery world, int portalIndex, in PhysicsHit hit, Quaternion viewRotation, out string? error)
     {
