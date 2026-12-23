@@ -1,0 +1,335 @@
+{
+  "camera": {
+    "clearColor": {
+      "a": 0.0,
+      "b": 0.0,
+      "g": 0.0,
+      "r": 0.0
+    },
+    "far": 1000.0,
+    "near": 0.01,
+    "orthographicSize": 5.0,
+    "position": {
+      "x": 0.0,
+      "y": 1.0,
+      "z": -10.0
+    },
+    "rotation": {
+      "w": 1.0,
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "sourceId": 204935594
+  },
+  "formatVersion": 1,
+  "light": {
+    "colorLinear": {
+      "b": 0.672443181729193,
+      "g": 0.9046611849094459,
+      "r": 1.0
+    },
+    "direction": {
+      "x": -0.32139377574590977,
+      "y": -0.766044424252469,
+      "z": 0.5566704419883379
+    },
+    "intensity": 1.0
+  },
+  "planes": [
+    {
+      "castsShadows": true,
+      "material": {
+        "alphaClip": false,
+        "alphaCutoff": 0.5,
+        "baseColorLinear": {
+          "a": 1.0,
+          "b": 0.0,
+          "g": 0.0,
+          "r": 1.0
+        },
+        "doubleSided": false,
+        "emissionLinear": {
+          "a": 1.0,
+          "b": 0.0,
+          "g": 0.0,
+          "r": 0.0
+        },
+        "metallic": 0.0,
+        "name": "New Material 1",
+        "sha256": "1d898936bc1b00eeb1d9506f61dc18f5bd06ea73d51956a9361494b74137a715",
+        "smoothness": 0.5,
+        "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/New Material 1.mat",
+        "textures": {
+          "_BaseMap": {
+            "asset": {
+              "anisotropy": 1,
+              "path": "f5702c408b1cefb41833c518b9020cd5.png",
+              "sha256": "3a4e2ab6edf0dca3969cb3b0cd5e23b95e3922a5dc858d8cf46f72c3eb1994ed",
+              "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/lightning6.png"
+            },
+            "offset": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          "_MainTex": {
+            "asset": {
+              "anisotropy": 1,
+              "path": "f5702c408b1cefb41833c518b9020cd5.png",
+              "sha256": "3a4e2ab6edf0dca3969cb3b0cd5e23b95e3922a5dc858d8cf46f72c3eb1994ed",
+              "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/lightning6.png"
+            },
+            "offset": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        },
+        "transparent": true
+      },
+      "mesh": "plane",
+      "name": "Plane (1)",
+      "position": {
+        "x": -5.21,
+        "y": 5.47,
+        "z": -4.0
+      },
+      "rotation": {
+        "w": 0.0,
+        "x": 0.0,
+        "y": -0.7071067811865476,
+        "z": 0.7071067811865476
+      },
+      "scale": {
+        "x": 0.059349556,
+        "y": 0.5278668,
+        "z": 0.059349556
+      },
+      "sourceId": 85866236,
+      "surfaceEffect": null
+    },
+    {
+      "castsShadows": true,
+      "material": {
+        "alphaClip": false,
+        "alphaCutoff": 0.5,
+        "baseColorLinear": {
+          "a": 1.0,
+          "b": 1.0,
+          "g": 1.0,
+          "r": 1.0
+        },
+        "doubleSided": false,
+        "emissionLinear": {
+          "a": 1.0,
+          "b": 0.0,
+          "g": 0.0,
+          "r": 0.0
+        },
+        "metallic": 0,
+        "name": "Distort",
+        "sha256": "161e6bf47342d5bb459719aad20f87792946de5a45300cb409f7d5e91d1c71ac",
+        "smoothness": 0.5,
+        "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/Distort.mat",
+        "textures": {
+          "_MainTex": {
+            "asset": {
+              "anisotropy": 1,
+              "path": "6701cc3e888317b4d83c939b68f3c292.png",
+              "sha256": "c1274102d8c3613c415e96006234130f20851d4e27d1d4ff913342273c3534b2",
+              "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/DE.png"
+            },
+            "offset": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 0.75,
+              "y": 1.0
+            }
+          }
+        },
+        "transparent": false
+      },
+      "mesh": "plane",
+      "name": "Plane (11)",
+      "position": {
+        "x": -7.9314,
+        "y": 5.1778,
+        "z": -4.0
+      },
+      "rotation": {
+        "w": 0.0,
+        "x": 0.0,
+        "y": -0.7071067811865476,
+        "z": 0.7071067811865476
+      },
+      "scale": {
+        "x": 0.16479006,
+        "y": 0.9853489,
+        "z": 0.16096659
+      },
+      "sourceId": 672252337,
+      "surfaceEffect": "Distort"
+    },
+    {
+      "castsShadows": true,
+      "material": {
+        "alphaClip": false,
+        "alphaCutoff": 0.5,
+        "baseColorLinear": {
+          "a": 1.0,
+          "b": 1.0,
+          "g": 1.0,
+          "r": 1.0
+        },
+        "doubleSided": false,
+        "emissionLinear": {
+          "a": 1.0,
+          "b": 0.0,
+          "g": 0.0,
+          "r": 0.0
+        },
+        "metallic": 0,
+        "name": "glitch",
+        "sha256": "bcdf3818822f6dda4c8b4195b0d2739585cc2f865b625eefeed43bfa69b9f014",
+        "smoothness": 0.5,
+        "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/glitch.mat",
+        "textures": {
+          "_BgMask": {
+            "asset": {
+              "anisotropy": 1,
+              "path": "8d6c58cfdee11c143adb2df3851fc6f4.jpg",
+              "sha256": "0b935f971342a788cffe5c493d913c3ecbf201b7392e81c98b1c68db2c1259af",
+              "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/BgMask1.jpg"
+            },
+            "offset": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          "_MainTex": {
+            "asset": {
+              "anisotropy": 1,
+              "path": "3eca7e0349b870e4c9dd98f7b2fde721.png",
+              "sha256": "2af3949f29677b7111b622fc44539c8d0fb17c7933e041572bc7c19edc8b4b13",
+              "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/QQ截图20241028113534.png"
+            },
+            "offset": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          "_Noise2Tex": {
+            "asset": {
+              "anisotropy": 1,
+              "path": "4ce34d59fa5403f4cbb19ed554d82d3b.png",
+              "sha256": "42682319f974b126fb92fdaafc65d64e42013df1e42990bebf9b173832f246af",
+              "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/Noise50.png"
+            },
+            "offset": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          "_PartFlashNoiseTex": {
+            "asset": {
+              "anisotropy": 1,
+              "path": "023063eefef7e1048988a79ba8ac5d49.tga",
+              "sha256": "c8a07c810c3f28d9fed84cd8f8d65938218aa38cf8388a609d9cae3b4cdebf07",
+              "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/T_Block_Noise.TGA"
+            },
+            "offset": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        },
+        "transparent": false
+      },
+      "mesh": "plane",
+      "name": "Plane (13)",
+      "position": {
+        "x": 3.22,
+        "y": 2.3600000000000003,
+        "z": -4.0
+      },
+      "rotation": {
+        "w": 0.0,
+        "x": 0.0,
+        "y": -0.7071067811865476,
+        "z": 0.7071067811865476
+      },
+      "scale": {
+        "x": 0.9199315,
+        "y": 3.188786,
+        "z": 0.5209201
+      },
+      "sourceId": 752021086,
+      "surfaceEffect": "Glitch"
+    }
+  ],
+  "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/Test1.unity",
+  "sourceSha256": "b82c1be700c3244ca59a313011a9c5976d6d8cc6fd38480f7465dac610cd291f",
+  "text": {
+    "fontSize": 43.12,
+    "position": {
+      "x": 0.0,
+      "y": 1.0,
+      "z": -4.0
+    },
+    "rotation": {
+      "w": 0.0,
+      "x": 0.0,
+      "y": -0.7071067811865476,
+      "z": 0.7071067811865476
+    },
+    "scale": {
+      "x": 0.9199315,
+      "y": 3.188786,
+      "z": 0.5209201
+    },
+    "text": "adsadasd"
+  },
+  "video": {
+    "aspectRatioMode": 2,
+    "asset": {
+      "path": "0c20a3f519ebcda4d837b01113bef7a5.mp4",
+      "sha256": "229f1beab687151ed3089bfa6104590debf9ede2184a3029696901a3801e9dca",
+      "source": "Assets/Ridah/RidahRendering/PostProcessing/Test/cp1.mp4"
+    },
+    "audioOutputMode": 2,
+    "loop": true,
+    "playOnAwake": true,
+    "playbackSpeed": 1.0,
+    "renderMode": 0,
+    "targetCamera": 204935594,
+    "targetCameraAlpha": 1.0,
+    "timeUpdateMode": 2
+  }
+}
