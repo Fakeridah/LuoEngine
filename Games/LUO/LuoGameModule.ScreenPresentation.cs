@@ -69,6 +69,7 @@ public sealed partial class LuoGameModule
         host.PointerClickOnRelease = false;
         host.PointerTarget = null;
         host.PointerPress = null;
+        host.PointerCapture = false;
         host.PointerScope = (int)screen;
         if (screen != Screen.Settings) draggedSettingsSlider = null;
         if (screen == Screen.Confirm && confirmationBackground is { } background)

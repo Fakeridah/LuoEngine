@@ -11,6 +11,8 @@ public sealed class ScreenPresentation
     public Func<string, float, string?, string, bool, Vector2>? MeasureTextSize { get; set; }
     public bool Enabled { get; set; }
     public bool MenuVisible { get; set; }
+    /// <summary>Weapon ring / overlay that needs viewport pointer without hiding gameplay HUD.</summary>
+    public bool PointerCapture { get; set; }
     public Action<Vector2>? PointerMove { get; set; }
     public Action<Vector2>? PointerClick { get; set; }
     // Optional release-click behavior for screens with stable hit targets.
@@ -28,7 +30,7 @@ public sealed class ScreenPresentation
 
     public void Reset()
     {
-        Enabled = MenuVisible = false;
+        Enabled = MenuVisible = PointerCapture = false;
         PointerMove = PointerClick = null;
         PointerClickOnRelease = false;
         PointerTarget = null;

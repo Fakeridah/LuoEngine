@@ -50,6 +50,9 @@ constexpr UINT DefaultShadowSize = 2048;
 constexpr UINT MaxSize = D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION;
 constexpr uint32_t Transparent = LUO_TRANSPARENT, AlphaClip = LUO_ALPHA_CLIP, DoubleSided = LUO_DOUBLE_SIDED;
 constexpr uint32_t ScreenTexture = 32;
+// Managed-side Luo.Rendering.Renderer draw flag: portal aperture authored by the most recently
+// placed portal, so overlap fallback uses the orange colour (Unity _OverlapColor).
+constexpr uint32_t PortalOrangeOverlap = 128;
 
 [[noreturn]] void Fail(const std::string& message) { throw std::runtime_error(message); }
 void Check(HRESULT hr, const char* operation) {
@@ -135,7 +138,7 @@ bool ValidDraw(const LuoDraw& d) {
         Finite(m.normalStrength) && Finite(m.occlusionStrength) &&
         (!(m.flags & ScreenTexture) || m.baseTexture != 0) &&
         (!(m.flags & LuoPreserveTransparentSpecular) || ((m.flags & Transparent) && !(m.flags & (AlphaClip | LUO_RENDER_UNLIT | ScreenTexture)))) &&
-        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular));
+        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalOrangeOverlap));
 }
 template<class T, class F> T Safe(T fallback, F&& f) noexcept {
     try { LuoSetError(""); return f(); }
@@ -267,6 +270,27 @@ struct Overlay { LuoDraw draw; LuoFrame view; };
 struct RenderDraw : LuoDraw { LuoLightmapBinding lightmap{}; LuoSurfaceEffect surface{}; uint32_t trackingId=0; };
 struct GBufferSet { std::array<ColorBuffer,4> buffers; UINT samples=0; bool fullPrecision=false; };
 struct TemporalObject { LuoMat4 world{}; uint32_t mesh=0; std::vector<LuoMat4> pose; };
+struct HiZPyramid {
+    UINT width=0, height=0, mips=0;
+    ComPtr<ID3D11Texture2D> texture;
+    ComPtr<ID3D11ShaderResourceView> srv;
+    std::vector<ComPtr<ID3D11RenderTargetView>> rtvs;
+    std::vector<ComPtr<ID3D11ShaderResourceView>> mipSrvs;
+};
+struct OcclusionHistory {
+    HiZPyramid hiz;
+    DepthBuffer depth;
+    LuoMat4 viewProjection{};
+    LuoVec3 camera{};
+    bool valid=false;
+};
+struct OcclusionItem { LuoVec3 min{}; float minPad=0; LuoVec3 max{}; float maxPad=0; };
+struct alignas(16) OcclusionGpu {
+    LuoMat4 viewProjection;
+    uint32_t count=0, mipCount=0, width=0, height=0;
+    float depthBias=.00025f; float pad[3]{};
+};
+static_assert(sizeof(OcclusionItem)==32 && sizeof(OcclusionGpu)==96);
 struct TemporalHistory {
     UINT width=0,height=0,outputWidth=0,outputHeight=0,read=0,sequence=0; bool valid=false;
     uint64_t skyRevision=0;
@@ -299,7 +323,10 @@ struct Renderer {
     std::unordered_map<uint32_t, Image> images;
     std::unordered_map<uint32_t, Target> targets;
     uint32_t nextMesh = 1, nextImage = 1;
-    ComPtr<ID3D11VertexShader> vs, shadowVs, postVs, decalVs, skinVs, skinShadowVs, lightmapVs, spriteVs, particleVs;
+    ComPtr<ID3D11VertexShader> vs, shadowVs, postVs, decalVs, skinVs, skinShadowVs, lightmapVs, spriteVs, particleVs, portalVs;
+    ComPtr<ID3D11VertexShader> depthVs, depthSkinVs, depthLightmapVs;
+    ComPtr<ID3D11PixelShader> occlusionCopyPs, occlusionReducePs;
+    ComPtr<ID3D11ComputeShader> occlusionCs;
     ComPtr<ID3D11PixelShader> smaaGammaPs, smaaEdgesPs, smaaWeightsPs, smaaBlendPs, ditherOnlyPs;
     ComPtr<ID3D11VertexShader> temporalVs, temporalLightmapVs, temporalSkinVs;
     ComPtr<ID3D11PixelShader> reactivePs, temporalResolvePs, temporalDepthPs, temporalUpscalePs, temporalUpscaleDepthPs, particleReactivePs, decalReactivePs;
@@ -308,11 +335,18 @@ struct Renderer {
     std::unordered_map<uint32_t,GBufferSet> gbuffers;
     ComPtr<ID3D11Buffer> temporalDrawBuffer, temporalResolveBuffer, previousBonesBuffer;
     std::unordered_map<uint32_t,TemporalHistory> temporalHistories;
+    std::unordered_map<uint32_t,OcclusionHistory> occlusionHistories;
+    ComPtr<ID3D11Buffer> occlusionConstants, occlusionItems, occlusionVisible, occlusionStaging;
+    ComPtr<ID3D11ShaderResourceView> occlusionItemsSrv;
+    ComPtr<ID3D11UnorderedAccessView> occlusionVisibleUav;
+    UINT occlusionCapacity=0;
+    std::vector<uint8_t> drawVisible;
     std::unordered_set<uint32_t> trackedIds;
     ColorBuffer temporalMsMotion; UINT temporalMsSamples=0;
     ComPtr<ID3D11ShaderResourceView> smaaArea, smaaSearch;
     ComPtr<ID3D11SamplerState> pointClampSampler;
-    ComPtr<ID3D11PixelShader> ps, shadowPs, downsamplePs, extractPs, blurHPs, blurVPs, compositePs, decalPs, spritePs, particlePs;
+    ComPtr<ID3D11PixelShader> ps, shadowPs, downsamplePs, extractPs, blurHPs, blurVPs, compositePs, decalPs, spritePs, particlePs, portalCompositePs, portalCompositeOrangePs, portalDepthPs, portalNearCapPs;
+    ComPtr<ID3D11Buffer> portalCapBuffer;
     ComPtr<ID3D11PixelShader> urpPrefilterPs, urpHorizontalPs, urpVerticalPs, urpUpsamplePs, fxaaPs, upscalePs, easuPs, rcasPs;
     ComPtr<ID3D11PixelShader> normalsPs, aoPs, aoBlurPs, depthResolvePs, skyPs, diffuseEnvPs, specularEnvPs, surfacePs;
     ComPtr<ID3D11InputLayout> layout, skinLayout, lightmapLayout, particleLayout;
@@ -322,7 +356,9 @@ struct Renderer {
     UINT particleCapacity=0;
     ComPtr<ID3D11RasterizerState> raster[2][2][2], spriteScissorRaster;
     ComPtr<ID3D11DepthStencilState> depthWrite, depthRead, noDepth, depthAlways;
-    ComPtr<ID3D11BlendState> alphaBlend, premultipliedBlend, additiveBlend;
+    ComPtr<ID3D11DepthStencilState> portalMark[2], portalNearCap[2], portalDepthClear[2], portalTest[2], portalDepthRestore[2];
+    ComPtr<ID3D11RasterizerState> portalMarkRaster;
+    ComPtr<ID3D11BlendState> alphaBlend, premultipliedBlend, additiveBlend, noColor;
     ComPtr<ID3D11SamplerState> materialSampler, materialPointSampler, materialBilinearSampler, clampSampler, shadowSampler, skySampler;
     std::array<ComPtr<ID3D11SamplerState>,17> anisotropicSamplers;
     ComPtr<ID3D11ShaderResourceView> ditherNoise;
@@ -468,6 +504,10 @@ struct Renderer {
         auto code = Compile(file, entry, "ps_5_0"); ComPtr<ID3D11PixelShader> s;
         Check(device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &s), entry); return s;
     }
+    ComPtr<ID3D11ComputeShader> ComputeShader(const std::filesystem::path& file, const char* entry) {
+        auto code = Compile(file, entry, "cs_5_0"); ComPtr<ID3D11ComputeShader> s;
+        Check(device->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &s), entry); return s;
+    }
     explicit Renderer(HWND hwnd, int width, int height, const wchar_t* shaderPath) : window(hwnd) {
         if (!IsWindow(hwnd) || GetWindowThreadProcessId(hwnd, nullptr) != thread || !SizeOk(width, height) || !shaderPath || !*shaderPath)
             Fail("Invalid window, size or shader path");
@@ -497,10 +537,18 @@ struct Renderer {
         const auto postFile = lit.parent_path() / L"Post.hlsl";
         const auto decalFile = lit.parent_path() / L"Decal.hlsl";
         const auto aoFile = lit.parent_path() / L"SSAO.hlsl";
+        const auto occlusionFile = lit.parent_path() / L"Occlusion.hlsl";
         const auto skyFile = lit.parent_path() / L"Sky.hlsl";
         const auto environmentFile = lit.parent_path() / L"Environment.hlsl";
         const auto spriteFile = lit.parent_path() / L"Sprite.hlsl";
         spriteVs = VertexShader(spriteFile,"VSMain"); spritePs = PixelShader(spriteFile,"PSMain");
+        const auto portalFile = lit.parent_path() / L"PortalAperture.hlsl";
+        portalVs = VertexShader(portalFile, "VSFull");
+        portalCompositePs = PixelShader(portalFile, "PSComposite");
+        portalCompositeOrangePs = PixelShader(portalFile, "PSCompositeOrange");
+        portalDepthPs = PixelShader(portalFile, "PSClearDepth");
+        portalNearCapPs = PixelShader(portalFile, "PSNearPlaneCap");
+        portalDepthPs = PixelShader(portalFile, "PSClearDepth");
         const auto particleFile=lit.parent_path()/L"Particles.hlsl";
         auto particleCode=Compile(particleFile,"VSMain","vs_5_0");
         Check(device->CreateVertexShader(particleCode->GetBufferPointer(),particleCode->GetBufferSize(),nullptr,&particleVs),"Particle VS");
@@ -538,6 +586,11 @@ struct Renderer {
         Check(device->CreateInputLayout(lightmapElements,4,lightmapCode->GetBufferPointer(),lightmapCode->GetBufferSize(),&lightmapLayout),"Create lightmap layout");
         shadowVs = VertexShader(lit, "VSShadow"); ps = PixelShader(lit, "PSMain");
         shadowPs = PixelShader(lit, "PSShadow");
+        depthVs = VertexShader(lit, "VSDepth"); depthSkinVs = VertexShader(lit, "VSDepthSkinned");
+        depthLightmapVs = VertexShader(lit, "VSDepthLightmapped");
+        occlusionCopyPs = PixelShader(occlusionFile, "PSCopyDepth");
+        occlusionReducePs = PixelShader(occlusionFile, "PSReduceHiZ");
+        occlusionCs = ComputeShader(occlusionFile, "CSTest");
         normalsPs = PixelShader(lit, "PSNormals"); surfacePs = PixelShader(lit, "PSSurfaceEffect");
         aoPs = PixelShader(aoFile, "PSOcclusion"); aoBlurPs = PixelShader(aoFile, "PSBlur");
         depthResolvePs = PixelShader(aoFile, "PSResolveDepth");
@@ -584,6 +637,7 @@ struct Renderer {
         spriteBuffer = ConstantBuffer(sizeof(SpriteGpu)); surfaceBuffer = ConstantBuffer(sizeof(LuoSurfaceEffect));
         particleBuffer = ConstantBuffer(sizeof(ParticleGpu));
         aoBuffer = ConstantBuffer(sizeof(AoGpu));
+        occlusionConstants = ConstantBuffer(sizeof(OcclusionGpu));
         localLightsBuffer = ConstantBuffer(sizeof(LocalLightsGpu));
         skyBuffer = ConstantBuffer(sizeof(SkyGpu));
         environmentBuffer = ConstantBuffer(sizeof(EnvironmentGpu));
@@ -607,6 +661,58 @@ struct Renderer {
         Check(device->CreateDepthStencilState(&d, &depthRead), "Create depth read state");
         d.DepthEnable = FALSE;
         Check(device->CreateDepthStencilState(&d, &noDepth), "Create no-depth state");
+        D3D11_RASTERIZER_DESC markRast{};
+        markRast.FillMode = D3D11_FILL_SOLID;
+        markRast.CullMode = D3D11_CULL_NONE;
+        markRast.DepthClipEnable = TRUE;
+        markRast.DepthBias = -1;
+        markRast.SlopeScaledDepthBias = -1.f;
+        Check(device->CreateRasterizerState(&markRast, &portalMarkRaster), "Create portal mark rasterizer");
+        {
+            D3D11_BUFFER_DESC cbd{};
+            cbd.Usage = D3D11_USAGE_DEFAULT;
+            cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+            cbd.ByteWidth = sizeof(LuoMat4) + sizeof(LuoVec4) * 4;
+            Check(device->CreateBuffer(&cbd, nullptr, &portalCapBuffer), "Create portal cap constant buffer");
+        }
+        for (int p = 0; p < 2; ++p) {
+            UINT8 bit = p == 0 ? 4 : 8;
+            D3D11_DEPTH_STENCIL_DESC mark{};
+            mark.DepthEnable = TRUE; mark.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+            mark.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+            mark.StencilEnable = TRUE; mark.StencilReadMask = 12; mark.StencilWriteMask = bit;
+            mark.FrontFace.StencilFailOp = D3D11_STENCIL_OP_KEEP;
+            mark.FrontFace.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
+            mark.FrontFace.StencilPassOp = D3D11_STENCIL_OP_REPLACE;
+            mark.FrontFace.StencilFunc = D3D11_COMPARISON_ALWAYS;
+            mark.BackFace = mark.FrontFace;
+            Check(device->CreateDepthStencilState(&mark, &portalMark[p]), "Create portal stencil mark");
+
+            D3D11_DEPTH_STENCIL_DESC cap = mark;
+            cap.DepthEnable = FALSE;
+            cap.DepthFunc = D3D11_COMPARISON_ALWAYS;
+            Check(device->CreateDepthStencilState(&cap, &portalNearCap[p]), "Create portal near-cap stencil");
+
+            D3D11_DEPTH_STENCIL_DESC clr{};
+            clr.DepthEnable = TRUE; clr.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+            clr.DepthFunc = D3D11_COMPARISON_ALWAYS;
+            clr.StencilEnable = TRUE; clr.StencilReadMask = bit; clr.StencilWriteMask = 0;
+            clr.FrontFace.StencilFailOp = D3D11_STENCIL_OP_KEEP;
+            clr.FrontFace.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
+            clr.FrontFace.StencilPassOp = D3D11_STENCIL_OP_KEEP;
+            clr.FrontFace.StencilFunc = D3D11_COMPARISON_EQUAL;
+            clr.BackFace = clr.FrontFace;
+            Check(device->CreateDepthStencilState(&clr, &portalDepthClear[p]), "Create portal depth clear");
+            Check(device->CreateDepthStencilState(&clr, &portalDepthRestore[p]), "Create portal depth restore");
+
+            D3D11_DEPTH_STENCIL_DESC test = clr;
+            test.DepthEnable = FALSE;
+            test.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+            Check(device->CreateDepthStencilState(&test, &portalTest[p]), "Create portal stencil test");
+        }
+        D3D11_BLEND_DESC blendOff{};
+        blendOff.RenderTarget[0].RenderTargetWriteMask = 0;
+        Check(device->CreateBlendState(&blendOff, &noColor), "Create portal mark blend");
         d.DepthEnable = TRUE; d.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL; d.DepthFunc = D3D11_COMPARISON_ALWAYS;
         Check(device->CreateDepthStencilState(&d, &depthAlways), "Create depth resolve state");
         D3D11_BLEND_DESC b{}; auto& rt = b.RenderTarget[0]; rt.BlendEnable = TRUE;
@@ -679,7 +785,7 @@ struct Renderer {
     void Resize(int w, int h) {
         Idle(); if (!SizeOk(w, h)) Fail("Invalid resize dimensions");
         if (back.width == UINT(w) && back.height == UINT(h)) return;
-        Unbind(); temporalHistories.erase(0); gbuffers.erase(0); context->Flush(); back = {};
+        Unbind(); temporalHistories.erase(0); gbuffers.erase(0); occlusionHistories.erase(0); context->Flush(); back = {};
         HRESULT hr = swap->ResizeBuffers(0, UINT(w), UINT(h), DXGI_FORMAT_UNKNOWN, 0);
         if (FAILED(hr)) {
             DXGI_SWAP_CHAIN_DESC d{};
@@ -1029,6 +1135,240 @@ struct Renderer {
         }
         BindMaterial(d.material, shadowPass, lightmap); context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
     }
+    void DrawDepth(const RenderDraw& d) {
+        BindMesh(d, false, &d.lightmap);
+        bool skinned = MeshFor(d.mesh).boneCount != 0;
+        context->VSSetShader(skinned ? depthSkinVs.Get() : MeshFor(d.mesh).lightmapped ? depthLightmapVs.Get() : depthVs.Get(), nullptr, 0);
+        context->PSSetShader((d.material.flags & AlphaClip) ? shadowPs.Get() : nullptr, nullptr, 0);
+        BindMaterial(d.material, false, &d.lightmap); context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
+    }
+    bool OpaqueOccluder(const RenderDraw& d) const {
+        return !(d.material.flags & ScreenTexture) && (!(d.material.flags & Transparent) || (d.material.flags & AlphaClip));
+    }
+    bool DrawIsVisible(size_t i) const { return i < drawVisible.size() && drawVisible[i]; }
+    void WorldBounds(const RenderDraw& d, LuoVec3& lo, LuoVec3& hi) {
+        const auto& mesh = MeshFor(d.mesh); const auto world = Matrix(d.world);
+        XMVECTOR mn = XMVectorReplicate(FLT_MAX), mx = XMVectorReplicate(-FLT_MAX);
+        for (int i = 0; i < 8; ++i) {
+            XMVECTOR p = XMVectorSet((i&1) ? mesh.max.x : mesh.min.x,
+                (i&2) ? mesh.max.y : mesh.min.y, (i&4) ? mesh.max.z : mesh.min.z, 1);
+            p = XMVector3TransformCoord(p, world); mn = XMVectorMin(mn, p); mx = XMVectorMax(mx, p);
+        }
+        lo = StoreVector(mn); hi = StoreVector(mx);
+    }
+    bool FrustumVisible(LuoVec3 lo, LuoVec3 hi) const {
+        const float* m = frame.viewProjection.m;
+        const float planes[6][4] = {
+            { m[0]+m[3], m[4]+m[7], m[8]+m[11], m[12]+m[15] },
+            { m[3]-m[0], m[7]-m[4], m[11]-m[8], m[15]-m[12] },
+            { m[1]+m[3], m[5]+m[7], m[9]+m[11], m[13]+m[15] },
+            { m[3]-m[1], m[7]-m[5], m[11]-m[9], m[15]-m[13] },
+            { m[2], m[6], m[10], m[14] },
+            { m[3]-m[2], m[7]-m[6], m[11]-m[10], m[15]-m[14] }
+        };
+        for (const auto& p : planes) {
+            float x = p[0] >= 0 ? hi.x : lo.x, y = p[1] >= 0 ? hi.y : lo.y, z = p[2] >= 0 ? hi.z : lo.z;
+            if (p[0]*x + p[1]*y + p[2]*z + p[3] < 0) return false;
+        }
+        return true;
+    }
+    UINT HiZMipCount(UINT w, UINT h) const {
+        UINT mips = 1;
+        while (w > 1 || h > 1) { w = std::max(1u, w / 2); h = std::max(1u, h / 2); ++mips; }
+        return mips;
+    }
+    HiZPyramid MakeHiZ(UINT w, UINT h) {
+        HiZPyramid z; z.width = w; z.height = h; z.mips = HiZMipCount(w, h);
+        D3D11_TEXTURE2D_DESC d{}; d.Width = w; d.Height = h; d.MipLevels = z.mips; d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R32_FLOAT; d.SampleDesc.Count = 1; d.Usage = D3D11_USAGE_DEFAULT;
+        d.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        Check(device->CreateTexture2D(&d, nullptr, &z.texture), "Create HiZ texture");
+        Check(device->CreateShaderResourceView(z.texture.Get(), nullptr, &z.srv), "Create HiZ SRV");
+        z.rtvs.resize(z.mips); z.mipSrvs.resize(z.mips);
+        for (UINT i = 0; i < z.mips; ++i) {
+            D3D11_RENDER_TARGET_VIEW_DESC r{}; r.Format = d.Format; r.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D; r.Texture2D.MipSlice = i;
+            Check(device->CreateRenderTargetView(z.texture.Get(), &r, &z.rtvs[i]), "Create HiZ RTV");
+            D3D11_SHADER_RESOURCE_VIEW_DESC s{}; s.Format = d.Format; s.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+            s.Texture2D.MostDetailedMip = i; s.Texture2D.MipLevels = 1;
+            Check(device->CreateShaderResourceView(z.texture.Get(), &s, &z.mipSrvs[i]), "Create HiZ mip SRV");
+        }
+        return z;
+    }
+    OcclusionHistory& EnsureOcclusion(uint32_t target, UINT w, UINT h) {
+        auto& history = occlusionHistories[target];
+        if (history.hiz.width == w && history.hiz.height == h && history.hiz.texture) return history;
+        Unbind(); OcclusionHistory next; next.hiz = MakeHiZ(w, h); next.depth = MakeDepth(w, h, false);
+        history = std::move(next); return history;
+    }
+    void EnsureOcclusionCapacity(UINT count) {
+        if (count <= occlusionCapacity && occlusionItems) return;
+        UINT cap = std::max(64u, occlusionCapacity);
+        while (cap < count) cap *= 2;
+        occlusionItems.Reset(); occlusionItemsSrv.Reset(); occlusionVisible.Reset(); occlusionVisibleUav.Reset(); occlusionStaging.Reset();
+        D3D11_BUFFER_DESC d{}; d.ByteWidth = cap * sizeof(OcclusionItem); d.Usage = D3D11_USAGE_DYNAMIC;
+        d.BindFlags = D3D11_BIND_SHADER_RESOURCE; d.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        d.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED; d.StructureByteStride = sizeof(OcclusionItem);
+        Check(device->CreateBuffer(&d, nullptr, &occlusionItems), "Create occlusion items");
+        D3D11_SHADER_RESOURCE_VIEW_DESC s{}; s.Format = DXGI_FORMAT_UNKNOWN; s.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+        s.Buffer.NumElements = cap;
+        Check(device->CreateShaderResourceView(occlusionItems.Get(), &s, &occlusionItemsSrv), "Create occlusion items SRV");
+        d.Usage = D3D11_USAGE_DEFAULT; d.BindFlags = D3D11_BIND_UNORDERED_ACCESS; d.CPUAccessFlags = 0;
+        d.ByteWidth = cap * sizeof(uint32_t); d.StructureByteStride = sizeof(uint32_t);
+        Check(device->CreateBuffer(&d, nullptr, &occlusionVisible), "Create occlusion visibility");
+        D3D11_UNORDERED_ACCESS_VIEW_DESC u{}; u.Format = DXGI_FORMAT_UNKNOWN; u.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+        u.Buffer.NumElements = cap;
+        Check(device->CreateUnorderedAccessView(occlusionVisible.Get(), &u, &occlusionVisibleUav), "Create occlusion visibility UAV");
+        d.Usage = D3D11_USAGE_STAGING; d.BindFlags = 0; d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        Check(device->CreateBuffer(&d, nullptr, &occlusionStaging), "Create occlusion staging");
+        occlusionCapacity = cap;
+    }
+    void BuildHiZ(OcclusionHistory& history) {
+        Unbind();
+        Viewport(history.hiz.width, history.hiz.height);
+        ID3D11RenderTargetView* mip0 = history.hiz.rtvs[0].Get();
+        context->OMSetRenderTargets(1, &mip0, nullptr);
+        Fullscreen(postVs.Get(), occlusionCopyPs.Get());
+        context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+        ID3D11ShaderResourceView* depth = history.depth.srv.Get();
+        context->PSSetShaderResources(0, 1, &depth); context->Draw(3, 0);
+        UINT w = history.hiz.width, h = history.hiz.height;
+        for (UINT mip = 1; mip < history.hiz.mips; ++mip) {
+            Unbind();
+            w = std::max(1u, w / 2); h = std::max(1u, h / 2); Viewport(w, h);
+            ID3D11RenderTargetView* rtv = history.hiz.rtvs[mip].Get();
+            context->OMSetRenderTargets(1, &rtv, nullptr);
+            Fullscreen(postVs.Get(), occlusionReducePs.Get());
+            context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+            ID3D11ShaderResourceView* src = history.hiz.mipSrvs[mip - 1].Get();
+            context->PSSetShaderResources(0, 1, &src); context->Draw(3, 0);
+        }
+        Unbind();
+    }
+    void TestOcclusion(const HiZPyramid& hiz, const LuoMat4& viewProjection, const std::vector<OcclusionItem>& items, std::vector<uint8_t>& visible) {
+        visible.assign(items.size(), 1);
+        if (items.empty()) return;
+        EnsureOcclusionCapacity(UINT(items.size()));
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        Check(context->Map(occlusionItems.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "Map occlusion items");
+        std::memcpy(mapped.pData, items.data(), items.size() * sizeof(OcclusionItem));
+        context->Unmap(occlusionItems.Get(), 0);
+        OcclusionGpu gpu{}; gpu.viewProjection = viewProjection; gpu.count = UINT(items.size());
+        gpu.mipCount = hiz.mips; gpu.width = hiz.width; gpu.height = hiz.height;
+        context->UpdateSubresource(occlusionConstants.Get(), 0, nullptr, &gpu, 0, 0);
+        Unbind();
+        ID3D11Buffer* cb = occlusionConstants.Get(); context->CSSetConstantBuffers(0, 1, &cb);
+        ID3D11ShaderResourceView* srvs[] = { nullptr, hiz.srv.Get(), occlusionItemsSrv.Get() };
+        context->CSSetShaderResources(0, 3, srvs);
+        ID3D11UnorderedAccessView* uav = occlusionVisibleUav.Get();
+        context->CSSetUnorderedAccessViews(0, 1, &uav, nullptr);
+        context->CSSetShader(occlusionCs.Get(), nullptr, 0);
+        context->Dispatch((UINT(items.size()) + 63) / 64, 1, 1);
+        ID3D11UnorderedAccessView* noUav = nullptr; ID3D11ShaderResourceView* empty[3]{};
+        context->CSSetUnorderedAccessViews(0, 1, &noUav, nullptr);
+        context->CSSetShaderResources(0, 3, empty); context->CSSetShader(nullptr, nullptr, 0);
+        context->CopyResource(occlusionStaging.Get(), occlusionVisible.Get());
+        Check(context->Map(occlusionStaging.Get(), 0, D3D11_MAP_READ, 0, &mapped), "Map occlusion visibility");
+        const auto* flags = static_cast<const uint32_t*>(mapped.pData);
+        for (size_t i = 0; i < items.size(); ++i) visible[i] = flags[i] ? 1 : 0;
+        context->Unmap(occlusionStaging.Get(), 0);
+    }
+    void DepthPrepass(OcclusionHistory& history, const std::vector<size_t>& indices, bool clear) {
+        Unbind();
+        context->OMSetRenderTargets(0, nullptr, history.depth.dsv.Get());
+        Viewport(history.hiz.width, history.hiz.height);
+        if (clear) context->ClearDepthStencilView(history.depth.dsv.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1, 0);
+        context->OMSetDepthStencilState(depthWrite.Get(), 0); context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+        SetFrame(frame, StoreMatrix(XMMatrixIdentity()), false, clipPlane);
+        for (size_t i : indices) DrawDepth(draws[i]);
+        Unbind();
+    }
+    void BuildVisibility(uint32_t targetId, UINT width, UINT height) {
+        drawVisible.assign(draws.size(), 0);
+        std::vector<size_t> opaque, transparent;
+        std::vector<OcclusionItem> opaqueItems, transparentItems;
+        for (size_t i = 0; i < draws.size(); ++i) {
+            const auto& d = draws[i];
+            if (d.material.flags & ScreenTexture) { drawVisible[i] = 1; continue; }
+            LuoVec3 lo{}, hi{}; WorldBounds(d, lo, hi);
+            if (!FrustumVisible(lo, hi)) continue;
+            OcclusionItem item{ lo, 0, hi, 0 };
+            if (OpaqueOccluder(d)) { opaque.push_back(i); opaqueItems.push_back(item); }
+            else { transparent.push_back(i); transparentItems.push_back(item); }
+        }
+        auto& history = EnsureOcclusion(targetId, width, height);
+        float dx = frame.cameraPosition.x - history.camera.x, dy = frame.cameraPosition.y - history.camera.y, dz = frame.cameraPosition.z - history.camera.z;
+        if (history.valid && dx * dx + dy * dy + dz * dz > 4.f) history.valid = false;
+        std::vector<size_t> early = opaque, late;
+        if (history.valid && !opaque.empty()) {
+            std::vector<uint8_t> phase1;
+            TestOcclusion(history.hiz, history.viewProjection, opaqueItems, phase1);
+            early.clear();
+            for (size_t n = 0; n < opaque.size(); ++n) {
+                if (phase1[n]) early.push_back(opaque[n]);
+                else late.push_back(n);
+            }
+        }
+        if (!early.empty() || !opaque.empty()) {
+            DepthPrepass(history, early, true);
+            BuildHiZ(history);
+            if (!late.empty()) {
+                std::vector<OcclusionItem> lateItems; lateItems.reserve(late.size());
+                for (size_t n : late) lateItems.push_back(opaqueItems[n]);
+                std::vector<uint8_t> phase2;
+                TestOcclusion(history.hiz, frame.viewProjection, lateItems, phase2);
+                std::vector<size_t> recovered;
+                for (size_t n = 0; n < late.size(); ++n) if (phase2[n]) recovered.push_back(opaque[late[n]]);
+                if (!recovered.empty()) { DepthPrepass(history, recovered, false); BuildHiZ(history); }
+                early.insert(early.end(), recovered.begin(), recovered.end());
+            }
+            for (size_t i : early) drawVisible[i] = 1;
+        } else if (history.depth.dsv) {
+            Unbind();
+            context->ClearDepthStencilView(history.depth.dsv.Get(), D3D11_CLEAR_DEPTH, 1, 0);
+            BuildHiZ(history);
+        }
+        if (!transparent.empty()) {
+            if (opaque.empty() && !history.valid) for (size_t i : transparent) drawVisible[i] = 1;
+            else {
+                std::vector<uint8_t> shown;
+                TestOcclusion(history.hiz, frame.viewProjection, transparentItems, shown);
+                for (size_t n = 0; n < transparent.size(); ++n) drawVisible[transparent[n]] = shown[n];
+            }
+        }
+        CullOccludedParticles(history);
+        history.viewProjection = frame.viewProjection; history.camera = frame.cameraPosition; history.valid = true;
+    }
+    float ParticleRadius(const LuoParticle& p) const {
+        return .5f * std::sqrt(p.sizeX * p.sizeX + p.sizeY * p.sizeY) + .02f;
+    }
+    bool ParticleInView(const LuoParticle& p) const {
+        float radius = ParticleRadius(p);
+        LuoVec3 lo{ p.position.x - radius, p.position.y - radius, p.position.z - radius };
+        LuoVec3 hi{ p.position.x + radius, p.position.y + radius, p.position.z + radius };
+        if (!FrustumVisible(lo, hi)) return false;
+        float plane = clipPlane.x * clipPlane.x + clipPlane.y * clipPlane.y + clipPlane.z * clipPlane.z;
+        if (plane > 1e-12f) {
+            float d = clipPlane.x * p.position.x + clipPlane.y * p.position.y + clipPlane.z * p.position.z + clipPlane.w;
+            if (d + radius < 0) return false;
+        }
+        return true;
+    }
+    void CullOccludedParticles(OcclusionHistory& history) {
+        if (particles.empty() || !history.hiz.srv) return;
+        std::vector<OcclusionItem> items; items.reserve(particles.size());
+        for (const auto& q : particles) {
+            float radius = ParticleRadius(q.particle);
+            items.push_back({
+                { q.particle.position.x - radius, q.particle.position.y - radius, q.particle.position.z - radius }, 0,
+                { q.particle.position.x + radius, q.particle.position.y + radius, q.particle.position.z + radius }, 0
+            });
+        }
+        std::vector<uint8_t> shown;
+        TestOcclusion(history.hiz, frame.viewProjection, items, shown);
+        std::vector<QueuedParticle> kept; kept.reserve(particles.size());
+        for (size_t i = 0; i < particles.size(); ++i) if (shown[i]) kept.push_back(particles[i]);
+        particles.swap(kept);
+    }
 
     LuoMat4 ShadowMatrix(bool& enabled) {
         enabled = false;
@@ -1078,6 +1418,139 @@ struct Renderer {
         for (const auto& d : draws)
             if (!(d.material.flags & (LUO_RENDER_NO_SHADOW | ScreenTexture)) && (!(d.material.flags & Transparent) || (d.material.flags & AlphaClip))) DrawMesh(d, true);
         Unbind();
+    }
+    struct PortalNearCapGpu {
+        LuoMat4 invViewProjection;
+        LuoVec4 portalCenter; // xyz = center, w = offset
+        LuoVec4 portalNormal; // xyz = normal, w = clampToAperture
+        LuoVec4 portalRight;  // xyz = unit right, w = halfWidth
+        LuoVec4 portalUp;     // xyz = unit up, w = halfHeight
+    };
+    bool BuildPortalNearCapParams(const LuoDraw& d, PortalNearCapGpu& out) {
+        const auto& m = MeshFor(d.mesh);
+        XMMATRIX world = Matrix(d.world);
+        XMVECTOR det;
+        XMMATRIX inv = XMMatrixInverse(&det, world);
+        if (std::abs(XMVectorGetX(det)) < 1e-12f) return false;
+        XMVECTOR camWorld = Vector(frame.cameraPosition);
+        XMVECTOR camLocal = XMVector3TransformCoord(camWorld, inv);
+        XMVECTOR clamped = XMVectorClamp(camLocal, Vector(m.min), Vector(m.max));
+        XMVECTOR closestWorld = XMVector3TransformCoord(clamped, world);
+        float dist = XMVectorGetX(XMVector3Length(camWorld - closestWorld));
+        if (dist > 0.35f) return false;
+
+        XMVECTOR center = XMVector3TransformCoord((Vector(m.min) + Vector(m.max)) * 0.5f, world);
+        XMVECTOR rightVec = XMVector3TransformNormal(XMVectorSet(1, 0, 0, 0), world);
+        XMVECTOR upVec = XMVector3TransformNormal(XMVectorSet(0, 1, 0, 0), world);
+        XMVECTOR normalVec = XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world));
+        float halfW = (m.max.x - m.min.x) * 0.5f * XMVectorGetX(XMVector3Length(rightVec)) + 0.04f;
+        float halfH = (m.max.y - m.min.y) * 0.5f * XMVectorGetX(XMVector3Length(upVec)) + 0.04f;
+        rightVec = XMVector3Normalize(rightVec);
+        upVec = XMVector3Normalize(upVec);
+
+        float camSideDist = XMVectorGetX(XMVector3Dot(normalVec, camWorld - center));
+        if (camSideDist < -0.05f) return false;
+        // Exact Unity RecursivePortalCamera.cs:1154-1157 decal offset clamp + bias.
+        float offset = std::clamp(camSideDist, 0.02f / 52.493438f, 0.251f / 52.493438f) + (0.04f / 52.493438f);
+
+        XMVECTOR vpDet;
+        XMMATRIX invVp = XMMatrixInverse(&vpDet, Matrix(frame.viewProjection));
+        if (std::abs(XMVectorGetX(vpDet)) < 1e-12f) return false;
+        out.invViewProjection = StoreMatrix(invVp);
+        XMFLOAT3 c{}, n{}, r{}, u{};
+        XMStoreFloat3(&c, center); XMStoreFloat3(&n, normalVec);
+        XMStoreFloat3(&r, rightVec); XMStoreFloat3(&u, upVec);
+        out.portalCenter = { c.x, c.y, c.z, offset };
+        out.portalNormal = { n.x, n.y, n.z, dist < 0.05f ? 0.f : 1.f };
+        out.portalRight = { r.x, r.y, r.z, halfW };
+        out.portalUp = { u.x, u.y, u.z, halfH };
+        return true;
+    }
+    void PortalPass(ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light) {
+        std::vector<size_t> portalIndices;
+        for (size_t i = 0; i < draws.size(); ++i)
+            if (DrawIsVisible(i) && (draws[i].material.flags & ScreenTexture)) portalIndices.push_back(i);
+        if (portalIndices.empty()) return;
+        // Match Unity GetPortalRenderOrder: sort far-to-near so nearer portal renders cleanly over farther.
+        std::sort(portalIndices.begin(), portalIndices.end(), [&](size_t a, size_t b) {
+            return Distance(draws[a]) > Distance(draws[b]);
+        });
+        context->ClearDepthStencilView(depth, D3D11_CLEAR_STENCIL, 0, 0);
+        context->OMSetRenderTargets(1, &color, depth);
+        SetFrame(frame, light, shadows, clipPlane, aoReady);
+        // Step 1: Mark each portal aperture (Pass 0 with Offset -1,-1) + near-plane anti-flicker cap (Pass 4) into independent stencil bits (4 / 8).
+        for (size_t k = 0; k < portalIndices.size(); ++k) {
+            int slot = int(k & 1);
+            UINT ref = slot == 0 ? 4 : 8;
+            const auto& d = draws[portalIndices[k]];
+            BindMesh(d, false, nullptr);
+            context->RSSetState(portalMarkRaster.Get());
+            context->VSSetShader(vs.Get(), nullptr, 0);
+            context->PSSetShader(nullptr, nullptr, 0);
+            context->OMSetDepthStencilState(portalMark[slot].Get(), ref);
+            context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+            context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
+            PortalNearCapGpu capGpu{};
+            if (BuildPortalNearCapParams(d, capGpu)) {
+                context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &capGpu, 0, 0);
+                ID3D11Buffer* cb = portalCapBuffer.Get();
+                context->PSSetConstantBuffers(0, 1, &cb);
+                Fullscreen(portalVs.Get(), portalNearCapPs.Get());
+                context->OMSetRenderTargets(1, &color, depth);
+                context->OMSetDepthStencilState(portalNearCap[slot].Get(), ref);
+                context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+                context->Draw(3, 0);
+                SetFrame(frame, light, shadows, clipPlane, aoReady);
+            }
+        }
+        // Step 2: Clear depth inside masked portal apertures (Pass 2) before compositing remote views.
+        for (size_t k = 0; k < portalIndices.size(); ++k) {
+            int slot = int(k & 1);
+            UINT ref = slot == 0 ? 4 : 8;
+            Fullscreen(portalVs.Get(), portalDepthPs.Get());
+            context->OMSetRenderTargets(1, &color, depth);
+            context->OMSetDepthStencilState(portalDepthClear[slot].Get(), ref);
+            context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+            context->Draw(3, 0);
+        }
+        // Step 3: Composite each portal's recursive render target where its stencil bit is set (Pass 1).
+        // Flag 128 marks the most recently placed portal as orange (Unity _OverlapColor).
+        bool overlapOrange = false;
+        for (size_t k = 0; k < portalIndices.size(); ++k)
+            if (draws[portalIndices[k]].material.flags & PortalOrangeOverlap) { overlapOrange = true; break; }
+        ID3D11PixelShader* compositeShader =
+            overlapOrange ? portalCompositeOrangePs.Get() : portalCompositePs.Get();
+        for (size_t k = 0; k < portalIndices.size(); ++k) {
+            int slot = int(k & 1);
+            UINT ref = slot == 0 ? 4 : 8;
+            ID3D11ShaderResourceView* view = ImageView(draws[portalIndices[k]].material.baseTexture);
+            context->PSSetShaderResources(0, 1, &view);
+            ID3D11SamplerState* sampler = clampSampler.Get();
+            context->PSSetSamplers(0, 1, &sampler);
+            Fullscreen(portalVs.Get(), compositeShader);
+            context->OMSetRenderTargets(1, &color, depth);
+            context->OMSetDepthStencilState(portalTest[slot].Get(), ref);
+            context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+            context->Draw(3, 0);
+            Unbind();
+        }
+        // Step 4: Restore aperture plane depth (Pass 3) so overlays/transparents depth-test against the portal plane.
+        context->OMSetRenderTargets(1, &color, depth);
+        SetFrame(frame, light, shadows, clipPlane, aoReady);
+        for (size_t k = 0; k < portalIndices.size(); ++k) {
+            int slot = int(k & 1);
+            UINT ref = slot == 0 ? 4 : 8;
+            const auto& d = draws[portalIndices[k]];
+            BindMesh(d, false, nullptr);
+            context->VSSetShader(vs.Get(), nullptr, 0);
+            context->PSSetShader(nullptr, nullptr, 0);
+            context->OMSetDepthStencilState(portalDepthRestore[slot].Get(), ref);
+            context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+            context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
+        }
+        context->OMSetRenderTargets(1, &color, depth);
+        context->OMSetDepthStencilState(depthRead.Get(), 0);
+        context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
     }
     void Fullscreen(ID3D11VertexShader* vertex, ID3D11PixelShader* pixel) {
         context->IASetInputLayout(nullptr); context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -1157,6 +1630,13 @@ struct Renderer {
         ID3D11SamplerState* sampler = clampSampler.Get(); context->PSSetSamplers(0, 1, &sampler);
         ID3D11Buffer* cb = decalBuffer.Get(); context->PSSetConstantBuffers(0, 1, &cb);
         for (const auto& decal : decals) {
+            XMVECTOR lo = XMVectorReplicate(FLT_MAX), hi = XMVectorReplicate(-FLT_MAX);
+            XMMATRIX localToWorld = XMMatrixInverse(nullptr, Matrix(decal.worldToLocal));
+            for (int i = 0; i < 8; ++i) {
+                XMVECTOR p = XMVectorSet((i&1) ? .5f : -.5f, (i&2) ? .5f : -.5f, (i&4) ? .5f : -.5f, 1);
+                p = XMVector3TransformCoord(p, localToWorld); lo = XMVectorMin(lo, p); hi = XMVectorMax(hi, p);
+            }
+            if (!FrustumVisible(StoreVector(lo), StoreVector(hi))) continue;
             DecalGpu g{}; g.inverseViewProjection = inv; g.worldToLocal = decal.worldToLocal;
             g.color = decal.color; g.hasTexture = decal.texture ? 1 : 0;
             context->UpdateSubresource(decalBuffer.Get(), 0, nullptr, &g, 0, 0);
@@ -1181,8 +1661,8 @@ struct Renderer {
         context->ClearDepthStencilView(aoDepth.dsv.Get(),D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL,1,0);
         context->OMSetDepthStencilState(depthWrite.Get(),0); context->OMSetBlendState(nullptr,nullptr,0xffffffff);
         SetFrame(frame,light,false,clipPlane);
-        for (const auto& d : draws)
-            if (!(d.material.flags & Transparent) || (d.material.flags & AlphaClip)) DrawMesh(d,false,true);
+        for (size_t i = 0; i < draws.size(); ++i)
+            if (DrawIsVisible(i) && (!(draws[i].material.flags & Transparent) || (draws[i].material.flags & AlphaClip))) DrawMesh(draws[i],false,true);
         auto run = [&](ColorBuffer& output, ID3D11PixelShader* shader, ID3D11ShaderResourceView* source, float dx, float dy) {
             Unbind(); ID3D11RenderTargetView* rtv = output.rtv.Get();
             context->OMSetRenderTargets(1,&rtv,nullptr); Viewport(target.width,target.height);
@@ -1511,6 +1991,7 @@ struct Renderer {
             }
         }
         aoReady = false;
+        BuildVisibility(frame.target, target.width, target.height);
         bool shadows; LuoMat4 light = ShadowMatrix(shadows);
         if (shadows) ShadowPass(light);
         AmbientPass(target,light);
@@ -1555,7 +2036,10 @@ struct Renderer {
         struct TransparentItem { const RenderDraw* mesh; const QueuedParticle* particle; float depth; };
         std::vector<TransparentItem> transparent;
         transparent.reserve(draws.size()+particles.size());
-        for (const auto& d : draws) {
+        for (size_t i = 0; i < draws.size(); ++i) {
+            if (!DrawIsVisible(i)) continue;
+            const auto& d = draws[i];
+            if (d.material.flags & ScreenTexture) continue;
             if ((d.material.flags & Transparent) && !(d.material.flags & AlphaClip)) transparent.push_back({&d,nullptr,Distance(d)});
             else if(temporal) DrawTemporal(d,*temporal);
             else DrawGBuffer(d);
@@ -1615,6 +2099,7 @@ struct Renderer {
             context->OMSetRenderTargets(1,&color,depth); context->OMSetDepthStencilState(depthRead.Get(),0);
             SetFrame(frame,light,shadows,clipPlane,aoReady);
         }
+        PortalPass(color, depth, shadows, light);
         if (!overlays.empty()) {
             context->ClearDepthStencilView(depth,D3D11_CLEAR_DEPTH,1,0);
             const auto identity = StoreMatrix(XMMatrixIdentity());
@@ -1639,8 +2124,9 @@ struct Renderer {
         if (postEnabled || fxaaEnabled || smaaEnabled || temporalActive || ditheringEnabled || multisample) PostPass(target,temporal,output);
         if(temporal) {
             std::unordered_map<uint32_t,TemporalObject> current;
-            for(const auto& d:draws) {
-                if(!d.trackingId || ((d.material.flags&Transparent) && !(d.material.flags&AlphaClip))) continue;
+            for(size_t i=0;i<draws.size();++i) {
+                const auto& d=draws[i];
+                if(!DrawIsVisible(i) || !d.trackingId || ((d.material.flags&Transparent) && !(d.material.flags&AlphaClip))) continue;
                 auto& mesh=MeshFor(d.mesh);
                 current.emplace(d.trackingId,TemporalObject{d.world,d.mesh,mesh.pose});
             }
@@ -1754,7 +2240,7 @@ uint32_t LUO_CALL LuoRendererCreateTarget(void* renderer, int32_t width, int32_t
     return Safe<uint32_t>(0,[&] { return Get(renderer).CreateTarget(width,height); });
 }
 void LUO_CALL LuoRendererDestroyTarget(void* renderer, uint32_t target) {
-    Safe<int>(0,[&] { auto& r = Get(renderer); r.Idle(); if (!r.targets.erase(target)) Fail("Unknown target handle"); r.temporalHistories.erase(target); r.gbuffers.erase(target);
+    Safe<int>(0,[&] { auto& r = Get(renderer); r.Idle(); if (!r.targets.erase(target)) Fail("Unknown target handle"); r.temporalHistories.erase(target); r.gbuffers.erase(target); r.occlusionHistories.erase(target);
         if (r.hasCameraBackground && r.cameraBackground.texture==target) { r.hasCameraBackground=false; r.cameraBackground={}; } return 1; });
 }
 int32_t LUO_CALL LuoRendererBegin(void* renderer, const LuoFrame* frame) {
@@ -1812,6 +2298,7 @@ int32_t LUO_CALL LuoRendererDrawParticles(void* renderer,const LuoParticle* part
                 p.sizeX<=0 || p.sizeY<=0 || !Finite(p.color) || !Finite(p.uv) ||
                 p.color.x<0 || p.color.y<0 || p.color.z<0 || p.color.w<0 || p.color.w>1 ||
                 (texture && (p.uv.z==0 || p.uv.w==0))) Fail("Invalid particle");
+            if (!r.ParticleInView(p)) continue;
             next.push_back({p,right,up,texture,blend,r.ParticleDepth(p.position)});
         }
         r.particles.insert(r.particles.end(),next.begin(),next.end()); return 1;

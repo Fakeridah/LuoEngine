@@ -38,6 +38,8 @@ internal static class Program
     {
         bool verify = args.Contains("--verify");
         bool renderCheck = args.Contains("--render-check");
+        int captureIndex = Array.IndexOf(args, "--capture");
+        string? capturePath = captureIndex >= 0 && captureIndex + 1 < args.Length ? args[captureIndex + 1] : null;
         bool launcherRequested = args.Contains("--launcher");
         bool fromLauncher = args.Contains("--from-launcher");
         try
@@ -47,7 +49,11 @@ internal static class Program
             {
                 if (args[i] == "--project") project = ++i < args.Length ? args[i] : throw new ArgumentException("--project requires a path");
                 else if (args[i] == "--level") level = ++i < args.Length ? args[i] : throw new ArgumentException("--level requires an ID");
-                else if (args[i] == "--verify" || args[i] == "--render-check" || args[i] == "--from-launcher" || args[i] == "--launcher") { }
+                else if (args[i] == "--capture") { if (++i >= args.Length) throw new ArgumentException("--capture requires a path"); }
+                else if (args[i] == "--verify" || args[i] == "--render-check" ||
+                         args[i] == "--from-launcher" || args[i] == "--launcher" ||
+                         args[i] == "--no-ring" || args[i] == "--shoot-portals" ||
+                         args[i] == "--walk-portal") { }
                 else if (args[i] == "--dump-proc") { if (++i >= args.Length) throw new ArgumentException("--dump-proc requires level id"); }
                 else if (args[i].EndsWith(".luoproject", StringComparison.OrdinalIgnoreCase)) project = args[i];
                 else throw new ArgumentException("Unknown argument: " + args[i]);
@@ -67,6 +73,16 @@ internal static class Program
                 if (project == null) throw new ArgumentException("--render-check requires --project");
                 ApplicationConfiguration.Initialize();
                 RenderCheck.Run(ProjectFile.Open(project), level, new MemorySaves());
+                return 0;
+            }
+            if (capturePath != null)
+            {
+                if (project == null) throw new ArgumentException("--capture requires --project");
+                ApplicationConfiguration.Initialize();
+                RenderCheck.Capture(ProjectFile.Open(project), level, new MemorySaves(), capturePath,
+                    weaponRing: !args.Contains("--no-ring"),
+                    shootPortals: args.Contains("--shoot-portals"),
+                    walkPortal: args.Contains("--walk-portal"));
                 return 0;
             }
             if (verify)

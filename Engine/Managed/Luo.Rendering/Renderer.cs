@@ -567,9 +567,11 @@ public sealed partial class Renderer : IDisposable
             preserveSpecular = true;
         }
         // Flag 64 is defined in renderer_transparency.h.
+        bool portalOrangeOverlap = obj.Properties.TryGetValue("overlapColor", out var overlapColor) &&
+            string.Equals(overlapColor, "orange", StringComparison.OrdinalIgnoreCase);
         uint flags = (m.Transparent ? 1u : 0u) | (m.AlphaClip ? 2u : 0u) | (m.DoubleSided ? 4u : 0u) |
             (unlit ? 8u : 0u) | ((noShadow || unlit) ? 16u : 0u) | (screenTexture ? 32u : 0u) |
-            (preserveSpecular ? 64u : 0u);
+            (preserveSpecular ? 64u : 0u) | (portalOrangeOverlap ? 128u : 0u);
         return new DrawData
         {
             World = world, NormalMatrix = Matrix4x4.Transpose(inverse), Mesh = Mesh(obj, root),

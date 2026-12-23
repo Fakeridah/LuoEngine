@@ -33,8 +33,21 @@ public sealed class SourcePlayer
     private const uint DefaultRaycastLayers = uint.MaxValue & ~(1u << 2);
     private uint SolidMask => DefaultRaycastLayers & (layerTags?.CollisionMasks[playerLayer] ?? uint.MaxValue);
     private PortalNetwork portals;
+    private uint recentExitPortalId;
+    private Vector3 portalEyeOffsetWorld;
     public PortalNetwork Portals => portals;
-    public void ReplacePortals(PortalNetwork network) => portals = network ?? throw new ArgumentNullException(nameof(network));
+    public Vector3 PortalEyeOffsetWorld => portalEyeOffsetWorld;
+    public Vector3 RenderEyePosition => EyePosition + portalEyeOffsetWorld;
+    // Unity PortablePlayer.PortalEnvironment (m_hPortalEnvironment) used by TryGetPortalViewPose fallback.
+    public uint RecentPortalEnvironmentId => recentExitPortalId;
+    public void ReplacePortals(PortalNetwork network) { portals = network ?? throw new ArgumentNullException(nameof(network)); recentExitPortalId = 0; }
+    public void AdvancePortalEyeOffset(float dt)
+    {
+        if (dt <= 0f) return;
+        if (portalEyeOffsetWorld.LengthSquared() <= 1e-10f) { portalEyeOffsetWorld = Vector3.Zero; return; }
+        // Unity PlayerAiming.cs:186 — Source ExponentialDecay(0.2f, frametime).
+        portalEyeOffsetWorld *= MathF.Exp(-0.69314718f / 0.2f * dt);
+    }
     // D33: portal hull checks use the same Source brush world as movement when
     // it exists; tests without an entity->body map keep the Jolt query world.
     private IHullQuery HullQuery => brushWorld is not null ? brushWorld : physics;
@@ -641,6 +654,7 @@ public sealed class SourcePlayer
         if (Grounded && ordinary.Blocked && ProjectHorizontal(velocity).LengthSquared() > 1e-8f)
             result = TryStep(Feet, velocity, dt, ordinary);
         if (MoveEnabled) result = TraversePortals(Feet, result, dt);
+        AdvancePortalEyeOffset(dt);
         Feet = result.Position;
         RecoverAfterMove();
         velocity = result.Velocity;
@@ -1396,28 +1410,166 @@ public sealed class SourcePlayer
     private SlideResult TraversePortals(Vector3 start, SlideResult result, float dt)
     {
         if (!Portals.Any) return result;
+        float gravityAccel = 800f * UnitPerHu;
         for (int hop = 0; hop < 4; hop++)
         {
-            if (!Portals.TryCross(HullQuery, Center(start, Height), Center(result.Position, Height),
-                Half(Height), out var passage, out var crossing, SolidMask) || passage == null) break;
+            Vector3 half = Half(Height);
+            Vector3 prevCenter = Center(start, Height);
+            Vector3 currCenter = Center(result.Position, Height);
+            if (!Portals.TryCrossPlayer(prevCenter, currCenter, half, Up, ref recentExitPortalId,
+                out var passage, out float crossingFraction) || passage == null) break;
 
             var link = passage.Link;
-            var mappedView = link.MapRotation(ViewRotation);
-            var mappedUp = link.MapDirection(Up);
-            var mappedVelocity = link.MapDirection(result.Velocity);
-            gravitySign = mappedUp.Y < 0 ? -1 : 1;
-            viewRoll = GravityRoll;
+            Vector3 oldEye = result.Position + Up * ((64f - 18f * EyeDuckAmount) * UnitPerHu);
+            Vector3 transformedOldEye = link.MapPoint(oldEye);
+
+            // Unity Portal.cs:4638-4674 + GokzKzTimerMovement.cs:1904-1956, 4460-4585:
+            // Map center, validate/recover exit pose (centerline + 1..100 HU outward search),
+            // or rollback safely to entry side BEFORE mutating view/gravity if exit is blocked.
+            // Unity Portal.cs:5897-5943 ShouldForcePortalCrouch +
+            // GokzKzTimerMovement.cs:1893-1959: a rotated exit or an opening
+            // that only fits the duck hull forces a crouched landing pose.
+            Vector3 standingHalf = new(Radius, StandingHeight * .5f, Radius);
+            Vector3 duckHalf = new(Radius, CrouchingHeight * .5f, Radius);
+            bool forceDuck = !Crouched &&
+                PortalNetwork.ShouldForcePortalCrouch(passage, Up, standingHalf, duckHalf);
+            Vector3 exitHalf = forceDuck ? duckHalf : half;
+            bool exitCrouched = Crouched || forceDuck;
+
+            Vector3 transformedCenter = link.MapPoint(currCenter);
+            Vector3 transformedFeet = transformedCenter - Up * half.Y;
+            if (!TryRecoverPortalExit(passage.Exit.Frame, ref transformedFeet, exitHalf, exitCrouched))
+            {
+                Vector3 rollback = FindSafePortalEntryRollbackPosition(passage.Entry.Frame, start, half);
+                Vector3 blockedVel = result.Velocity;
+                Vector3 entryN = passage.Entry.Frame.Normal;
+                if (entryN.LengthSquared() > 1e-6f)
+                {
+                    entryN = Vector3.Normalize(entryN);
+                    float inward = Vector3.Dot(blockedVel, entryN);
+                    if (inward < 0f) blockedVel -= entryN * inward;
+                }
+                result = new SlideResult(rollback, blockedVel, true);
+                break;
+            }
+            transformedCenter = transformedFeet + Up * half.Y;
+
+            var mappedView = link.MapRotation(CameraRotation);
+            // Unity Portal.cs / GokzKzTimerMovement.cs NEVER flips gravitySign on portal crossing.
             var forward = Vector3.Transform(Vector3.UnitZ, mappedView);
+            var right = Vector3.Transform(Vector3.UnitX, mappedView);
             yaw = MathF.Atan2(forward.X, forward.Z);
-            pitch = MathF.Asin(Math.Clamp(forward.Y * gravitySign, -1, 1));
+            pitch = MathF.Asin(Math.Clamp(forward.Y * gravitySign, -1f, 1f));
+            // Preserve transformed roll (Unity PortablePlayer.ApplyPortalRotation) so camera smoothly unrolls via line 439.
+            var unrolled = Quaternion.CreateFromYawPitchRoll(yaw, -pitch * gravitySign, 0f);
+            var unrolledRight = Vector3.Transform(Vector3.UnitX, unrolled);
+            var unrolledUp = Vector3.Transform(Vector3.UnitY, unrolled);
+            float rawRoll = MathF.Atan2(Vector3.Dot(right, unrolledUp), Vector3.Dot(right, unrolledRight));
+            // Keep roll on the short arc toward GravityRoll (Unity PlayerAiming.cs:99 DeltaAngle).
+            float delta = MathF.IEEERemainder(rawRoll - GravityRoll, MathF.PI * 2f);
+            viewRoll = GravityRoll + delta;
+
+            Vector3 postPortalGravity = Grounded
+                ? Vector3.Zero
+                : -Up * gravityAccel * dt * (1f - crossingFraction);
+            Vector3 mappedVelocity = result.Velocity - postPortalGravity;
+            mappedVelocity = link.MapDirection(mappedVelocity);
+            mappedVelocity += postPortalGravity * 1.008f;
+
+            Vector3 exitForward = passage.Exit.Frame.Normal;
+            if (exitForward.LengthSquared() > 1e-6f)
+            {
+                exitForward = Vector3.Normalize(exitForward);
+                float minExitSpeed = PortalNetwork.GetSourceMinimumPortalableExitSpeed(
+                    passage.Exit.Frame, transformedCenter, half, gravityAccel);
+                float forwardSpeed = Vector3.Dot(mappedVelocity, exitForward);
+                if (forwardSpeed < minExitSpeed)
+                    mappedVelocity += exitForward * (minExitSpeed - forwardSpeed);
+            }
+
+            // Unity GokzKzTimerMovement.cs:1958-1959 ForcePortalCrouch().
+            if (forceDuck)
+            {
+                Crouched = true;
+                DuckAmount = 1f;
+                ducking = false;
+            }
+
+            Vector3 newEye = transformedFeet + Up * ((64f - 18f * EyeDuckAmount) * UnitPerHu);
+            portalEyeOffsetWorld = transformedOldEye - newEye;
+            recentExitPortalId = passage.Exit.Id;
+
             Grounded = false; GroundBody = 0; haveGroundPose = false;
             OnLadder = false; waterJumpRemaining = 0;
-            start = crossing.ExitPoint + passage.Exit.Frame.Normal * (Skin * 3) - Up * (Height * .5f);
-            dt *= 1 - crossing.Fraction;
+            start = transformedFeet;
+            dt *= 1f - crossingFraction;
             PortalTraversed?.Invoke(passage);
-            result = Slide(start, mappedVelocity, dt);
+            result = new SlideResult(transformedFeet, mappedVelocity, false);
+            if (dt > 1e-5f) result = Slide(start, mappedVelocity, dt);
         }
         return result;
+    }
+
+    // Unity GokzKzTimerMovement.cs:4434-4538 TryRecoverPortalExit.
+    private bool TryRecoverPortalExit(PortalFrame exitFrame, ref Vector3 feet, Vector3 half, bool crouched)
+    {
+        Vector3 normal = exitFrame.Normal;
+        if (normal.LengthSquared() < 1e-6f) return IsClear(feet, gravitySign, crouched);
+        normal = Vector3.Normalize(normal);
+
+        Vector3 center = feet + Up * half.Y;
+        bool onRoomSide = Vector3.Dot(center - exitFrame.Position, normal) >= 0f;
+        if (onRoomSide && IsClear(feet, gravitySign, crouched))
+            return true;
+
+        // First remove lateral offset onto the exit portal's centerline (CPortalGameMovement).
+        Vector3 fromPortal = center - exitFrame.Position;
+        Vector3 lateralOffset = fromPortal - Vector3.Dot(fromPortal, normal) * normal;
+        Vector3 centeredFeet = feet - lateralOffset;
+        Vector3 centeredCenter = centeredFeet + Up * half.Y;
+        if (Vector3.Dot(centeredCenter - exitFrame.Position, normal) >= 0f &&
+            IsClear(centeredFeet, gravitySign, crouched))
+        {
+            feet = centeredFeet;
+            return true;
+        }
+
+        // Search outward along exit normal in 1-HU steps up to 100 HU while keeping center on room side.
+        for (int distanceHu = 1; distanceHu <= 100; distanceHu++)
+        {
+            Vector3 candidate = centeredFeet + normal * (distanceHu * UnitPerHu);
+            Vector3 candidateCenter = candidate + Up * half.Y;
+            if (Vector3.Dot(candidateCenter - exitFrame.Position, normal) < 0f)
+                continue;
+            if (IsClear(candidate, gravitySign, crouched))
+            {
+                feet = candidate;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Unity GokzKzTimerMovement.cs:4540-4585 FindSafePortalEntryRollbackPosition.
+    private Vector3 FindSafePortalEntryRollbackPosition(PortalFrame entryFrame, Vector3 sourceFeet, Vector3 half)
+    {
+        Vector3 normal = entryFrame.Normal;
+        if (normal.LengthSquared() < 1e-6f) return sourceFeet;
+        normal = Vector3.Normalize(normal);
+
+        Vector3 center = sourceFeet + Up * half.Y;
+        float centerDistance = Vector3.Dot(center - entryFrame.Position, normal);
+        float hullExtentAlongNormal = Vector3.Dot(Vector3.Abs(normal), half);
+        float requiredBackoff = MathF.Max(0f, hullExtentAlongNormal + Skin - centerDistance);
+        int firstDistanceHu = (int)MathF.Ceiling(requiredBackoff / UnitPerHu);
+
+        for (int distanceHu = firstDistanceHu; distanceHu <= firstDistanceHu + 100; distanceHu++)
+        {
+            Vector3 candidate = sourceFeet + normal * (distanceHu * UnitPerHu);
+            if (IsClear(candidate, gravitySign, Crouched))
+                return candidate;
+        }
+        return sourceFeet;
     }
 
     private SlideResult TryStep(Vector3 start, Vector3 velocity, float dt, SlideResult ordinary)

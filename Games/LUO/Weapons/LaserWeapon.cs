@@ -1,5 +1,6 @@
 using System.Numerics;
 using Luo.Engine;
+using LUO.Game.Gameplay;
 using LUO.Game.Movement;
 
 namespace LUO.Game.Weapons;
@@ -12,7 +13,7 @@ public sealed class LaserWeapon : WeaponController
     private readonly List<LaserBeamSegment> segments = [];
     private readonly List<(Vector3 Point, Vector3 Normal)> impacts = [];
 
-    public PlayerPortalPlacement? PortalPlacement { get; init; }
+    public Func<IReadOnlyList<PortalPassage>>? GetPassages { get; init; }
 
     public override void FixedUpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt)
     {
@@ -21,8 +22,8 @@ public sealed class LaserWeapon : WeaponController
 
         Vector3 origin = player.EyePosition;
         Vector3 forward = AimDirection(player);
-        var passage = PortalPlacement?.BuildPassage();
-        LaserBeamTrace.Trace(player.SolidWorld, context.Level.Objects, origin, forward, passage, segments, impacts);
+        var passages = GetPassages?.Invoke() ?? Array.Empty<PortalPassage>();
+        LaserBeamTrace.Trace(player.SolidWorld, context.Level.Objects, origin, forward, passages, segments, impacts);
         LaserBeamDraw.Emit(context.Rendering.Main, segments, impacts, player.ViewRotation);
     }
 
@@ -30,7 +31,8 @@ public sealed class LaserWeapon : WeaponController
     {
         Vector3 forward = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, player.ViewRotation));
         Vector3 origin = player.EyePosition;
-        if (player.SolidWorld?.Raycast(origin, forward * (AimDistanceUu * SourcePlayer.UnitPerHu), RayMask, ignore: 0)
+        if (player.SolidWorld is { } aimWorld &&
+            aimWorld.Raycast(origin, forward * AimDistanceUu, RayMask, ignore: 0)
             is { } hit)
         {
             var aim = hit.Point - origin;

@@ -50,8 +50,8 @@ python -B Games\LUO\Tools\audit_menu.py --unity-root D:\Unity\LUO --check
 
 ## 已知差异与未实现（现状）
 
-- 传送门只支持世界竖直轴（±Y）的固定门对；动态物体跨门、远端平台携带、跨门克隆尚未实现。
-- 武器（第一关 / PortalLab）：Tab **RingMenu**（800 设计画布）、**PortalGun**（32×56 HU、`FixOverhangs`/交叠/地板吸附、放置探针忽略门曲面）、**MagnetGun**（`role=magnet` 或动态刚体 + Gilbert）、**LaserGun**（≤500 段、门/反射/接收器标签）。未移植：Unity `Portal.cs` 墙体雕刻开孔、Magnet/Laser 预制 VFX 与 `LineRenderer` 网格。
+- 传送门：任意角度门对与玩家放门（PortalGun）、玩家穿越（含 Unity `ShouldForcePortalCrouch` 强制蹲伏）、动态刚体跨门（`PortalObjectTransport`，位姿/线速度变换 + 最小出口速度 + 出口穿透恢复）已对齐 Unity `Portal.cs` / `PortalableObject.cs` 核心语义；与 Unity 仍差：跨门物体远端碰撞预演（ObjectSpaceCollision）、门内物体视觉克隆、远端平台携带与跨门克隆。
+- 武器（第一关 / PortalLab）：Tab **RingMenu**（800 设计画布）、**PortalGun**（32×56 HU、`FixOverhangs`/交叠/地板吸附、**静态 Box 墙 Source brush 框雕孔**〔`PortalHostBrushCarve` / Unity `RebuildCarvedWall` 常数〕+ 门网格忽略）、**MagnetGun**（`role=magnet` 或动态刚体 + Gilbert + 枪口粒子）、**LaserGun**（≤500 段、全部门对、开口射线、反射/接收器标签 + 加法粒子光束）。与 Unity 仍差：Mesh 墙雕孔、预制 VFX、`LineRenderer` 网格。
 - 菜单 / HUD 的屏幕内布局与鼠标直接操作部分仍由宿主侧栏回退；与 Unity 原版的逐像素画面对照尚未完成。
 - 导出器只覆盖当前已导出场景；更多嵌套 Prefab、场景脚本、完整输入重绑定未迁移。
 

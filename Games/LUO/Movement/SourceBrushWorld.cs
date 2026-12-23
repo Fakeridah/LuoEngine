@@ -3,6 +3,7 @@ using Luo.Engine;
 using Luo.ProcMesh;
 using Luo.ProcMesh.Compat;
 using Luo.ProcMesh.Collision;
+using LUO.Game.Gameplay;
 
 namespace LUO.Game.Movement;
 
@@ -69,6 +70,7 @@ public sealed class SourceBrushWorld : IHullQuery
     private readonly Dictionary<uint, List<SourceBrush>> dynamicByBody = [];
     private readonly Dictionary<uint, BodyPose> dynamicPoses = [];
     private readonly HashSet<uint> coveredBodies = [];
+    private readonly Dictionary<uint, List<SourceBrush>> staticBrushesByEntity = [];
 
     private sealed record DynamicSpec(SceneObject Object, ColliderSpec Spec, uint Body, Vector3 Scale);
 
@@ -107,7 +109,11 @@ public sealed class SourceBrushWorld : IHullQuery
                 var built = BuildBrushes(spec, obj.Id, body, origin, obj.Rotation, obj.Scale,
                     dynamic: false, sensor: sensor);
                 (sensor ? world.sensorBrushes : world.brushes).AddRange(built);
-                if (!sensor) world.coveredBodies.Add(body);
+                if (!sensor)
+                {
+                    world.coveredBodies.Add(body);
+                    world.staticBrushesByEntity[obj.Id] = built.ToList();
+                }
                 TryAppendProcCollisionBrushes(world, obj, body, origin, obj.Rotation, sensor);
             }
             else
@@ -380,18 +386,18 @@ public sealed class SourceBrushWorld : IHullQuery
     /// </summary>
     public IReadOnlyList<PhysicsHit> SweepBoxAll(Vector3 center, Vector3 half, Vector3 delta,
         uint mask, uint ignore, bool staticOnly = false) =>
-        SweepBoxAllCore(BoxHull.Create(center, half, Quaternion.Identity), delta, mask, ignore, staticOnly);
+        SweepBoxAllCore(brushes, BoxHull.Create(center, half, Quaternion.Identity), delta, mask, ignore, staticOnly);
 
     /// <summary>Oriented hull sweep, used by portal hull mapping (IHullQuery).</summary>
     public IReadOnlyList<PhysicsHit> SweepBoxAll(Vector3 center, Vector3 half, Quaternion rotation, Vector3 delta,
         uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false) =>
-        SweepBoxAllCore(BoxHull.Create(center, half, rotation), delta, mask, ignore, false);
+        SweepBoxAllCore(brushes, BoxHull.Create(center, half, rotation), delta, mask, ignore, false);
 
-    private IReadOnlyList<PhysicsHit> SweepBoxAllCore(in BoxHull hull, Vector3 delta,
+    private static IReadOnlyList<PhysicsHit> SweepBoxAllCore(List<SourceBrush> source, in BoxHull hull, Vector3 delta,
         uint mask, uint ignore, bool staticOnly)
     {
         List<PhysicsHit> hits = [];
-        foreach (var brush in brushes)
+        foreach (var brush in source)
         {
             if (brush.Body == ignore) continue;
             if (staticOnly && brush.Dynamic) continue;
@@ -520,6 +526,89 @@ public sealed class SourceBrushWorld : IHullQuery
     public PhysicsHit? Raycast(Vector3 origin, Vector3 displacement, uint mask, uint ignore, bool staticOnly = false) =>
         RaycastCore(brushes, origin, displacement, mask, ignore, staticOnly);
 
+    /// <summary>Unity Portal.BeginPlacementProbe: raycast against authored uncarved static walls + dynamic solids.</summary>
+    public PhysicsHit? RaycastUncarved(Vector3 origin, Vector3 displacement, uint mask, uint ignore = 0)
+    {
+        PhysicsHit? best = null;
+        var hull = BoxHull.Create(origin, Vector3.Zero, Quaternion.Identity);
+        void TestList(List<SourceBrush> list, bool dynamicOnly)
+        {
+            foreach (var brush in list)
+            {
+                if (brush.Body == ignore) continue;
+                if (dynamicOnly && !brush.Dynamic) continue;
+                if ((mask & (1u << (int)brush.Layer)) == 0) continue;
+                if (ClipBoxToBrush(hull, displacement, brush, out float fraction, out Vector3 normal))
+                {
+                    if (best is not { } b || fraction < b.Fraction)
+                        best = new PhysicsHit(brush.Body, brush.Entity, fraction, 0f, normal, origin + displacement * fraction);
+                }
+            }
+        }
+        foreach (var uncarved in staticBrushesByEntity.Values)
+            TestList(uncarved, dynamicOnly: false);
+        TestList(brushes, dynamicOnly: true);
+        return best;
+    }
+
+    /// <summary>Unity Portal.BeginPlacementProbe: overlap against authored uncarved static walls + dynamic solids.</summary>
+    public IReadOnlyList<PhysicsHit> OverlapBoxUncarved(Vector3 center, Vector3 half, Quaternion rotation,
+        uint mask = uint.MaxValue, uint ignore = 0)
+    {
+        var all = new List<SourceBrush>(brushes.Count);
+        foreach (var uncarved in staticBrushesByEntity.Values)
+            all.AddRange(uncarved);
+        foreach (var brush in brushes)
+            if (brush.Dynamic) all.Add(brush);
+        return OverlapBoxCore(all, BoxHull.Create(center, half, rotation), mask, ignore, staticOnly: false);
+    }
+
+    /// <summary>Unity Portal.BeginPlacementProbe: sweep against authored uncarved static walls + dynamic solids.</summary>
+    public IReadOnlyList<PhysicsHit> SweepBoxAllUncarved(Vector3 center, Vector3 half, Quaternion rotation,
+        Vector3 delta, uint mask = uint.MaxValue, uint ignore = 0)
+    {
+        var all = new List<SourceBrush>(brushes.Count);
+        foreach (var uncarved in staticBrushesByEntity.Values)
+            all.AddRange(uncarved);
+        foreach (var brush in brushes)
+            if (brush.Dynamic) all.Add(brush);
+        return SweepBoxAllCore(all, BoxHull.Create(center, half, rotation), delta, mask, ignore, staticOnly: false);
+    }
+
+    /// <summary>View of this brush world that queries uncarved authored static walls (Unity BeginPlacementProbe).</summary>
+    public IHullQuery AsUncarvedQuery() => new UncarvedHullQuery(this);
+
+    /// <summary>Returns the physics layer of an entity's brush, or 0 if unknown.</summary>
+    public uint GetEntityLayer(uint entity)
+    {
+        if (staticBrushesByEntity.TryGetValue(entity, out var list) && list.Count > 0)
+            return list[0].Layer;
+        foreach (var b in brushes)
+            if (b.Entity == entity) return b.Layer;
+        return 0;
+    }
+
+    private sealed class UncarvedHullQuery(SourceBrushWorld owner) : IHullQuery
+    {
+        public IReadOnlyList<PhysicsHit> SweepBoxAll(Vector3 center, Vector3 half, Quaternion rotation,
+            Vector3 displacement, uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false) =>
+            sensors
+                ? owner.SweepBoxAll(center, half, rotation, displacement, mask, ignore, sensors: true)
+                : owner.SweepBoxAllUncarved(center, half, rotation, displacement, mask, ignore);
+
+        public IReadOnlyList<PhysicsHit> OverlapBox(Vector3 center, Vector3 half, Quaternion rotation,
+            uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false) =>
+            sensors
+                ? owner.OverlapBox(center, half, rotation, mask, ignore, sensors: true)
+                : owner.OverlapBoxUncarved(center, half, rotation, mask, ignore);
+
+        public PhysicsHit? Raycast(Vector3 origin, Vector3 displacement, uint mask = uint.MaxValue, uint ignore = 0,
+            bool sensors = false) =>
+            sensors
+                ? owner.RaycastSensors(origin, displacement, mask, ignore)
+                : owner.RaycastUncarved(origin, displacement, mask, ignore);
+    }
+
     /// <summary>Point/ray sweep against non-solid sensor volumes.</summary>
     public PhysicsHit? RaycastSensors(Vector3 origin, Vector3 displacement, uint mask = uint.MaxValue, uint ignore = 0) =>
         RaycastCore(sensorBrushes, origin, displacement, mask, ignore, false);
@@ -541,6 +630,52 @@ public sealed class SourceBrushWorld : IHullQuery
             }
         }
         return best;
+    }
+
+    internal static SourceBrush CreateBoxBrush(uint body, uint entity, uint layer, Vector3 center, Quaternion rotation,
+        Vector3 halfExtents) => new()
+    {
+        Body = body,
+        Entity = entity,
+        Layer = layer,
+        Planes = BoxPlanes(center, rotation, new ColliderSpec { HalfExtents = halfExtents }, Vector3.One),
+        Dynamic = false,
+        Sensor = false
+    };
+
+    /// <summary>Replace static host brushes with arbitrary-angle 3D plane-clipped carve (Unity <c>CarveHostWall</c>).</summary>
+    public void ApplyPortalCarves(IReadOnlyList<PortalPassage> passages, IReadOnlyList<SceneObject> objects)
+    {
+        foreach (var (entity, original) in staticBrushesByEntity)
+        {
+            brushes.RemoveAll(b => b.Entity == entity && !b.Dynamic);
+            brushes.AddRange(original);
+        }
+        if (passages.Count == 0) return;
+
+        var uniqueFrames = new List<PortalFrame>();
+        var seenPortalIds = new HashSet<uint>();
+        void AddOpening(PortalSide side)
+        {
+            if (seenPortalIds.Add(side.Id))
+                uniqueFrames.Add(side.Frame);
+        }
+        foreach (var passage in passages)
+        {
+            AddOpening(passage.Entry);
+            AddOpening(passage.Exit);
+        }
+        if (uniqueFrames.Count == 0) return;
+
+        // Carve every static solid entity (Box, rotated ramp, sloped wall, or Mesh) whose brushes intersect any portal opening.
+        foreach (var (entity, original) in staticBrushesByEntity)
+        {
+            if (original.Count == 0) continue;
+            var carved = PortalHostBrushCarve.CarveBrushes(original, uniqueFrames);
+            if (carved.Count == 0) continue;
+            brushes.RemoveAll(b => b.Entity == entity && !b.Dynamic);
+            brushes.AddRange(carved);
+        }
     }
 
     private static void TryAppendProcCollisionBrushes(SourceBrushWorld world, SceneObject obj, uint body, Vector3 origin,

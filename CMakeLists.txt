@@ -54,9 +54,14 @@ if(EXISTS "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer.cpp")
         "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_transparency.h"
         "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_video.h"
         "${PROJECT_SOURCE_DIR}/Engine/Native/src/renderer_video.inc"
+        "${PROJECT_SOURCE_DIR}/Engine/Shaders/Lit.hlsl"
+        "${PROJECT_SOURCE_DIR}/Engine/Shaders/Occlusion.hlsl"
+        "${PROJECT_SOURCE_DIR}/Engine/Shaders/PortalAperture.hlsl"
     )
     target_link_libraries(LuoNative PRIVATE d3d11 dxgi d3dcompiler user32 gdi32)
 endif()
 
-add_executable(MediaFoundationLoaderTests Tests/MediaFoundationLoader/LoaderTests.cpp Engine/Native/src/media_foundation.cpp)
-target_include_directories(MediaFoundationLoaderTests PRIVATE Engine/Native/src)
+if(EXISTS "${PROJECT_SOURCE_DIR}/Tests/MediaFoundationLoader/LoaderTests.cpp")
+    add_executable(MediaFoundationLoaderTests Tests/MediaFoundationLoader/LoaderTests.cpp Engine/Native/src/media_foundation.cpp)
+    target_include_directories(MediaFoundationLoaderTests PRIVATE Engine/Native/src)
+endif()

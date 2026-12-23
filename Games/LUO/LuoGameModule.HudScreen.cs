@@ -50,7 +50,8 @@ public sealed partial class LuoGameModule
         var data = new GokzHudData(settings.ShowCenterPanel, timer, speed, settings.ShowKeys,
             Run.State, (float)Run.Seconds, player.HorizontalSpeedHu, player.LastTakeoffSpeedHu,
             player.Grounded, player.LastJumpWasPerfect, player.JumpCount > 0 && player.LastJumpWasDuck,
-            indicator, hudKeys, settings.SpeedFontSize, hudCommandFeedbackRemaining > 0 ? hudCommandFeedback : null, CheckpointPanel,
+            indicator, hudKeys, settings.SpeedFontSize, hudCommandFeedbackRemaining > 0 ? hudCommandFeedback : null,
+            CheckpointPanel,
             ShowMovementData && playback == null && jumpHudRemaining > 0 ? JumpStats.Last : null, ShowStrafeData,
             HudTimerSettings.FirstLevel.PreciseTimer, HudTimerSettings.FirstLevel.ShowStoppedTimer);
         var hud = HudScreenPresentation.Build(data, width, height, measure);

@@ -1,18 +1,21 @@
 namespace LUO.Game.Weapons.Ring;
 
-/// <summary>LUO weapon ring — 8 slots like Unity <c>SegmentCount</c>, weapons filled at pickup indices 0..2.</summary>
+/// <summary>Ring after Portal / Pointer / Magnet pickups. Empty slots keep Unity's default white square (Icon Image sprite = null).</summary>
 public static class WeaponRingCatalog
 {
-    private static RingElement Slot() => new() { Name = "", Trigger = false };
-
     public static RingMenu CreateRoot(Action<int> selectWeapon)
     {
-        var elements = new RingElement[8];
-        elements[0] = new RingElement { Name = "PortalGun", Icon = RingSprite.Blue, Events = () => selectWeapon(0) };
-        elements[1] = new RingElement { Name = "MagnetGun", Icon = RingSprite.Red, Events = () => selectWeapon(1) };
-        elements[2] = new RingElement { Name = "LaserGun", Icon = RingSprite.Yellow, Events = () => selectWeapon(2) };
-        for (int i = 3; i < 8; i++)
-            elements[i] = Slot();
+        // Matches Unity Player.prefab + ChoiceMenu (clockwise from 12 o'clock):
+        // 0 PickUp (T_1_cursor_al) · 1 Pointer (PointerIcon) · 2 PortalGun (TaichiIcon)
+        // 3 LaserGun (symbols/4 brick) · 4 MagnetGun (symbols/green) · 5-7 empty white squares
+        var elements = new RingElement[]
+        {
+            new() { Name = "PickUp", Icon = RingSprite.PickUpCursor, Trigger = true },
+            new() { Name = "Pointer", Icon = RingSprite.Pointer, Trigger = true },
+            new() { Name = "PortalGun", Icon = RingSprite.PortalTaichi, Events = () => selectWeapon(0) },
+            new() { Name = "LaserGun", Icon = RingSprite.Four, Events = () => selectWeapon(2) },
+            new() { Name = "MagnetGun", Icon = RingSprite.Green, Events = () => selectWeapon(1) },
+        };
         return new RingMenu(new Ring { Elements = [.. elements] });
     }
 }

@@ -10,7 +10,10 @@ public sealed class PlayerPortalPlacement
 {
     public const uint BluePortalId = 90_001;
     public const uint OrangePortalId = 90_002;
-    public const uint PlacementMask = uint.MaxValue & ~(1u << 2);
+    // Unity RecursivePortalPair.prefab:377 raycastMask=4523, :617,749 Portal.placementMask=256 (layer 8).
+    public const uint RaycastMask = 4523u;
+    public const uint PlacementMask = 1u << 8; // 256
+    public const uint QueryMask = RaycastMask | PlacementMask;
 
     private static readonly Vector4 BlueTint = new(.2f, .5f, 1f, 1f);
     private static readonly Vector4 OrangeTint = new(1f, .55f, .12f, 1f);
@@ -21,11 +24,24 @@ public sealed class PlayerPortalPlacement
     private uint orangeSurface;
     private bool bluePlaceEnabled = true;
     private bool orangePlaceEnabled = true;
+    private float blueVfxScale = 1.25f;
+    private float orangeVfxScale = 1.25f;
 
     public bool BluePlaced => blue != null;
     public bool OrangePlaced => orange != null;
+    // Unity Portal.cs:372-382: both portals must be placed and their VFX scale > 1.2 before aperture renderers enable.
+    public bool ArePortalRenderersReady => BluePlaced && OrangePlaced && blueVfxScale > 1.2f && orangeVfxScale > 1.2f;
     public bool PairActive { get; set; } = true;
     public bool GunActive { get; set; } = true;
+    // Unity Portal.PlacementSequence / RecursivePortalCamera.GetMostRecentlyPlacedPortalColor.
+    public int LastPlacedPortalIndex { get; private set; } = -1;
+
+    public void TickVfx(float dt)
+    {
+        float t = Math.Clamp(dt * 10f, 0f, 1f);
+        if (BluePlaced) blueVfxScale += (1.25f - blueVfxScale) * t;
+        if (OrangePlaced) orangeVfxScale += (1.25f - orangeVfxScale) * t;
+    }
 
     public Vector4 GetColour(int portalIndex) => portalIndex == 0 ? BlueTint : OrangeTint;
 
@@ -77,28 +93,47 @@ public sealed class PlayerPortalPlacement
             error = "view direction parallel to surface";
             return false;
         }
-        if (!PortalPlacementValidation.TryAdjustAndValidate(world, ref frame, hit.Entity, PlacementMask, out error))
+        Vector3 shotPosition = hit.Point;
+        // Unity Portal.BeginPlacementProbe: entire validation chain probes uncarved authored walls.
+        IHullQuery validationWorld = world is SourceBrushWorld sbw ? sbw.AsUncarvedQuery() : world;
+        if (!PortalPlacementValidation.TryAdjustAndValidate(validationWorld, ref frame, hit.Entity, PlacementMask,
+                shotPosition, out error))
             return false;
         if (portalIndex == 0)
         {
             blue = frame;
             blueSurface = hit.Entity;
+            blueVfxScale = 0.01f; // Unity PortalPlacement.cs:132-133
         }
         else
         {
             orange = frame;
             orangeSurface = hit.Entity;
+            orangeVfxScale = 0.01f; // Unity PortalPlacement.cs:132-133
         }
+        LastPlacedPortalIndex = portalIndex;
         error = null;
         return true;
     }
 
-    public PortalPassage? BuildPassage()
+    public IReadOnlyList<PortalPassage> BuildPassages()
     {
-        if (blue is not { } entry || orange is not { } exit) return null;
+        if (blue is not { } entry || orange is not { } exit) return Array.Empty<PortalPassage>();
         var sideBlue = new PortalSide(BluePortalId, blueSurface, entry);
         var sideOrange = new PortalSide(OrangePortalId, orangeSurface, exit);
-        return new PortalPassage(sideBlue, sideOrange, new PortalLink(entry, exit));
+        return
+        [
+            new PortalPassage(sideBlue, sideOrange, new PortalLink(entry, exit)),
+            new PortalPassage(sideOrange, sideBlue, new PortalLink(exit, entry)),
+        ];
+    }
+
+    public IReadOnlyList<PortalSide> GetUnpairedSides()
+    {
+        if (blue is not null && orange is not null) return Array.Empty<PortalSide>();
+        if (blue is { } b) return [new PortalSide(BluePortalId, blueSurface, b)];
+        if (orange is { } o) return [new PortalSide(OrangePortalId, orangeSurface, o)];
+        return Array.Empty<PortalSide>();
     }
 }
 
@@ -110,23 +145,24 @@ internal static class PortalFrameMath
         if (normal.LengthSquared() < 1e-12f) normal = Vector3.UnitY;
         else normal = Vector3.Normalize(normal);
 
-        var portalForward = -normal;
+        // Match Unity PortalPlacement.cs:185-201: project camera right (fallback up) onto hit.Normal.
+        // SpatialPortal.PortalFrame uses local +Z = outward normal (+hit.Normal), so portalUp = Cross(portalRight, normal).
         var viewRight = Vector3.Transform(Vector3.UnitX, viewRotation);
         var portalRight = viewRight - normal * Vector3.Dot(viewRight, normal);
-        if (portalRight.LengthSquared() < 1e-8f)
+        if (portalRight.LengthSquared() < 1e-4f)
         {
             var viewUp = Vector3.Transform(Vector3.UnitY, viewRotation);
             portalRight = viewUp - normal * Vector3.Dot(viewUp, normal);
         }
-        if (portalRight.LengthSquared() < 1e-8f)
+        if (portalRight.LengthSquared() < 1e-4f)
         {
             frame = default;
             return false;
         }
         portalRight = Vector3.Normalize(portalRight);
-        var portalUp = Vector3.Normalize(Vector3.Cross(portalForward, portalRight));
-        var rotation = LookRotation(portalForward, portalUp);
-        var position = hit.Point - portalForward * 0.001f;
+        var portalUp = Vector3.Normalize(Vector3.Cross(portalRight, normal));
+        var rotation = LookRotation(normal, portalUp);
+        var position = hit.Point + normal * 0.001f;
         frame = new PortalFrame(position, rotation, halfSize);
         return true;
     }
