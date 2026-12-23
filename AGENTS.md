@@ -14,7 +14,8 @@
 - **一个窗口 = 一个 lane**（`procmesh` / `webcore` / `webfront` / `steward`）。只做 `Workstreams/TASKS.md` 里自己 lane 第一条 `[ ]`；本 lane 已有 `[~]` 说明别的窗口在做：不动手，直接说明后停下。
 - 开工只读：`MASTER_PLAN.md` 第 0 节（别通读全文）、`Workstreams/TASKS.md` 本 lane 段、任务 `读:` 列出的 ≤5 个文件。不读 `Out/`、`ThirdParty/`、历史日志、`COORDINATION.md`。
 - 共享文件（`Contracts.cs`、`GameSession.cs`、`LuoGameModule.cs`、`Build.ps1` 等）按 TASKS 顶部令牌：只有任务 `写:` 列出的能改；令牌被别人占用就换本 lane 下一条不冲突任务。
-- 一轮只做一条任务。完成后更新 TASKS 本行（`[x] <commit>`）、`PROGRESS.md` 追加一行、`git add` 仅本次文件、`git commit -m "T-<ID>: …"`，用 **≤8 行**汇报后**停下等用户说继续**。
+- 一轮只做一条任务。完成后更新 TASKS 本行（`[x] <commit>`）、`PROGRESS.md` 追加一行、`git add` 仅本次文件、`git commit -m "T-<ID>: …"`，用 **≤8 行**汇报并提示“下一条请开新对话”，**本对话到此结束**。
+- **一条任务 = 一个对话**：同一对话不接第二条任务，用户说“继续”也要先开新对话再粘贴开场白。理由：新对话只需读 AGENTS + §0 + 本 lane（约 100 行），长对话每轮重发全部历史。
 - 用户说“加功能：…”或直接写 `Workstreams/REQUESTS.md`：窗口代写成该文件规定的一行格式并并入本 lane 队列（或留给 steward）。
 
 ## 验证与交付（覆盖旧证据分级 L0/L1/L2）
