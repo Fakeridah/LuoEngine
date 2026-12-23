@@ -1,5 +1,8 @@
 using System.Numerics;
 using Luo.Engine;
+using Luo.ProcMesh;
+using Luo.ProcMesh.Compat;
+using Luo.ProcMesh.Collision;
 
 namespace LUO.Game.Movement;
 
@@ -105,6 +108,7 @@ public sealed class SourceBrushWorld : IHullQuery
                     dynamic: false, sensor: sensor);
                 (sensor ? world.sensorBrushes : world.brushes).AddRange(built);
                 if (!sensor) world.coveredBodies.Add(body);
+                TryAppendProcCollisionBrushes(world, obj, body, origin, obj.Rotation, sensor);
             }
             else
             {
@@ -537,5 +541,27 @@ public sealed class SourceBrushWorld : IHullQuery
             }
         }
         return best;
+    }
+
+    private static void TryAppendProcCollisionBrushes(SourceBrushWorld world, SceneObject obj, uint body, Vector3 origin,
+        Quaternion rotation, bool sensor)
+    {
+        if (!obj.Properties.TryGetValue("procCollision", out var mode) ||
+            !string.Equals(mode, "auto", StringComparison.OrdinalIgnoreCase))
+            return;
+        if (!LegacyPrimitiveMap.TryCreateRequest(obj.Mesh, obj.Proc, obj.Name, out var request)) return;
+        var proc = ProcMesh.Generate(request);
+        foreach (var box in proc.Collision.Boxes)
+        {
+            var colliderCenter = obj.Collider?.Center ?? Vector3.Zero;
+            var scaledCenter = Vector3.Transform(box.Center * obj.Scale, rotation) + origin - Vector3.Transform(colliderCenter * obj.Scale, rotation);
+            var half = box.HalfExtents * obj.Scale;
+            var brushes = BuildBrushes(new ColliderSpec
+            {
+                Kind = ShapeKind.Box, Motion = MotionKind.Static, Layer = obj.Collider?.Layer ?? 0,
+                HalfExtents = half, Sensor = sensor
+            }, obj.Id, body, scaledCenter, rotation, obj.Scale, dynamic: false, sensor: sensor);
+            (sensor ? world.sensorBrushes : world.brushes).AddRange(brushes);
+        }
     }
 }
