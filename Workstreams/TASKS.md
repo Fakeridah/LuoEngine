@@ -31,7 +31,7 @@
 
 ## webfront（默认 Grok Build 窗口 A；开场 lane=webfront）
 
-- [x] T-F0 `Web/` 骨架（原生 ESM + vendor three） · 写：`Web/package.json`、`Web/index.html`、`Web/src/**`、`Web/README.md` · 清单见 §7 F0
+- [x] 652a31d T-F0 `Web/` 骨架（原生 ESM + vendor three） · 写：`Web/package.json`、`Web/index.html`、`Web/src/**`、`Web/README.md` · 清单见 §7 F0
 - [ ] T-F1 Three.js 执行 SceneRenderPlan（相机/光照/材质/网格） · 写：`Web/src/render/*` · 读：W4 DTO/fixture、`Contracts.cs` 相机/材质字段 · 清单见 §7 F1
 - [ ] T-F2 输入 → InputState + Pointer Lock · 写：`Web/src/input.js`、`host.js` · 清单见 §7 F2
 - [ ] T-F3 128Hz 固定步循环 + HUD · 写：`Web/src/main.js`、`HudOverlay.js` · 清单见 §7 F3
