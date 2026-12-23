@@ -50,6 +50,8 @@ public sealed class SceneObject
     public Vector3 Scale { get; set; } = Vector3.One;
     // Built-in mesh names are cube, cylinder, sphere, plane. Other values refer to project assets.
     public string Mesh { get; set; } = "";
+    /// <summary>Optional procedural mesh spec when <see cref="Mesh"/> is <c>proc:&lt;generator&gt;</c>.</summary>
+    public ProcMeshSpec? Proc { get; set; }
     public LitMaterial Material { get; set; } = new();
     public ColliderSpec? Collider { get; set; }
     public bool Visible { get; set; } = true;
