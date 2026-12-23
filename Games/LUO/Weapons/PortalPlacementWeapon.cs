@@ -71,16 +71,7 @@ public sealed class PortalPlacementWeapon : WeaponController
 
         float maxDist = MaxDistanceUu * SourcePlayer.UnitPerHu;
         uint mask = PlayerPortalPlacement.PlacementMask;
-        PortalPlacementProbe.Begin(world);
-        PhysicsHit? hit;
-        try
-        {
-            hit = world.Raycast(origin, forward * maxDist, mask, ignore: 0);
-        }
-        finally
-        {
-            PortalPlacementProbe.End(world);
-        }
+        var hit = PortalPlacementProbe.Raycast(world, origin, forward * maxDist, mask);
         if (hit is null)
         {
             context.Log($"[PortalPlace] click {portalIndex} missed: nothing within {MaxDistanceUu} UU along the view ray");
@@ -98,14 +89,4 @@ public sealed class PortalPlacementWeapon : WeaponController
         onPlaced();
         onNotify?.Invoke(portalIndex == 0 ? "placed blue portal" : "placed orange portal");
     }
-}
-
-/// <summary>Unity <c>Portal.BeginPlacementProbe</c> — ray hits authored wall, not carved hole (best-effort).</summary>
-internal static class PortalPlacementProbe
-{
-    [ThreadStatic] private static bool active;
-
-    public static void Begin(SourceBrushWorld world) => active = true;
-    public static void End(SourceBrushWorld world) => active = false;
-    public static bool Active => active;
 }

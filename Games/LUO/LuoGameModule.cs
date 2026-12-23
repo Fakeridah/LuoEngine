@@ -270,6 +270,10 @@ public sealed partial class LuoGameModule : IGameModule
         player.ReplacePortals(net);
         portalViews?.Dispose();
         portalViews = net.Any ? new PortalViews(context, net) : null;
+        var ignores = new HashSet<uint>();
+        if (portalViews != null)
+            portalViews.CollectPlacementIgnores(ignores);
+        PortalPlacementProbe.SetIgnoredEntities(ignores);
     }
 
     public void FixedUpdate(GameContext context, InputState input, float dt)

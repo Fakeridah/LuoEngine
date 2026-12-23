@@ -87,6 +87,17 @@ public sealed class PortalViews : IDisposable
         Update(context.Camera);
     }
 
+    private static Vector4 PortalSurfaceTint(uint portalId, string? texture)
+    {
+        if (texture != null) return Vector4.One;
+        return portalId switch
+        {
+            90_001 => new(.2f, .45f, 1f, 1),
+            90_002 => new(1f, .5f, .12f, 1),
+            _ => new(.015f, .02f, .03f, 1)
+        };
+    }
+
     private SceneObject MakeSurface(PortalSide side, string? texture)
     {
         var frame = side.Frame;
@@ -98,7 +109,7 @@ public sealed class PortalViews : IDisposable
             Mesh = "cube", Visible = true,
             Material = new LitMaterial
             {
-                BaseColor = texture == null ? new(.015f, .02f, .03f, 1) : Vector4.One,
+                BaseColor = PortalSurfaceTint(side.Id, texture),
                 BaseTexture = texture ?? "", DoubleSided = true
             }
         };
@@ -138,6 +149,13 @@ public sealed class PortalViews : IDisposable
             SetVisibility(node.View.Features, node.Surfaces, dest.Position);
         }
         SetVisibility(context.Rendering.Main, mainFrames, camera.Position);
+    }
+
+    public void CollectPlacementIgnores(ISet<uint> entities)
+    {
+        foreach (uint id in surfaceIds.Values) entities.Add(id);
+        foreach (uint marker in markers) entities.Add(marker);
+        foreach (var surface in mainSurfaces) entities.Add(surface.Id);
     }
 
     public void Dispose()
