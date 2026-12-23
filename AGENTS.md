@@ -1,63 +1,46 @@
 # LuoEngine · 常驻工作规则
 
-本文件是所有 Codex 工作流的**常驻指令**。保持精简。
+本文件是所有 Codex / Grok / 其他工作流的常驻指令。保持精简（≤100 行）。
+总方案（最高优先级）：`MASTER_PLAN.md`。本文件只放硬规则，细节一律指向它，不在此复述。
 
 ## 硬性规则（不可追加历史）
 
-- **禁止往本文件追加交接记录、批次结果、时间戳流水。** 本文件只放规则，不放事件。任何"我们做了什么"的记录一律写入 `Workstreams/COORDINATION.md`。
-- 本文件目标上限 **100 行**。新增规则必须先删掉一条过时规则，保持总量不增长。若规则需要详细展开，另建专题文件并在此只留一行链接。
-- 规则冲突时以 `Workstreams/DECISIONS.md` 的最新决策为准；决策文件同样只记结论，不记过程。
+- **禁止往本文件追加交接、批次结果、时间戳流水。** 记录只进 `Workstreams/PROGRESS.md`（每任务 ≤1 行）。
+- 本文件目标上限 **100 行**。新增规则必须先删一条旧的。
+- 冲突优先级：**用户当轮指令 > `MASTER_PLAN.md` > 本文件 > 旧文档**。`Workstreams/COORDINATION.md`、`FINAL_ENGINE_PLAN.md`、`*-Batches.md` 只作历史参考，**默认不读**。
 
-## 责任边界
+## 多窗口与分工（开工必看）
 
-- 集成：物理后端、公共接口、宿主生命周期、构建与发布。共享 ABI/宿主文件只由集成合并。
-- 渲染：原生图形、HLSL、材质、GPU 画面证据。
-- 游戏：LUO 场景、UI、输入、设置、玩法的数据与行为。
+- **一个窗口 = 一个 lane**（`procmesh` / `webcore` / `webfront` / `steward`）。只做 `Workstreams/TASKS.md` 里自己 lane 第一条 `[ ]`；本 lane 已有 `[~]` 说明别的窗口在做：不动手，直接说明后停下。
+- 开工只读：`MASTER_PLAN.md` 第 0 节（别通读全文）、`Workstreams/TASKS.md` 本 lane 段、任务 `读:` 列出的 ≤5 个文件。不读 `Out/`、`ThirdParty/`、历史日志、`COORDINATION.md`。
+- 共享文件（`Contracts.cs`、`GameSession.cs`、`LuoGameModule.cs`、`Build.ps1` 等）按 TASKS 顶部令牌：只有任务 `写:` 列出的能改；令牌被别人占用就换本 lane 下一条不冲突任务。
+- 一轮只做一条任务。完成后更新 TASKS 本行（`[x] <commit>`）、`PROGRESS.md` 追加一行、`git add` 仅本次文件、`git commit -m "T-<ID>: …"`，用 **≤8 行**汇报后**停下等用户说继续**。
+- 用户说“加功能：…”或直接写 `Workstreams/REQUESTS.md`：窗口代写成该文件规定的一行格式并并入本 lane 队列（或留给 steward）。
 
-## 来源优先级
+## 验证与交付（覆盖旧证据分级 L0/L1/L2）
 
-原 Unity 项目 > Source 源码 > 已冻结决策文档 > 当前 LuoEngine 代码。冲突时回到来源核对，不猜默认值，不用聊天上下文覆盖文档。
+- **默认 V0 静态审查**：读自己改的代码，对照任务「审查清单」；不编译、不运行、不测试。
+- V1 编译检查：仅用户明确说“编译一下/可编译核对”时，对改动工程跑一次 `dotnet build <proj> -c Release -v q --nologo 2>&1 | tail -20`。不运行。
+- V2 运行/打包/截图/测试：仅用户明确点名（“运行/打包/验收/跑测试”）才做。
+- **功能验收由用户本人试玩**。Agent 不得启动 `LuoPlayer.exe`、`--verify`、`--render-check`、网页服务器、GPU/渲染测试、自动化测试，除非用户明确要求。
+- **禁止**：备份/副本/源码快照（`.bak`、`.orig`、`Out/*-stage`）、截图、渲染回读、`Out/` 批次/证据目录、为尝试新建 md 文档。回滚用 `git revert`；不要 `git reset --hard`。
+- 不写自动化测试除非用户点名；原方案 T1–T10/W1–W10 已转为任务审查清单 + 用户人工验收。
 
-## 每轮读什么（省 token）
+## 省 token
 
-- 只读：本文件、`Workstreams/DECISIONS.md`、`Workstreams/COORDINATION.md` 顶部的"当前状态"段与末尾 20 条。
-- `COORDINATION.md` 历史段与各 `*-Batches.md` **按需检索，不通读全文**。
-- 开工前读 `Workstreams/FIRST_VERSION_SCOPE.md` 的 F0–F4 门槛，不自行定义完成标准。
+- 汇报 ≤8 行：改了什么 / 文件 / 审查结论 / 用户要做什么 / 下一条；不贴长日志、diff、源码、方案背景。
+- 命令输出一律 `2>&1 | tail -20`；不 `ls -R`，不整读大文件（用 Grep / 局部 Read），同一轮不重复读同一文件。
+- 不重跑别人已 `[x]` 的验证，不重复结论；小改动用定点 Edit，不整文件重写；不新建非任务要求的文件。
 
-## 证据分级（防垃圾文件）
+## 来源与模块边界（保留）
 
-默认 **L1**。不要"以防万一"给每个尝试都上全套证据。
+- 来源优先级：原 Unity 工程 `D:\Unity\LUO`（只读）> Source 源码 > 本文档/`MASTER_PLAN.md` 决策 > 当前代码。冲突回来源核对，不猜默认值。
+- 依赖边界见 `MASTER_PLAN.md` §2：`Luo.ProcMesh` 纯 C#，不引渲染/Win32；`Luo.Rendering` 只消费生成结果；`Web` 只做 Three.js 渲染与输入，不重写玩法/移动/碰撞/建模。
+- 桌面版本必须始终可构建可玩；网页与桌面共用 `Luo.Engine` / `Luo.Runtime` / `Luo.ProcMesh` / `SourceBrushWorld`。
+- 不改原 Unity 工程；不把游戏逻辑改写成 JavaScript。
 
-| 级别 | 场景 | 允许产出 |
-| --- | --- | --- |
-| L0 探索 | 探针、只读核对、失败的尝试 | 一行结论 + 命令退出码。**不建批次目录、不复制源码、不截图**。 |
-| L1 增量 | 局部改动、单一功能、回归测试 | 任务号 + 改动文件 + 构建/测试退出码 + 已知差异。不建源码快照。 |
-| L2 签收 | 发布、全量构建、GPU 回读、首版门 | 完整 D28 九字段 + 源码冻结 + SHA-256 + 截图/回读 + 下一责任方。 |
+## 指针
 
-约束：
-- 新证据优先写入**已有的** `Evidence/` 目录，不要为每次尝试新建 `Out/批次名-时间戳/`。
-- 截图只保留能证明验收项的最终帧；中间帧不落盘。
-- 写文件前先问："这条信息在 COORDINATION 里记一行够不够？"——够就不要单独建文件。
-
-## 防重复工作（硬规则）
-
-- **动手前先查 `git status --short`**，确认没有他人未提交改动，避免覆盖与回滚。
-- **禁止重复构建**：同一源码哈希下已跑过的测试，引用 `COORDINATION.md` 的结论即可，不重跑。
-- **禁止复制源码快照**：中间批次只记 `git rev-parse HEAD` 短哈希 + 改动文件；只有发布包保留物理源码快照。
-- **局部改动只跑局部测试**：改渲染只测渲染、改游戏只测游戏；全量 `Build.ps1 -RunGpuTests -RequireGame -RequireRenderer` 只允许发布/签收时跑，只由集成执行。
-- **三方不同时写共享文件**：写 `luo_api.h` / `RendererBridge.cs` 等共享文件前，先看 `COORDINATION.md` 顶部的令牌持有者；不是自己就等。
-- 详细优化清单见 `Workstreams/CODEX-EFFICIENCY-MORE.md`。
-
-## 交接与停止
-
-- 交接写入 `COORDINATION.md` 末尾，追加前先读末尾 20 条，不修改其他工作流的记录。
-- `COORDINATION.md` 设硬上限 **30 KB**：超过时把最旧章节移入 `COORDINATION-ARCHIVE-YYYYMM.md`，顶部只留最近 20 条 + 归档链接。归档动作由各工作流在追加时顺手执行。
-- 失败两次或跨模块结论不一致：停下登记；不静默重试、不扩大范围、不把受限项改写成已通过。
-- 首版门未满足时不做 D29–D31 扩展。完成后停下来交给用户，不继续扩展非首版功能。
-
-## 详细规则指针
-
-- 决策：`Workstreams/DECISIONS.md`
-- 首版门槛：`Workstreams/FIRST_VERSION_SCOPE.md`
-- 效率方案：`Workstreams/CODEX-EFFICIENCY-OPTIMIZATION.md`
-- 完整原始决策：`FINAL_ENGINE_PLAN.md` D17–D32
+- 总方案（架构 / 轨道 M 程序化建模 / 轨道 W 网页 / 验收门）：`MASTER_PLAN.md`
+- 任务板：`Workstreams/TASKS.md` · 需求：`Workstreams/REQUESTS.md` · 进度：`Workstreams/PROGRESS.md`
+- 细节源：`PROC_MESH_PLAN.md`、`THREEJS_WEB_PLAN.md`（已并入总方案，按需局部查）
