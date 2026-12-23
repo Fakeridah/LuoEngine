@@ -4,6 +4,8 @@ using LUO.Game.Weapons.Ring;
 
 namespace LUO.Game.Weapons;
 
+public enum WeaponKind { PortalGun, MagnetGun, LaserGun }
+
 public sealed class WeaponLoadout
 {
     private readonly WeaponController[] weapons;
@@ -11,8 +13,8 @@ public sealed class WeaponLoadout
     private int lastActive = -1;
 
     public RingMenu Ring { get; }
-
     public PlayerPortalPlacement PortalPlacement { get; }
+    public WeaponKind ActiveKind => (WeaponKind)active;
 
     private WeaponLoadout(WeaponController[] weapons, PlayerPortalPlacement placement)
     {
@@ -23,14 +25,6 @@ public sealed class WeaponLoadout
 
     public bool RingMenuOpen => Ring.IsOpen;
 
-    public string ActiveDisplayName => weapons[active] switch
-    {
-        PortalPlacementWeapon => "传送枪",
-        MagnetWeapon => "磁力枪",
-        LaserWeapon => "激光枪",
-        _ => "武器"
-    };
-
     public static WeaponLoadout? CreateForLevel(string levelId, Action refreshPortals, Action<string>? notify = null)
     {
         if (levelId is not (LuoGameModule.FirstLevel or LuoGameModule.PortalLabLevel))
@@ -40,7 +34,7 @@ public sealed class WeaponLoadout
         {
             new PortalPlacementWeapon(placement, refreshPortals, notify),
             new MagnetWeapon(),
-            new LaserWeapon(),
+            new LaserWeapon { PortalPlacement = placement },
         };
         return new WeaponLoadout(list, placement);
     }
@@ -62,6 +56,7 @@ public sealed class WeaponLoadout
     public void FixedUpdate(GameContext context, SourcePlayer player, InputState input, float dt)
     {
         context.WeaponRingMenuOpen = Ring.IsOpen;
+        bool inputBlocked = context.Paused || context.Overlay.Visible || Ring.IsOpen;
 
         if (PressedKey(input, "D1", "Digit1")) { Select(0); Ring.Close(); }
         if (PressedKey(input, "D2", "Digit2")) { Select(1); Ring.Close(); }
@@ -74,6 +69,8 @@ public sealed class WeaponLoadout
                 Ring.Close();
             else if (input.PrimaryFirePressed)
                 Ring.TryActivatePrimary();
+            foreach (var weapon in weapons)
+                weapon.SampleInput(input, consoleInputBlocked: true);
             SyncLockShoot();
             context.WeaponRingMenuOpen = Ring.IsOpen;
             return;
@@ -83,19 +80,21 @@ public sealed class WeaponLoadout
         {
             Ring.Open();
             context.WeaponRingMenuOpen = true;
-            context.Log("[Weapon] Tab 武器环菜单");
             SyncLockShoot();
             return;
         }
 
+        foreach (var weapon in weapons)
+            weapon.SampleInput(input, inputBlocked);
         if (weapons.Length == 0) return;
         if (active != lastActive)
         {
             lastActive = active;
-            context.Log($"[Weapon] {ActiveDisplayName}");
+            context.Log($"[Weapon] {ActiveKind}");
         }
         SyncLockShoot();
-        weapons[active].FixedUpdate(context, player, input, dt);
+        weapons[active].TickCooldown(dt);
+        weapons[active].FixedUpdateWeapon(context, player, input, dt);
         context.WeaponRingMenuOpen = Ring.IsOpen;
     }
 
@@ -126,5 +125,4 @@ public sealed class WeaponLoadout
             if (input.Pressed.Contains(name)) return true;
         return false;
     }
-
 }

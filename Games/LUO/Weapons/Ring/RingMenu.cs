@@ -15,12 +15,8 @@ public sealed class RingMenu
     private bool isOpen;
     private int hoverIndex = -1;
     private Vector2 pointer = new(.5f, .5f);
-
-    private const float CenterX = .5f;
-    private const float CenterY = .5f;
-    private const float OuterRadius = .38f;
-    private const float InnerRadius = .14f;
-    private const float IconRadius = OuterRadius * .725f;
+    private int viewWidth;
+    private int viewHeight;
 
     public RingMenu(Ring ring, RingMenu? parent = null)
     {
@@ -49,25 +45,27 @@ public sealed class RingMenu
 
     private void RestoreFromChild() => activeChild = null;
 
-    public void OnPointerMove(Vector2 normalizedScreen)
+    public void OnPointerMove(Vector2 viewportNormalized, int width, int height)
     {
-        pointer = normalizedScreen;
-        if (activeChild != null) { activeChild.OnPointerMove(normalizedScreen); return; }
-        hoverIndex = ActiveElementIndex(normalizedScreen);
+        pointer = viewportNormalized;
+        viewWidth = width;
+        viewHeight = height;
+        if (activeChild != null) { activeChild.OnPointerMove(viewportNormalized, width, height); return; }
+        hoverIndex = ActiveElementIndex(viewportNormalized, width, height);
     }
 
     public bool TryActivatePrimary(Vector2? screen = null)
     {
         var at = screen ?? pointer;
         if (activeChild != null) return activeChild.TryActivatePrimary(at);
-        int index = ActiveElementIndex(at);
+        int index = ActiveElementIndex(at, viewWidth, viewHeight);
         if (index < 0 || index >= SegmentCount) return false;
         if (index >= Elements.Count) return false;
         var element = Elements[index];
         if (element.NextRing != null)
         {
             activeChild = new RingMenu(element.NextRing, this) { isOpen = true };
-            activeChild.OnPointerMove(at);
+            activeChild.OnPointerMove(at, viewWidth, viewHeight);
             return true;
         }
         if (element.Trigger)
@@ -85,13 +83,14 @@ public sealed class RingMenu
 
     public static float NormalizeAngle(float a) => (-a + 360f) % 360f;
 
-    /// <summary>Unity <c>Update</c> hit test: SignedAngle(up, mouse-center, forward) - step/2.</summary>
-    public int ActiveElementIndex(Vector2 normalizedScreen)
+    public int ActiveElementIndex(Vector2 viewportNormalized, int width, int height)
     {
-        float dx = normalizedScreen.X - CenterX;
-        float dyUp = CenterY - normalizedScreen.Y;
+        if (width <= 0 || height <= 0 || !RingMenuLayout.IsFinitePointer(viewportNormalized)) return -1;
+        var design = RingMenuLayout.PointerInDesign(viewportNormalized, width, height);
+        float dx = design.X - RingMenuLayout.Center;
+        float dyUp = RingMenuLayout.Center - design.Y;
         float dist = MathF.Sqrt(dx * dx + dyUp * dyUp);
-        if (dist < InnerRadius || dist > OuterRadius * 1.02f) return -1;
+        if (dist < RingMenuLayout.InnerRadius || dist > RingMenuLayout.OuterRadius * 1.02f) return -1;
         var dir = new Vector2(dx, dyUp);
         if (dir.LengthSquared() < 1e-12f) return -1;
         dir = Vector2.Normalize(dir);
@@ -103,12 +102,14 @@ public sealed class RingMenu
         return index;
     }
 
-    public void InitPiece() { }
-
     public void Draw(GameContext context)
     {
         if (!isOpen && activeChild == null) return;
         if (activeChild != null) { activeChild.Draw(context); return; }
+        var host = context.Presentation;
+        if (host is not { Width: > 0, Height: > 0 }) return;
+        viewWidth = host.Width;
+        viewHeight = host.Height;
 
         var output = context.Rendering.Main;
 
@@ -117,9 +118,11 @@ public sealed class RingMenu
             if (i >= Elements.Count || !Elements[i].HasCakePiece) continue;
             bool hot = i == hoverIndex;
             var color = hot ? new Vector4(1, 1, 1, .75f) : new Vector4(1, 1, 1, .5f);
-            RingCakePiece.Draw(output, CenterX, CenterY, InnerRadius, OuterRadius, i, SegmentCount, GapWidthDegree, color);
+            RingCakePiece.Draw(output, RingMenuLayout.Center, RingMenuLayout.Center, RingMenuLayout.InnerRadius,
+                RingMenuLayout.OuterRadius, i, SegmentCount, GapWidthDegree, color);
             if (Elements[i].Icon is { } icon)
-                RingCakePiece.DrawIcon(output, CenterX, CenterY, IconRadius, i, SegmentCount, icon);
+                RingCakePiece.DrawIcon(output, RingMenuLayout.Center, RingMenuLayout.Center, RingMenuLayout.IconRadius,
+                    i, SegmentCount, icon);
         }
     }
 
@@ -128,11 +131,13 @@ public sealed class RingMenu
         if (!IsOpen) return;
         var host = context.Presentation;
         if (host is not { Width: > 0, Height: > 0 }) return;
+        viewWidth = host.Width;
+        viewHeight = host.Height;
         host.Enabled = true;
         host.MenuVisible = true;
         host.PointerClickOnRelease = false;
-        host.PointerMove = OnPointerMove;
-        OnPointerMove(pointer);
+        host.PointerMove = p => OnPointerMove(p, host.Width, host.Height);
+        OnPointerMove(pointer, host.Width, host.Height);
         activeChild?.Present(context);
     }
 }
