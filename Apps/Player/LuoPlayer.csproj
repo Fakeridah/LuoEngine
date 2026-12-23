@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Engine/Managed/Luo.Runtime/Luo.Runtime.csproj" />
+    <ProjectReference Include="../../Engine/Managed/Luo.ProcMesh/Luo.ProcMesh.csproj" />
     <ProjectReference Include="../../Engine/Managed/Luo.Rendering/Luo.Rendering.csproj" />
   </ItemGroup>
 </Project>

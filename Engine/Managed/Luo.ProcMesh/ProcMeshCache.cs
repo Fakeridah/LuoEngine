@@ -7,6 +7,7 @@ namespace Luo.ProcMesh;
 
 public static class ProcMeshCache
 {
+    public const int MaxEntries = 512;
     private static readonly ConcurrentDictionary<string, ProcMeshResult> Entries = new(StringComparer.Ordinal);
 
     public static string BuildCacheKey(ProcMeshSpec spec, ProcMeshBudgetLimits budget)
@@ -38,8 +39,12 @@ public static class ProcMeshCache
     public static bool TryGet(string cacheKey, out ProcMeshResult? result) =>
         Entries.TryGetValue(cacheKey, out result);
 
-    public static ProcMeshResult GetOrAdd(string cacheKey, Func<ProcMeshResult> factory) =>
-        Entries.GetOrAdd(cacheKey, _ => factory());
+    public static ProcMeshResult GetOrAdd(string cacheKey, Func<ProcMeshResult> factory)
+    {
+        if (Entries.Count > MaxEntries)
+            Entries.Clear();
+        return Entries.GetOrAdd(cacheKey, _ => factory());
+    }
 
     public static void Clear() => Entries.Clear();
 }
