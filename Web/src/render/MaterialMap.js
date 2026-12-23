@@ -1,7 +1,8 @@
 /**
  * Maps engine LitMaterial / material ids → Three.js materials (T-F1).
- * F0: placeholder; no texture loads.
  */
+
+import * as THREE from '../../vendor/three.module.js';
 
 /**
  * @param {object | null | undefined} lit
@@ -24,10 +25,21 @@ export function litMaterialToStandardParams(lit) {
   };
 }
 
+/** @param {object} dto LitMaterialDto */
+export function litMaterialFromDto(dto) {
+  const p = litMaterialToStandardParams(dto);
+  return new THREE.MeshStandardMaterial({
+    color: new THREE.Color(p.color.r, p.color.g, p.color.b),
+    metalness: p.metalness,
+    roughness: p.roughness,
+    side: dto.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+  });
+}
+
 /**
  * @param {import('three').MeshStandardMaterial} _material
  * @param {object} _lit
  */
 export function applyLitMaterial(_material, _lit) {
-  // F1: full field mapping + texture paths
+  // Texture paths wired when W4 assets are present
 }

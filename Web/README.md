@@ -72,7 +72,23 @@ Web/
     audio/WebAudioPlaceholder.js
 ```
 
+## Publish (T-F6)
+
+Run `Tools/PublishWeb.ps1` from repo root (does not run automatically). Output: `Out/web/LuoEngine/` with `wasm/`, `Web` assets, and referenced `Games/LUO` levels.
+
+## Web manual acceptance (T-F7)
+
+1. **Independent open**: Serve `Web/` or publish output over HTTP; page loads without desktop `LuoPlayer.exe`.
+2. **No desktop player**: Confirm no WinForms window; only browser tab active.
+3. **128 Hz fixed step**: Console/log shows `fixedTick` once per 1/128 s accumulated (see `main.js` accumulator).
+4. **Landing alignment**: Compare spawn Y/Z in level JSON vs in-game HUD after WASM host loads the same level.
+5. **Input focus**: Click canvas → pointer lock; WASD only affects sim when focused; blur clears keys.
+6. **Menu/pause**: Esc injects pause command to host; overlay visible when WASM sets paused HUD.
+7. **Missing files**: Broken fixture/project URL shows boot error banner with message (not blank WebGL).
+8. **`proc:box` alignment**: Drawable uses `procmesh:` buffer; feet ray matches box collider half-extents × scale in ProcLab.
+9. **Refresh**: Reload page → `loadProject` runs again; session state resets via host `reset()`.
+
 ## Next milestones
 
-- **T-F1**: Apply full `SceneRenderPlan` (meshes from proc buffers, materials, camera mapping).
-- **T-W2 / T-W4**: Wire WASM host and stabilize DTO vs `fixtures/render-plan.sample.json`.
+- Link live WASM exports in `host.js` (`createHost({ wasmModule })`).
+- Portal offscreen targets (F5) when `SceneRenderPlan` views carry non-empty `target`.

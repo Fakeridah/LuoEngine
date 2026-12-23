@@ -1,22 +1,70 @@
 /**
- * Keyboard/mouse → InputState (T-F2). F0: stub only; does not drive simulation.
+ * Input → InputState + Pointer Lock (T-F2).
  */
 
-/** @param {ReturnType<import('./host.js').createMockHost>} _host */
-export function createInputCollector(_host) {
+/** @param {{ injectInput: (o: object) => void }} host */
+export function createInputCollector(host) {
+  const keys = new Set();
+  let lookDX = 0;
+  let lookDY = 0;
+  let jumpPressed = false;
+  let jumpHeld = false;
+  let crouch = false;
+  let bound = false;
+
+  const onKeyDown = (e) => {
+    keys.add(e.code);
+    if (e.code === 'Space') jumpPressed = true;
+    if (e.code === 'ControlLeft' || e.code === 'ControlRight') crouch = true;
+    if (e.code === 'Escape') host.injectInput({ menuCommand: 'pause' });
+  };
+  const onKeyUp = (e) => {
+    keys.delete(e.code);
+    if (e.code === 'ControlLeft' || e.code === 'ControlRight') crouch = false;
+  };
+  const onMouseMove = (e) => {
+    if (document.pointerLockElement) {
+      lookDX += e.movementX;
+      lookDY += e.movementY;
+    }
+  };
+  const onBlur = () => keys.clear();
+
   return {
-    /** Call once per fixed tick boundary (F3). */
-    sampleForTick() {
-      return {
-        move: { x: 0, y: 0 },
-        look: { x: 0, y: 0 },
-        jumpPressed: false,
-        jumpHeld: false,
-        crouch: false,
-        sprint: false,
-      };
+    bind(canvas) {
+      if (bound) return;
+      bound = true;
+      window.addEventListener('keydown', onKeyDown);
+      window.addEventListener('keyup', onKeyUp);
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('blur', onBlur);
+      canvas.addEventListener('click', () => canvas.requestPointerLock?.());
     },
-    bind(_canvas) {},
-    unbind() {},
+    unbind() {
+      if (!bound) return;
+      bound = false;
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('blur', onBlur);
+    },
+    sampleForTick(mouseRadiansPerPixel = 0.00087) {
+      const moveX = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      const moveY = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+      const look = { x: lookDX * mouseRadiansPerPixel, y: lookDY * mouseRadiansPerPixel };
+      lookDX = lookDY = 0;
+      jumpHeld = keys.has('Space');
+      const out = {
+        move: { x: moveX, y: moveY },
+        look,
+        jumpPressed,
+        jumpHeld,
+        crouch,
+        sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+      };
+      jumpPressed = false;
+      host.injectInput(out);
+      return out;
+    },
   };
 }
