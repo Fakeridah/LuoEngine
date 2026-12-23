@@ -1,0 +1,49 @@
+{
+  "id": "luo.proc-lab",
+  "name": "Proc Lab",
+  "spawnPosition": { "x": 0, "y": 2, "z": 0 },
+  "spawnRotation": { "x": 0, "y": 0, "z": 0, "w": 1 },
+  "ambient": { "x": 0.22, "y": 0.22, "z": 0.22 },
+  "objects": [
+    {
+      "id": 1,
+      "name": "Floor",
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 },
+      "scale": { "x": 4, "y": 1, "z": 4 },
+      "mesh": "proc:plane",
+      "material": { "baseColor": { "x": 0.4, "y": 0.4, "z": 0.45, "w": 1 }, "smoothness": 0.3 },
+      "collider": { "kind": "Box", "motion": "Static", "layer": 8, "halfExtents": { "x": 20, "y": 0.1, "z": 20 } }
+    },
+    {
+      "id": 2,
+      "name": "Ramp",
+      "position": { "x": -3, "y": 0, "z": 2 },
+      "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 },
+      "scale": { "x": 2, "y": 1, "z": 2 },
+      "mesh": "proc:ramp",
+      "material": { "baseColor": { "x": 0.6, "y": 0.5, "z": 0.2, "w": 1 } },
+      "collider": { "kind": "Box", "motion": "Static", "layer": 8, "halfExtents": { "x": 0.5, "y": 0.25, "z": 0.5 } }
+    },
+    {
+      "id": 3,
+      "name": "Stairs",
+      "position": { "x": 2, "y": 0, "z": -2 },
+      "rotation": { "x": 0, "y": 0.7071068, "z": 0, "w": 0.7071068 },
+      "scale": { "x": 2, "y": 1, "z": 2 },
+      "mesh": "proc:stairs",
+      "material": { "baseColor": { "x": 0.5, "y": 0.55, "z": 0.6, "w": 1 } },
+      "collider": { "kind": "Box", "motion": "Static", "layer": 8, "halfExtents": { "x": 0.5, "y": 0.5, "z": 0.5 } }
+    },
+    {
+      "id": 4,
+      "name": "ProcBox",
+      "position": { "x": 0, "y": 1, "z": 4 },
+      "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 },
+      "scale": { "x": 1, "y": 1, "z": 1 },
+      "mesh": "proc:box",
+      "material": { "baseColor": { "x": 0.8, "y": 0.2, "z": 0.2, "w": 1 } },
+      "collider": { "kind": "Box", "motion": "Static", "layer": 8, "halfExtents": { "x": 0.5, "y": 0.5, "z": 0.5 } }
+    }
+  ]
+}

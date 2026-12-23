@@ -10,7 +10,8 @@
     "test.coordinate.start": "Levels/Test_A.json",
     "test.coordinate.checkpoint": "Levels/Test_B.json",
     "test.progress.finish": "Levels/Test_C.json",
-    "luo.portal-lab": "Levels/PortalLab.json"
+    "luo.portal-lab": "Levels/PortalLab.json",
+    "luo.proc-lab": "Levels/ProcLab.json"
   },
   "tickRate": 128,
   "mouseRadiansPerPixel": {
