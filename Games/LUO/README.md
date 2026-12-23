@@ -20,6 +20,7 @@ LuoEngine 的桌面游戏内容与玩法模块（.NET 8，目标框架 `net8.0`�
 - WASD / 方向键移动，鼠标控制视角
 - Space 跳跃，Ctrl 或 C 蹲下，Shift 加速
 - Esc 暂停 / 返回上级菜单；菜单内用方向键、Tab、Enter 或鼠标操作；滚轮滚动菜单与列表
+- **第一关 / 传送门实验室**：**Tab** 打开武器环菜单（鼠标移入选扇区，**左键**确认）；默认 **传送枪** — **左键蓝门 / 右键橙门**（两面都放后才能互穿）；**1/2/3** 仍可直接切枪
 - 灵敏度、按键绑定、音量、显示等可在游戏内设置中调整或重置
 
 ## 模块入口与当前实现
@@ -50,7 +51,7 @@ python -B Games\LUO\Tools\audit_menu.py --unity-root D:\Unity\LUO --check
 ## 已知差异与未实现（现状）
 
 - 传送门只支持世界竖直轴（±Y）的固定门对；动态物体跨门、远端平台携带、跨门克隆尚未实现。
-- 玩家放门：第一关 / PortalLab 装备 **PortalGun**（左/右键蓝橙门，逻辑对照 Unity `PortalPlacement.cs`）；**MagnetGun / LaserWeapon** 仅占位日志；径向 RingMenu 未做（用 `1/2/3` 与滚轮切换）。未移植 Unity `Portal.cs` 碰撞开孔与视图递归全量行为。
+- 武器（第一关 / PortalLab）：Tab **RingMenu**（Unity 环菜单契约）、**PortalGun**（Source 32×56 HU 简校验）、**MagnetGun**（overlap+Gilbert，无 `Magnet` 组件/VFX）、**LaserGun**（递归 trace+贴花，无 LineRenderer/VFX）。仍缺 Unity `Portal.cs` 全量 `FixIntersects`/开孔探针、磁体场景组件、激光反射器/接收器实体。
 - 菜单 / HUD 的屏幕内布局与鼠标直接操作部分仍由宿主侧栏回退；与 Unity 原版的逐像素画面对照尚未完成。
 - 导出器只覆盖当前已导出场景；更多嵌套 Prefab、场景脚本、完整输入重绑定未迁移。
 
