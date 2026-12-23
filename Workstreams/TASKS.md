@@ -12,7 +12,7 @@
 
 - [x] cc2c880 T-M0 建模核骨架与契约 · 写：`Engine/Managed/Luo.Engine/ProcMeshTypes.cs`、`Engine/Managed/Luo.Engine/Contracts.cs`（仅 `SceneObject.Proc` + JSON 选项核对）、`Engine/Managed/Luo.ProcMesh/Luo.ProcMesh.csproj`、`ProcMesh.cs`、`ProcMeshRequest.cs`、`ProcMeshResult.cs`、`ProcMeshCache.cs`、`ProcMeshBudget.cs` · 读：`Contracts.cs`、`Luo.Engine.csproj`、项目 JSON 加载代码 · 清单见 MASTER_PLAN §6 M0
 - [x] 5991c91 T-M1 P0 基本体生成器 box/plane/cylinder/sphere · 写：`Luo.ProcMesh/Generators/{Box,Plane,Cylinder,Sphere}Generator.cs` · 读：`Luo.Rendering/{MeshGeometry,UnityPrimitiveGeometry,UnityPlaneGeometry}.cs`、`Contracts.cs` · 清单见 §6 M1
-- [x] T-M2 旧名兼容 + Renderer 接入 [待用户试玩] · 写：`Luo.ProcMesh/Compat/LegacyPrimitiveMap.cs`、`Luo.Rendering/Renderer.cs` 相关调用点 · 读：`Renderer.cs`、`MeshGeometry.cs` 调用处、`Games/LUO/Levels/FirstLevel.json` · 清单见 §6 M2；完成后等用户试玩第一关
+- [x] 7685a4d T-M2 旧名兼容 + Renderer 接入 [待用户试玩] · 写：`Luo.ProcMesh/Compat/LegacyPrimitiveMap.cs`、`Luo.Rendering/Renderer.cs` 相关调用点 · 读：`Renderer.cs`、`MeshGeometry.cs` 调用处、`Games/LUO/Levels/FirstLevel.json` · 清单见 §6 M2；完成后等用户试玩第一关
 - [ ] T-M3 CollisionBuilder + SourceBrushWorld 接入【用户门】 · 写：`Luo.ProcMesh/Collision/CollisionBuilder.cs`、`Games/LUO/Movement/SourceBrushWorld.cs`（令牌）、`ProcMeshTypes.cs`/`Contracts.cs` 必要扩展（令牌） · 读：`SourceBrushWorld.cs`、`SourcePlayer.cs`、`Contracts.cs` · 清单见 §6 M3
 - [ ] T-M4 P1 KZ 积木 + ProcLab【用户门】 · 写：`Generators/{RoundedBox,Ramp,Wedge,Stairs,Frame,Pillar}Generator.cs`、`Games/LUO/Levels/ProcLab.json`、`Games/LUO/LUO.luoproject` 关卡登记（如需要） · 清单见 §6 M4
 - [ ] T-M5 预算/缓存上限 + `--dump-proc` · 写：`ProcMeshBudget.cs`、`ProcMeshCache.cs`、必要时 `Apps/Player/Program.cs` · 清单见 §6 M5

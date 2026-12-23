@@ -207,6 +207,13 @@ public interface IGameModule
     void Command(GameContext context, string command);
     void Shutdown(GameContext context);
 }
+/// <summary>Platform services injected by desktop or web hosts (W1).</summary>
+public interface IGameHostServices
+{
+    IPhysicsWorld CreatePhysicsWorld();
+    IAudioSystem CreateAudio(string contentRoot);
+}
+
 public static class LuoJson
 {
     public static readonly JsonSerializerOptions Options = new()

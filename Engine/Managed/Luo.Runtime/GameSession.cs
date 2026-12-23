@@ -13,8 +13,9 @@ public sealed class GameSession : IDisposable
     private readonly ISaveStore saves;
     private readonly Action<string> log;
     private readonly IDisplayControl? display;
-    private NativePhysicsWorld? physics;
-    private AudioSystem? audio;
+    private readonly IGameHostServices hostServices;
+    private IPhysicsWorld? physics;
+    private IAudioSystem? audio;
     private IGameModule? module;
     private float? fixedInterval;
     private uint[]? appliedLayerMasks;
@@ -24,13 +25,16 @@ public sealed class GameSession : IDisposable
     public bool ExitRequested { get; private set; }
     public ProjectFile Project => project;
     public GameSession(ProjectFile project, string? initialLevel = null, ISaveStore? saves = null, Action<string>? log = null)
-        : this(project, initialLevel, saves, log, null) { }
+        : this(project, initialLevel, saves, log, null, null) { }
     public GameSession(ProjectFile project, string? initialLevel, ISaveStore? saves, Action<string>? log, IDisplayControl? display)
+        : this(project, initialLevel, saves, log, display, DesktopGameHostServices.Instance) { }
+    public GameSession(ProjectFile project, string? initialLevel, ISaveStore? saves, Action<string>? log, IDisplayControl? display, IGameHostServices? hostServices)
     {
         this.project = project;
         this.saves = saves ?? new SaveStore(project.Data.ProjectId);
         this.log = log ?? Console.WriteLine;
         this.display = display;
+        this.hostServices = hostServices ?? DesktopGameHostServices.Instance;
         availableLevelIds = project.Data.Levels.Keys.ToHashSet(StringComparer.Ordinal);
         moduleType = project.LoadModule();
         Load(initialLevel ?? project.Data.EntryLevel);
@@ -46,8 +50,8 @@ public sealed class GameSession : IDisposable
         if (requiredRate is int rate && (rate < 1 || rate > 1000 || rate != project.Data.TickRate))
             throw new InvalidDataException($"Game module requires a valid fixed tick rate of {rate} Hz; project specifies {project.Data.TickRate} Hz.");
         float? nextInterval = requiredRate is int hz ? (float)(1.0 / hz) : null;
-        var world = new NativePhysicsWorld();
-        AudioSystem? levelAudio = null;
+        var world = hostServices.CreatePhysicsWorld();
+        IAudioSystem? levelAudio = null;
         GameContext? ctx = null;
         bool initializing = false, committed = false, requestedExit = false;
         string? requestedLevel = null;
@@ -60,7 +64,7 @@ public sealed class GameSession : IDisposable
             foreach (var obj in level.Objects)
                 if (obj.Collider is { Kind: not ShapeKind.None } collider)
                     bodies.Add(obj.Id, world.AddBody(collider, obj.Position, obj.Rotation, obj.Scale, obj.Id));
-            levelAudio = new AudioSystem(project.Root);
+            levelAudio = hostServices.CreateAudio(project.Root);
             ctx = new GameContext
             {
                 Physics = world, Audio = levelAudio, Display = display, Level = level, LayerTags = project.Data.LayerTags,
