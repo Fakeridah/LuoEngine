@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Luo.Engine/Luo.Engine.csproj" />
+    <ProjectReference Include="../Luo.ProcMesh/Luo.ProcMesh.csproj" />
   </ItemGroup>
 </Project>

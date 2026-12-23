@@ -1,6 +1,8 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Luo.Engine;
+using Luo.ProcMesh;
+using Luo.ProcMesh.Compat;
 
 namespace Luo.Rendering;
 
@@ -403,25 +405,33 @@ public sealed partial class Renderer : IDisposable
     private static bool Primitive(string name) => name.Equals("cube", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("plane", StringComparison.OrdinalIgnoreCase) || name.Equals("cylinder", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("sphere", StringComparison.OrdinalIgnoreCase);
-    private unsafe uint Mesh(string name, string root)
+
+    private unsafe uint Mesh(SceneObject obj, string root)
     {
+        var name = obj.Mesh;
         if (skinnedMeshes.TryGetValue(name, out uint skinned)) return skinned;
         if (lightmappedMeshes.TryGetValue(name, out uint lightmapped)) return lightmapped;
-        bool primitive = Primitive(name);
-        string key = primitive ? "primitive:" + name.ToLowerInvariant() : Path.GetFullPath(Path.Combine(root, name));
-        if (meshes.TryGetValue(key, out uint id)) return id;
-        Geometry g;
-        if (primitive) g = MeshGeometry.BuiltIn(name);
-        else
+        if (LegacyPrimitiveMap.TryCreateRequest(name, obj.Proc, obj.Name, out var procRequest))
         {
-            if (!string.Equals(Path.GetExtension(key), ".obj", StringComparison.OrdinalIgnoreCase))
-                throw new NotSupportedException("Only OBJ meshes are supported: " + key);
-            g = MeshGeometry.LoadObj(key);
+            var result = ProcMesh.Generate(procRequest);
+            string key = "procmesh:" + result.CacheKey;
+            if (meshes.TryGetValue(key, out uint cachedProc)) return cachedProc;
+            var g = ProcMeshGpuAdapter.ToGeometry(result.Visual);
+            fixed (Vertex* v = g.Vertices)
+            fixed (uint* i = g.Indices)
+                cachedProc = CheckHandle(Native.LuoRendererCreateMesh(handle, v, g.Vertices.Length, i, g.Indices.Length));
+            meshes.Add(key, cachedProc);
+            return cachedProc;
         }
-        fixed (Vertex* v = g.Vertices)
-        fixed (uint* i = g.Indices)
-            id = CheckHandle(Native.LuoRendererCreateMesh(handle, v, g.Vertices.Length, i, g.Indices.Length));
-        meshes.Add(key, id); return id;
+        string assetKey = Path.GetFullPath(Path.Combine(root, name));
+        if (meshes.TryGetValue(assetKey, out uint id)) return id;
+        if (!string.Equals(Path.GetExtension(assetKey), ".obj", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("Only OBJ meshes are supported: " + assetKey);
+        var assetGeo = MeshGeometry.LoadObj(assetKey);
+        fixed (Vertex* v = assetGeo.Vertices)
+        fixed (uint* i = assetGeo.Indices)
+            id = CheckHandle(Native.LuoRendererCreateMesh(handle, v, assetGeo.Vertices.Length, i, assetGeo.Indices.Length));
+        meshes.Add(assetKey, id); return id;
     }
     private unsafe uint Texture(string? name, string root, bool srgb)
     {
@@ -562,7 +572,7 @@ public sealed partial class Renderer : IDisposable
             (preserveSpecular ? 64u : 0u);
         return new DrawData
         {
-            World = world, NormalMatrix = Matrix4x4.Transpose(inverse), Mesh = Mesh(obj.Mesh, root),
+            World = world, NormalMatrix = Matrix4x4.Transpose(inverse), Mesh = Mesh(obj, root),
             Material = new MaterialData
             {
                 BaseColor = m.BaseColor, Metallic = m.Metallic, Smoothness = m.Smoothness, Emission = m.Emission,
