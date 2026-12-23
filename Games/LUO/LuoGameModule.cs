@@ -3,6 +3,7 @@ using System.Text.Json;
 using Luo.Engine;
 using LUO.Game.Movement;
 using LUO.Game.Gameplay;
+using LUO.Game.Weapons;
 
 namespace LUO.Game;
 
@@ -25,6 +26,7 @@ public sealed partial class LuoGameModule : IGameModule
     private SceneGraphicsDefaults graphicsDefaults;
     private GameProgress progress = new();
     private SourcePlayer? player;
+    private WeaponLoadout? weaponLoadout;
     private PortalViews? portalViews;
     private SceneCharacterVisuals? characterVisuals;
     private CatalogEntry? current;
@@ -142,7 +144,7 @@ public sealed partial class LuoGameModule : IGameModule
         chapterReturnIntent = null; resultSeconds = 0; resultNext = null;
         if (context.Level.Id == MenuLevel)
         {
-            player = null; current = null; screen = Screen.Main;
+            player = null; weaponLoadout = null; current = null; screen = Screen.Main;
             context.Camera.Position = new Vector3(0, 1.5f, -4);
             context.Camera.Rotation = Quaternion.Identity;
             ShowMain(context);
@@ -176,6 +178,7 @@ public sealed partial class LuoGameModule : IGameModule
         // The pinned player's aiming component supplies its initial world view.
         if (context.Level.Id == FirstLevel)
             player.SetViewRotation(player.CameraSettings.InitialViewRotation);
+        weaponLoadout = WeaponLoadout.CreateForLevel(context.Level.Id, () => RefreshDynamicPortals(context));
         player.PortalTraversed += passage =>
         {
             context.Camera.RequestTemporalHistoryReset();
@@ -251,6 +254,17 @@ public sealed partial class LuoGameModule : IGameModule
             Resume(context);
     }
 
+    private void RefreshDynamicPortals(GameContext context)
+    {
+        if (player == null || weaponLoadout == null) return;
+        var extra = weaponLoadout.PortalPlacement.BuildPassage() is { } passage
+            ? (IReadOnlyList<PortalPassage>)[passage]
+            : Array.Empty<PortalPassage>();
+        var net = new PortalNetwork(context.Level.Objects, extra);
+        player.ReplacePortals(net);
+        portalViews = net.Any ? new PortalViews(context, net) : null;
+    }
+
     public void FixedUpdate(GameContext context, InputState input, float dt)
     {
         if (context.Paused || screen != Screen.Play || player == null || finished) return;
@@ -292,6 +306,7 @@ public sealed partial class LuoGameModule : IGameModule
         if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.LoadLocation)) LoadLocation(context);
         if (!dialogueConsumed && ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.Interact)) Interact(context);
         player.AntiBhop = InZone(context, "anti-bhop");
+        weaponLoadout?.FixedUpdate(context, player, input, dt);
         bool wasGrounded = player.Grounded;
         Vector3 positionBefore = player.Feet, velocityBefore = player.Velocity;
         float lookScale = LookSensitivity.Scale(settings.Sensitivity);

@@ -155,6 +155,11 @@ internal sealed class PlayerForm : Form
         };
         viewport.MouseDown += (_, e) =>
         {
+            if (!menuInputActive && captured && e.Button is MouseButtons.Left or MouseButtons.Right)
+            {
+                pressed.Add(e.Button == MouseButtons.Left ? "MouseLeft" : "MouseRight");
+                return;
+            }
             if (e.Button != MouseButtons.Left) return;
             pendingPointerTarget = -1;
             pendingPointerScope = presentation.PointerScope;
@@ -377,6 +382,8 @@ internal sealed class PlayerForm : Form
             JumpPressed = !menuInputActive && pressed.Contains(nameof(Keys.Space)),
             JumpHeld = GameplayHeld(Keys.Space), Crouch = GameplayHeld(Keys.ControlKey) || GameplayHeld(Keys.C),
             Sprint = GameplayHeld(Keys.ShiftKey),
+            PrimaryFirePressed = !menuInputActive && pressed.Contains("MouseLeft"),
+            SecondaryFirePressed = !menuInputActive && pressed.Contains("MouseRight"),
             MoveLeftHeld = Down(Keys.A, Keys.Left), MoveRightHeld = Down(Keys.D, Keys.Right),
             MoveForwardHeld = Down(Keys.W, Keys.Up), MoveBackHeld = Down(Keys.S, Keys.Down),
             Pressed = new HashSet<string>(pressed, StringComparer.Ordinal),
