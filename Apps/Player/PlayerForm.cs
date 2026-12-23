@@ -103,6 +103,7 @@ internal sealed class PlayerForm : Form
     private int pendingPointerTarget = -1;
     private int pendingPointerScope;
     private bool leftPointerDown;
+    private bool leftMouseHeld, rightMouseHeld, middleMouseHeld;
     private Point pendingPointerStart;
     private string menuSignature = "";
     internal bool StartupFailed { get; private set; }
@@ -155,9 +156,19 @@ internal sealed class PlayerForm : Form
         };
         viewport.MouseDown += (_, e) =>
         {
-            if (!menuInputActive && captured && e.Button is MouseButtons.Left or MouseButtons.Right)
+            if (!menuInputActive && (!presentation.Enabled || !presentation.MenuVisible) &&
+                e.Button is MouseButtons.Left or MouseButtons.Right or MouseButtons.Middle)
             {
-                pressed.Add(e.Button == MouseButtons.Left ? "MouseLeft" : "MouseRight");
+                if (e.Button == MouseButtons.Left) leftMouseHeld = true;
+                else if (e.Button == MouseButtons.Right) rightMouseHeld = true;
+                else middleMouseHeld = true;
+                pressed.Add(e.Button switch
+                {
+                    MouseButtons.Left => "MouseLeft",
+                    MouseButtons.Right => "MouseRight",
+                    _ => "MouseMiddle",
+                });
+                if (!captured) SampleMouse(true);
                 return;
             }
             if (e.Button != MouseButtons.Left) return;
@@ -179,6 +190,9 @@ internal sealed class PlayerForm : Form
         };
         viewport.MouseUp += (_, e) =>
         {
+            if (e.Button == MouseButtons.Left) leftMouseHeld = false;
+            if (e.Button == MouseButtons.Right) rightMouseHeld = false;
+            if (e.Button == MouseButtons.Middle) middleMouseHeld = false;
             if (e.Button != MouseButtons.Left) return;
             int target = pendingPointerTarget;
             pendingPointerTarget = -1;
@@ -196,7 +210,9 @@ internal sealed class PlayerForm : Form
         {
             pendingPointerTarget = -1;
             leftPointerDown = false;
-            held.Clear(); blockedUntilRelease.Clear(); pressed.Clear(); mouseLook = Vector2.Zero; ReleaseMouse();
+            held.Clear(); blockedUntilRelease.Clear(); pressed.Clear(); mouseLook = Vector2.Zero;
+            leftMouseHeld = rightMouseHeld = middleMouseHeld = false;
+            ReleaseMouse();
         };
     }
     protected override void OnShown(EventArgs e)
@@ -234,6 +250,8 @@ internal sealed class PlayerForm : Form
         // WinForms treats Tab as a dialog key before OnKeyDown.
         if ((keyData == Keys.Tab || keyData == (Keys.Shift | Keys.Tab)) && presentation.Enabled && presentation.MenuVisible)
         {
+            if (session?.Context.WeaponRingMenuOpen == true && keyData == Keys.Tab)
+                return false;
             PresentationKey(keyData == Keys.Tab ? "Tab" : "Shift+Tab");
             return true;
         }
@@ -243,7 +261,8 @@ internal sealed class PlayerForm : Form
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (session != null) SetMenuInputMode(session.Context.Paused || session.Context.Overlay.Visible);
+        if (session != null)
+            SetMenuInputMode(session.Context.Paused || session.Context.Overlay.Visible || session.Context.WeaponRingMenuOpen);
         if (blockedUntilRelease.Contains(e.KeyCode)) { e.Handled = true; return; }
         bool first = held.Add(e.KeyCode);
         string key = PresentationKeyName(e);
@@ -384,6 +403,9 @@ internal sealed class PlayerForm : Form
             Sprint = GameplayHeld(Keys.ShiftKey),
             PrimaryFirePressed = !menuInputActive && pressed.Contains("MouseLeft"),
             SecondaryFirePressed = !menuInputActive && pressed.Contains("MouseRight"),
+            PrimaryFireHeld = !menuInputActive && leftMouseHeld,
+            SecondaryFireHeld = !menuInputActive && rightMouseHeld,
+            AlternateFireHeld = !menuInputActive && middleMouseHeld,
             MoveLeftHeld = Down(Keys.A, Keys.Left), MoveRightHeld = Down(Keys.D, Keys.Right),
             MoveForwardHeld = Down(Keys.W, Keys.Up), MoveBackHeld = Down(Keys.S, Keys.Down),
             Pressed = new HashSet<string>(pressed, StringComparer.Ordinal),
@@ -419,7 +441,7 @@ internal sealed class PlayerForm : Form
         {
             ReleaseMouse(); accumulator = 0; Thread.Sleep(12); return;
         }
-        SetMenuInputMode(game.Context.Paused || game.Context.Overlay.Visible);
+        SetMenuInputMode(game.Context.Paused || game.Context.Overlay.Visible || game.Context.WeaponRingMenuOpen);
         SampleMouse(!menuInputActive);
         double step = 1.0 / project.Data.TickRate;
         if (game.Context.Paused)

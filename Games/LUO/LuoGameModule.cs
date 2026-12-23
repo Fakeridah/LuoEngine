@@ -178,7 +178,13 @@ public sealed partial class LuoGameModule : IGameModule
         // The pinned player's aiming component supplies its initial world view.
         if (context.Level.Id == FirstLevel)
             player.SetViewRotation(player.CameraSettings.InitialViewRotation);
-        weaponLoadout = WeaponLoadout.CreateForLevel(context.Level.Id, () => RefreshDynamicPortals(context));
+        weaponLoadout = WeaponLoadout.CreateForLevel(context.Level.Id, () => RefreshDynamicPortals(context),
+            msg => Notify(context, msg));
+        if (weaponLoadout != null)
+        {
+            weaponLoadout.Prepare();
+            Notify(context, "武器：Tab 环菜单选枪 · 传送枪左右键放门");
+        }
         player.PortalTraversed += passage =>
         {
             context.Camera.RequestTemporalHistoryReset();
@@ -262,6 +268,7 @@ public sealed partial class LuoGameModule : IGameModule
             : Array.Empty<PortalPassage>();
         var net = new PortalNetwork(context.Level.Objects, extra);
         player.ReplacePortals(net);
+        portalViews?.Dispose();
         portalViews = net.Any ? new PortalViews(context, net) : null;
     }
 
@@ -404,6 +411,9 @@ public sealed partial class LuoGameModule : IGameModule
         UpdateCamera(context);
         UpdateHud(context);
         PresentScreen(context);
+        if (screen == Screen.Play && !context.Paused && weaponLoadout is { RingMenuOpen: false, ActiveKind: WeaponKind.PortalGun })
+            PortalWeaponCrosshair.Draw(context, weaponLoadout.PortalPlacement);
+        weaponLoadout?.PresentRing(context);
     }
 
     public void Command(GameContext context, string command)

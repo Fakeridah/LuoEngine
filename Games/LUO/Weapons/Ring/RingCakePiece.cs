@@ -21,9 +21,10 @@ public static class RingCakePiece
         float rad = deg * MathF.PI / 180f;
         float ix = cx + MathF.Sin(rad) * iconRadius;
         float iy = cy - MathF.Cos(rad) * iconRadius;
-        const float size = .065f;
-        output.ScreenSprites.Add(new(new(ix - size * .5f, iy - size * .5f, size, size), Vector4.One,
-            sprite.Texture, sprite.Uv));
+        float iconSize = 100f / RingMenuLayout.DesignWidth;
+        output.ScreenSprites.Add(new(
+            new(ix - iconSize * .5f, iy - iconSize * .5f, iconSize, iconSize), Vector4.One,
+            sprite.Texture, sprite.Uv, DesignSize: RingMenuLayout.Design));
     }
 
     private static void FillAnnulusArc(SceneRenderFeatures output, float cx, float cy, float r0, float r1,
@@ -53,6 +54,6 @@ public static class RingCakePiece
         float maxX = MathF.Max(MathF.Max(p0.X, p1.X), MathF.Max(p2.X, p3.X));
         float maxY = MathF.Max(MathF.Max(p0.Y, p1.Y), MathF.Max(p2.Y, p3.Y));
         if (maxX - minX < 1e-5f || maxY - minY < 1e-5f) return;
-        output.ScreenSprites.Add(new(new(minX, minY, maxX - minX, maxY - minY), color));
+        output.ScreenSprites.Add(new(new(minX, minY, maxX - minX, maxY - minY), color, DesignSize: RingMenuLayout.Design));
     }
 }

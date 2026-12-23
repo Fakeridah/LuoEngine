@@ -4,30 +4,72 @@ using LUO.Game.Gameplay;
 
 namespace LUO.Game.Weapons;
 
-/// <summary>Runtime pair for Unity <c>PortalPlacement</c> (two reciprocal apertures).</summary>
+/// <summary>Runtime pair for Unity <c>PortalPlacement</c> / <c>Portal.cs</c> HU aperture.</summary>
 public sealed class PlayerPortalPlacement
 {
     public const uint BluePortalId = 90_001;
     public const uint OrangePortalId = 90_002;
-    public static readonly Vector2 DefaultHalfSize = new(0.7f, 1.2f);
+    public const uint PlacementMask = uint.MaxValue & ~(1u << 2);
+
+    private static readonly Vector4 BlueTint = new(.2f, .5f, 1f, 1f);
+    private static readonly Vector4 OrangeTint = new(1f, .55f, .12f, 1f);
 
     private PortalFrame? blue;
     private PortalFrame? orange;
     private uint blueSurface;
     private uint orangeSurface;
+    private bool bluePlaceEnabled = true;
+    private bool orangePlaceEnabled = true;
 
-    public bool TryPlace(int portalIndex, in PhysicsHit hit, Quaternion viewRotation, out string? error)
+    public bool BluePlaced => blue != null;
+    public bool OrangePlaced => orange != null;
+    public bool PairActive { get; set; } = true;
+    public bool GunActive { get; set; } = true;
+
+    public Vector4 GetColour(int portalIndex) => portalIndex == 0 ? BlueTint : OrangeTint;
+
+    public void SetPortalPlaced(int portalIndex, bool placed)
+    {
+        if (portalIndex == 0 && !placed) blue = null;
+        if (portalIndex == 1 && !placed) orange = null;
+    }
+
+    public bool CanPlace(int portalIndex) => portalIndex switch
+    {
+        0 => bluePlaceEnabled,
+        1 => orangePlaceEnabled,
+        _ => false,
+    };
+
+    public bool TryPlace(IHullQuery world, int portalIndex, in PhysicsHit hit, Quaternion viewRotation, out string? error)
     {
         if (portalIndex is not (0 or 1))
         {
             error = "invalid portal index";
             return false;
         }
-        if (!PortalFrameMath.TryCreate(hit, viewRotation, DefaultHalfSize, out var frame))
+        if (!PairActive)
+        {
+            error = "portal pair is inactive";
+            return false;
+        }
+        if (!GunActive)
+        {
+            error = "portal gun is inactive";
+            return false;
+        }
+        if (!CanPlace(portalIndex))
+        {
+            error = "player is inside this portal's trigger";
+            return false;
+        }
+        if (!PortalFrameMath.TryCreate(hit, viewRotation, PortalDimensions.HalfSize, out var frame))
         {
             error = "view direction parallel to surface";
             return false;
         }
+        if (!PortalPlacementValidation.TryAdjustAndValidate(world, ref frame, hit.Entity, PlacementMask, out error))
+            return false;
         if (portalIndex == 0)
         {
             blue = frame;
@@ -75,7 +117,8 @@ internal static class PortalFrameMath
         portalRight = Vector3.Normalize(portalRight);
         var portalUp = Vector3.Normalize(Vector3.Cross(portalForward, portalRight));
         var rotation = LookRotation(portalForward, portalUp);
-        frame = new PortalFrame(hit.Point, rotation, halfSize);
+        var position = hit.Point - portalForward * 0.001f;
+        frame = new PortalFrame(position, rotation, halfSize);
         return true;
     }
 

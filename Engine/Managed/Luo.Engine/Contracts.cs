@@ -147,6 +147,9 @@ public sealed class InputState
     /// <summary>Mouse / gamepad fire edges (desktop host sets <c>MouseLeft</c> / <c>MouseRight</c> in <see cref="Pressed"/> too).</summary>
     public bool PrimaryFirePressed { get; set; }
     public bool SecondaryFirePressed { get; set; }
+    public bool PrimaryFireHeld { get; set; }
+    public bool SecondaryFireHeld { get; set; }
+    public bool AlternateFireHeld { get; set; }
     // Raw per-direction move buttons. Source/KZTimer prestrafe needs A and D
     // separately: holding W+A+D cancels Move.X to 0 but both strafe keys are down.
     public bool MoveLeftHeld { get; set; }
@@ -192,6 +195,8 @@ public sealed class GameContext
     public GameOverlay Overlay { get; } = new();
     public List<string> HudLines { get; } = new();
     public bool Paused { get; set; }
+    /// <summary>Gameplay weapon ring menu (releases mouse capture in desktop host).</summary>
+    public bool WeaponRingMenuOpen { get; set; }
     public required Action<string> RequestLevel { get; init; }
     public required Action RequestExit { get; init; }
     public Action<string> Log { get; init; } = Console.WriteLine;
