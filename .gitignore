@@ -39,3 +39,7 @@ Tools/emsdk/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# 游戏工程目录内的本地编译产物（可玩包走 Out/ 或 Release 附件）
+Games/LUO/*.dll
+Games/LUO/*.deps.json
