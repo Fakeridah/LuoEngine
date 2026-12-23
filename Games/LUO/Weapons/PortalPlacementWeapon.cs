@@ -93,6 +93,7 @@ public sealed class PortalPlacementWeapon : WeaponController
             return;
         }
 
+        placement.SetPortalPlaced(portalIndex, true);
         context.Log($"[PortalPlace] placed {portalIndex} on entity {hit.Value.Entity}");
         onPlaced();
         onNotify?.Invoke(portalIndex == 0 ? "placed blue portal" : "placed orange portal");
