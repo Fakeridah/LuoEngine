@@ -12,7 +12,7 @@
 ## 多窗口与分工（细节见 `MASTER_PLAN.md` §0/§3/§9）
 
 - **一个窗口 = 一个 lane**。只做 `Workstreams/TASKS.md` 本 lane 第一条 `[ ]`；已是 `[~]` 则停下。
-- 开工只读：§0 + §9、`TASKS.md` 本 lane、任务 `读:`。**不读** `ThirdParty/`、git 历史、他 lane 细节；`Out/` 仅允许**写入**任务指定的预览包同步产物，不做探索/证据。
+- 开工只读：§0 + §9、`TASKS.md` 本 lane、任务 `读:`，以及下节 Unity/Source 权威入口的对应专题文档与源码。**不读**本仓库 `ThirdParty/`（Jolt）、git 历史、他 lane 细节；`Out/` 仅允许**写入**任务指定的预览包同步产物，不做探索/证据。
 - 共享文件令牌见 §3；一轮一条任务；`[x]` + 隔离 commit；**一条任务 = 一个对话**。
 - 同一时刻只允许一个窗口做 V1/V2 编译/打包，避免互踩 `bin/obj`。
 
@@ -29,6 +29,14 @@
 
 - 来源：`D:\Unity\LUO`（只读）> Source > `MASTER_PLAN.md` > 当前代码。不改 Unity 工程；游戏逻辑不写 JS。
 - 依赖边界见 §2；桌面与 Web 共用 `Luo.Engine` / `Luo.Runtime` / `Luo.ProcMesh` / `SourceBrushWorld`。
+
+## Unity / Source 权威入口（只读，移植必读）
+
+- **专题文档**：入口 `D:\Unity\LUO\Docs\README.md`（16 篇 4657 行）。武器/门/激光/磁力→`WEAPONS.md`；运动→`MOVEMENT.md`；玩家功能→`PLAYER_FEATURES.md`；UI/菜单→`UI_AND_SETTINGS.md`；渲染/音频→`RENDERING_AND_AUDIO.md`；场景事件→`GAMEPLAY_AND_EVENTS.md`；控制台→`CONSOLE.md`；移植蓝图→`CUSTOM_ENGINE_PORT_CHECKLIST.md`（436 行）。第一版范围总结：`D:\Unity\第一版总结_20261221\FIRST_VERSION_SUMMARY_20261221.md`。
+- **Unity 源码**：`D:\Unity\LUO\Assets\Ridah\`（`RidahWeapons`、`RidahPlayer`、`RidahUI`）；`.prefab` 序列化字段与 `Image.fillAmount` 常是契约真相所在，别只看 `.cs`。
+- **Source 引擎源码**：`D:\Unity\LUO\ThirdParty\cstrike15_src-master`（`engine/cmodel.cpp` 的 `CM_ClipBoxToBrush`/`CM_TestBoxInBrush` 等为碰撞权威）、`D:\Unity\LUO\ThirdParty\gokz-master`。这是 Unity 工程的参考快照，**允许只读核对**，与上条「不读本仓库 `ThirdParty/`（Jolt）」不是同一目录。
+- **查询工具**：`luo_project` MCP（`D:\Unity\LUO\Tools\LUOProjectMCP\server.py`：`search_code`/`trace_symbol`/`find_asset_references`/`read_source`/`find_feature`）；Unity CLI（`unity command "script run" --project-path "D:\Unity\LUO" --file ... --entry ... --json`、`script recompile_status`、`build get_settings`，详见 `Docs/INTEGRATIONS.md`）。均为只读核对用途，不改 Unity 工程。
+- **硬规则**：移植类任务开工必读对应专题文档 + 点名源码，再贴契约表草稿；禁止凭类名自造常量、角度、公式、掩码。
 
 ## 契约层审查（Unity 移植类）
 
