@@ -22,9 +22,15 @@ public sealed class MagnetWeapon : WeaponController
         bool repulse = Primary && !input.SecondaryFireHeld;
         bool attract = input.SecondaryFireHeld && !input.PrimaryFireHeld;
         if (repulse)
+        {
+            WeaponBeamVfx.EmitMagnetMuzzle(context.Rendering.Main, Muzzle(player), attract: false);
             ApplyForces(context, player, attract: false, dt);
+        }
         else if (attract)
+        {
+            WeaponBeamVfx.EmitMagnetMuzzle(context.Rendering.Main, Muzzle(player), attract: true);
             ApplyForces(context, player, attract: true, dt);
+        }
     }
 
     private void UpdateTrackedMagnets(GameContext context, SourcePlayer player)
@@ -47,9 +53,12 @@ public sealed class MagnetWeapon : WeaponController
         foreach (uint body in magnets.Keys.Where(b => !seen.Contains(b)).ToList()) magnets.Remove(body);
     }
 
+    private static Vector3 Muzzle(SourcePlayer player) =>
+        player.EyePosition + Vector3.Transform(Vector3.UnitZ, player.ViewRotation) * 0.4f;
+
     private void ApplyForces(GameContext context, SourcePlayer player, bool attract, float dt)
     {
-        Vector3 muzzle = player.EyePosition + Vector3.Transform(Vector3.UnitZ, player.ViewRotation) * 0.4f;
+        Vector3 muzzle = Muzzle(player);
         Vector3 playerKick = Vector3.Zero;
         foreach (uint body in trackedBodies)
         {

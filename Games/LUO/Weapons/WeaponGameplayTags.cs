@@ -10,6 +10,11 @@ internal static class WeaponGameplayTags
     public static bool IsLaserReceiver(SceneObject? obj) =>
         obj != null && Matches(obj, "laserReceiver", "laserReciver");
 
+    // Unity LaserWeapon.cs:181: hit.transform.CompareTag("Enemy") -> LaserManager.isEmit = false.
+    public static bool IsEnemy(SceneObject? obj) =>
+        obj != null && (string.Equals(obj.Tag, "Enemy", StringComparison.OrdinalIgnoreCase) ||
+            Matches(obj, "enemy"));
+
     public static bool IsMagnet(SceneObject? obj) =>
         obj != null && (Matches(obj, "magnet") || obj.Properties.ContainsKey("magnetForce"));
 

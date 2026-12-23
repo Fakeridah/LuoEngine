@@ -27,7 +27,9 @@ public sealed partial class LuoGameModule : IGameModule
     private GameProgress progress = new();
     private SourcePlayer? player;
     private WeaponLoadout? weaponLoadout;
+    private PortalNetwork? weaponPortals;
     private PortalViews? portalViews;
+    private PortalObjectTransport? portalObjectTransport;
     private SceneCharacterVisuals? characterVisuals;
     private CatalogEntry? current;
     private Screen screen, settingsReturn;
@@ -179,9 +181,10 @@ public sealed partial class LuoGameModule : IGameModule
         if (context.Level.Id == FirstLevel)
             player.SetViewRotation(player.CameraSettings.InitialViewRotation);
         weaponLoadout = WeaponLoadout.CreateForLevel(context.Level.Id, () => RefreshDynamicPortals(context),
-            msg => Notify(context, msg));
+            () => weaponPortals?.Passages ?? Array.Empty<PortalPassage>(), msg => Notify(context, msg));
         if (weaponLoadout != null)
         {
+            RefreshDynamicPortals(context);
             weaponLoadout.Prepare();
             Notify(context, "武器：Tab 环菜单选枪 · 传送枪左右键放门");
         }
@@ -234,7 +237,8 @@ public sealed partial class LuoGameModule : IGameModule
         characterVisuals = new(context.Level, settings.ShowPlayers);
         UpdateCamera(context);
         if (playerFeatures.RecordOnStart) StartManualRecording(context, notify: false);
-        if (player.Portals.Any) portalViews = new PortalViews(context, player.Portals);
+        if (portalViews == null && player.Portals.Any)
+            portalViews = new PortalViews(context, player.Portals);
         UpdateHud(context);
         if (saveRecovery.Warnings.Count > 0) Notify(context, "存档需要检查，详情见日志。");
         Emit("level-start", context.Level.Id);
@@ -263,17 +267,19 @@ public sealed partial class LuoGameModule : IGameModule
     private void RefreshDynamicPortals(GameContext context)
     {
         if (player == null || weaponLoadout == null) return;
-        var extra = weaponLoadout.PortalPlacement.BuildPassage() is { } passage
-            ? (IReadOnlyList<PortalPassage>)[passage]
-            : Array.Empty<PortalPassage>();
+        var extra = weaponLoadout.PortalPlacement.BuildPassages();
+        var unpaired = weaponLoadout.PortalPlacement.GetUnpairedSides();
         var net = new PortalNetwork(context.Level.Objects, extra);
+        weaponPortals = net;
         player.ReplacePortals(net);
         portalViews?.Dispose();
-        portalViews = net.Any ? new PortalViews(context, net) : null;
-        var ignores = new HashSet<uint>();
-        if (portalViews != null)
-            portalViews.CollectPlacementIgnores(ignores);
-        PortalPlacementProbe.SetIgnoredEntities(ignores);
+        portalViews = (net.Any || unpaired.Count > 0)
+            ? new PortalViews(context, net, unpairedSides: unpaired,
+                lastPlacedPortalIndex: weaponLoadout.PortalPlacement.LastPlacedPortalIndex)
+            : null;
+        player.SolidWorld?.ApplyPortalCarves(net.Passages, context.Level.Objects);
+        portalObjectTransport ??= new PortalObjectTransport();
+        portalObjectTransport.Reset();
     }
 
     public void FixedUpdate(GameContext context, InputState input, float dt)
@@ -322,6 +328,12 @@ public sealed partial class LuoGameModule : IGameModule
         Vector3 positionBefore = player.Feet, velocityBefore = player.Velocity;
         float lookScale = LookSensitivity.Scale(settings.Sensitivity);
         player.Step(input, dt, lookScale);
+        if (player.Portals.Any)
+        {
+            IHullQuery solid = player.SolidWorld is { } sbw ? sbw : context.Physics;
+            portalObjectTransport?.Step(context.Physics, player.Portals, context.Level.Objects,
+                context.Bodies, solid, dt);
+        }
         if (player.LandedAfterJump) PlayCue(context, "Audio/landing.wav", AudioBus.Effects);
         // GOKZ displays the effective duck input after the movement step.
         var inputHudKeys = HudKeys.From(input, settings.ControlKeys);
@@ -412,10 +424,12 @@ public sealed partial class LuoGameModule : IGameModule
             if (noticeTime == 0) notice = "";
         }
         if (player != null && Tips.Tick(MathF.Max(0, dt), ShowSessionTips) is { } tip) Publish(context, tip);
+        if (player != null && !context.Paused && screen == Screen.Play && float.IsFinite(dt) && dt > 0)
+            weaponLoadout?.Update(context, player, dt);
         UpdateCamera(context);
         UpdateHud(context);
         PresentScreen(context);
-        if (screen == Screen.Play && !context.Paused && weaponLoadout is { RingMenuOpen: false, ActiveKind: WeaponKind.PortalGun })
+        if (screen == Screen.Play && !context.Paused && weaponLoadout is { ActiveKind: WeaponKind.PortalGun })
             PortalWeaponCrosshair.Draw(context, weaponLoadout.PortalPlacement);
         weaponLoadout?.PresentRing(context);
     }
@@ -1426,14 +1440,26 @@ public sealed partial class LuoGameModule : IGameModule
     private void UpdateCamera(GameContext context)
     {
         if (player == null) return;
-        context.Camera.Position = player.EyePosition;
-        context.Camera.Rotation = player.CameraRotation;
+        // Unity RecursivePortalCamera.ApplyMainCameraPortalPose (838-885): during the frames
+        // where the eye is past the entry plane but the body is not, map the main camera to the
+        // exit view so the host wall never flashes. PortalViews + viewmodel follow this pose.
+        Vector3 eye = player.RenderEyePosition;
+        Quaternion rot = player.CameraRotation;
+        player.Portals.TryGetMainCameraViewPose(eye, player.Feet, rot, out eye, out rot,
+            player.RecentPortalEnvironmentId);
+        context.Camera.Position = eye;
+        context.Camera.Rotation = rot;
         var camera = player.CameraSettings;
         context.Camera.VerticalFov = camera.VerticalFov;
+        // PlayerAiming.cs:139-145: switch main camera near to portalNear (0.01905) when a portal pair is active.
         context.Camera.Near = player.Portals.Any ? camera.PortalNear : camera.Near;
         context.Camera.Far = camera.Far;
         characterVisuals?.Update();
-        portalViews?.Update(context.Camera);
+        bool aperturesReady = weaponLoadout?.PortalPlacement is { BluePlaced: true, OrangePlaced: true } pp
+            ? pp.ArePortalRenderersReady
+            : true;
+        portalViews?.SyncGhostClones(portalObjectTransport, context.Bodies);
+        portalViews?.Update(context.Camera, aperturesReady);
     }
 
     private void UpdateHud(GameContext context)

@@ -104,6 +104,9 @@ internal sealed class PlayerForm : Form
     private int pendingPointerScope;
     private bool leftPointerDown;
     private bool leftMouseHeld, rightMouseHeld, middleMouseHeld;
+    // Unity PortalPlacement.cs:43-58: Gamepad.current.buttonSouth / buttonEast fire edges.
+    private ushort previousGamepadButtons;
+    private bool gamepadSouthHeld, gamepadEastHeld;
     private Point pendingPointerStart;
     private string menuSignature = "";
     internal bool StartupFailed { get; private set; }
@@ -147,7 +150,7 @@ internal sealed class PlayerForm : Form
             // MouseMove's Button can reflect global state rather than the queued
             // button messages. Track the press through the viewport's capture.
             if (leftPointerDown && pendingPointerScope == presentation.PointerScope &&
-                presentation.Enabled && presentation.MenuVisible && presentation.PointerDrag != null)
+                PresentationUiActive && presentation.PointerDrag != null)
             {
                 try { presentation.PointerDrag?.Invoke(PresentationPoint(e.Location)); }
                 catch (Exception ex) { Fail(ex); }
@@ -156,7 +159,7 @@ internal sealed class PlayerForm : Form
         };
         viewport.MouseDown += (_, e) =>
         {
-            if (!menuInputActive && (!presentation.Enabled || !presentation.MenuVisible) &&
+            if (!menuInputActive && !PresentationUiActive &&
                 e.Button is MouseButtons.Left or MouseButtons.Right or MouseButtons.Middle)
             {
                 if (e.Button == MouseButtons.Left) leftMouseHeld = true;
@@ -174,13 +177,13 @@ internal sealed class PlayerForm : Form
             if (e.Button != MouseButtons.Left) return;
             pendingPointerTarget = -1;
             pendingPointerScope = presentation.PointerScope;
-            leftPointerDown = presentation.Enabled && presentation.MenuVisible;
+            leftPointerDown = PresentationUiActive;
             if (presentation.PointerClickOnRelease)
             {
                 pendingPointerStart = e.Location;
                 pendingPointerScope = presentation.PointerScope;
                 pendingPointerTarget = PresentationTarget(e.Location);
-                if (presentation.Enabled && presentation.MenuVisible)
+                if (PresentationUiActive)
                 {
                     try { presentation.PointerPress?.Invoke(PresentationPoint(e.Location)); }
                     catch (Exception ex) { pendingPointerTarget = -1; Fail(ex); }
@@ -311,9 +314,12 @@ internal sealed class PlayerForm : Form
     }
     private System.Numerics.Vector2 PresentationPoint(Point point) =>
         new(point.X / (float)Math.Max(1, viewport.ClientSize.Width), point.Y / (float)Math.Max(1, viewport.ClientSize.Height));
+    private bool PresentationUiActive => presentation.Enabled &&
+        (presentation.MenuVisible || presentation.PointerCapture ||
+         session?.Context.WeaponRingMenuOpen == true);
     private void CancelPointerIfInactive()
     {
-        if (!presentation.Enabled || !presentation.MenuVisible || pendingPointerScope != presentation.PointerScope)
+        if (!PresentationUiActive || pendingPointerScope != presentation.PointerScope)
         {
             pendingPointerTarget = -1;
             leftPointerDown = false;
@@ -328,13 +334,13 @@ internal sealed class PlayerForm : Form
     }
     private int PresentationTarget(Point point)
     {
-        if (!presentation.Enabled || !presentation.MenuVisible || !presentation.PointerClickOnRelease) return -1;
+        if (!PresentationUiActive || !presentation.PointerClickOnRelease) return -1;
         try { return presentation.PointerTarget?.Invoke(PresentationPoint(point)) ?? -1; }
         catch (Exception ex) { Fail(ex); return -1; }
     }
     private void PresentationPointer(Point point, bool click)
     {
-        if (!presentation.Enabled || !presentation.MenuVisible) return;
+        if (!PresentationUiActive) return;
         try
         {
             var p = PresentationPoint(point);
@@ -346,7 +352,7 @@ internal sealed class PlayerForm : Form
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         base.OnMouseWheel(e);
-        if (presentation.Enabled && presentation.MenuVisible)
+        if (PresentationUiActive)
         {
             try { presentation.PointerWheel?.Invoke(PresentationPoint(viewport.PointToClient(PointToScreen(e.Location))), e.Delta); }
             catch (Exception ex) { Fail(ex); }
@@ -401,10 +407,11 @@ internal sealed class PlayerForm : Form
             JumpPressed = !menuInputActive && pressed.Contains(nameof(Keys.Space)),
             JumpHeld = GameplayHeld(Keys.Space), Crouch = GameplayHeld(Keys.ControlKey) || GameplayHeld(Keys.C),
             Sprint = GameplayHeld(Keys.ShiftKey),
-            PrimaryFirePressed = !menuInputActive && pressed.Contains("MouseLeft"),
-            SecondaryFirePressed = !menuInputActive && pressed.Contains("MouseRight"),
-            PrimaryFireHeld = !menuInputActive && leftMouseHeld,
-            SecondaryFireHeld = !menuInputActive && rightMouseHeld,
+            PrimaryFirePressed = (pressed.Contains("MouseLeft") || pressed.Contains("GamepadSouth")) &&
+                (!menuInputActive || session?.Context.WeaponRingMenuOpen == true),
+            SecondaryFirePressed = !menuInputActive && (pressed.Contains("MouseRight") || pressed.Contains("GamepadEast")),
+            PrimaryFireHeld = !menuInputActive && (leftMouseHeld || gamepadSouthHeld),
+            SecondaryFireHeld = !menuInputActive && (rightMouseHeld || gamepadEastHeld),
             AlternateFireHeld = !menuInputActive && middleMouseHeld,
             MoveLeftHeld = Down(Keys.A, Keys.Left), MoveRightHeld = Down(Keys.D, Keys.Right),
             MoveForwardHeld = Down(Keys.W, Keys.Up), MoveBackHeld = Down(Keys.S, Keys.Down),
@@ -443,6 +450,7 @@ internal sealed class PlayerForm : Form
         }
         SetMenuInputMode(game.Context.Paused || game.Context.Overlay.Visible || game.Context.WeaponRingMenuOpen);
         SampleMouse(!menuInputActive);
+        SampleGamepad();
         double step = 1.0 / project.Data.TickRate;
         if (game.Context.Paused)
         {
@@ -541,6 +549,39 @@ internal sealed class PlayerForm : Form
         }
         finally { menu.ResumeLayout(); }
     }
+    // Unity PortalPlacement.cs:43-58 reads Gamepad.current.buttonSouth/buttonEast.wasPressedThisFrame.
+    private const ushort XInputButtonSouth = 0x2000;
+    private const ushort XInputButtonEast = 0x8000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct XInputState
+    {
+        public uint PacketNumber;
+        public ushort Buttons;
+        public sbyte LeftTrigger, RightTrigger;
+        public short ThumbLX, ThumbLY, ThumbRX, ThumbRY;
+    }
+
+    [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")]
+    private static extern int XInputGetState(uint userIndex, out XInputState state);
+
+    private void SampleGamepad()
+    {
+        ushort current = 0;
+        try
+        {
+            if (XInputGetState(0, out var state) == 0) current = state.Buttons;
+        }
+        catch (DllNotFoundException) { }
+        catch (EntryPointNotFoundException) { }
+        ushort edges = (ushort)(current & (ushort)~previousGamepadButtons);
+        if ((edges & XInputButtonSouth) != 0) pressed.Add("GamepadSouth");
+        if ((edges & XInputButtonEast) != 0) pressed.Add("GamepadEast");
+        gamepadSouthHeld = (current & XInputButtonSouth) != 0;
+        gamepadEastHeld = (current & XInputButtonEast) != 0;
+        previousGamepadButtons = current;
+    }
+
     private void Fail(Exception ex)
     {
         if (failed) return;

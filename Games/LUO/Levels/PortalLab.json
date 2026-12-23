@@ -67,6 +67,7 @@
       "collider": {
         "kind": "Box",
         "motion": "Static",
+        "layer": 8,
         "halfExtents": {
           "x": 0.5,
           "y": 0.5,
@@ -106,6 +107,7 @@
       "collider": {
         "kind": "Box",
         "motion": "Static",
+        "layer": 8,
         "halfExtents": {
           "x": 0.5,
           "y": 0.5,
@@ -145,6 +147,7 @@
       "collider": {
         "kind": "Box",
         "motion": "Static",
+        "layer": 8,
         "halfExtents": {
           "x": 0.5,
           "y": 0.5,
@@ -171,8 +174,8 @@
       "properties": {
         "targetId": "12",
         "surfaceId": "2",
-        "halfWidth": ".7",
-        "halfHeight": "1.2"
+        "halfWidth": "0.6096",
+        "halfHeight": "1.0668"
       }
     },
     {
@@ -194,13 +197,14 @@
       "properties": {
         "targetId": "11",
         "surfaceId": "3",
-        "halfWidth": ".7",
-        "halfHeight": "1.2"
+        "halfWidth": "0.6096",
+        "halfHeight": "1.0668"
       }
     },
     {
       "id": 20,
       "name": "West left rim",
+      "visible": false,
       "position": {
         "x": -0.76,
         "y": 1,
@@ -231,6 +235,7 @@
     {
       "id": 21,
       "name": "West right rim",
+      "visible": false,
       "position": {
         "x": 0.76,
         "y": 1,
@@ -261,6 +266,7 @@
     {
       "id": 22,
       "name": "West top rim",
+      "visible": false,
       "position": {
         "x": 0,
         "y": 2.23,
@@ -291,6 +297,7 @@
     {
       "id": 23,
       "name": "East left rim",
+      "visible": false,
       "position": {
         "x": 9.24,
         "y": 1,
@@ -321,6 +328,7 @@
     {
       "id": 24,
       "name": "East right rim",
+      "visible": false,
       "position": {
         "x": 10.76,
         "y": 1,
@@ -351,6 +359,7 @@
     {
       "id": 25,
       "name": "East top rim",
+      "visible": false,
       "position": {
         "x": 10,
         "y": 2.23,
@@ -410,6 +419,7 @@
       "collider": {
         "kind": "Box",
         "motion": "Static",
+        "layer": 8,
         "halfExtents": {
           "x": 0.5,
           "y": 0.5,
@@ -449,6 +459,7 @@
       "collider": {
         "kind": "Box",
         "motion": "Static",
+        "layer": 8,
         "halfExtents": {
           "x": 0.5,
           "y": 0.5,
@@ -509,6 +520,7 @@
       "collider": {
         "kind": "Box",
         "motion": "Static",
+        "layer": 8,
         "halfExtents": {
           "x": 0.5,
           "y": 0.5,
@@ -548,6 +560,7 @@
       "collider": {
         "kind": "Box",
         "motion": "Static",
+        "layer": 8,
         "halfExtents": {
           "x": 0.5,
           "y": 0.5,
@@ -587,6 +600,7 @@
       "collider": {
         "kind": "Box",
         "motion": "Static",
+        "layer": 8,
         "halfExtents": {
           "x": 0.5,
           "y": 0.5,
@@ -626,6 +640,7 @@
       "collider": {
         "kind": "Box",
         "motion": "Static",
+        "layer": 8,
         "halfExtents": {
           "x": 0.5,
           "y": 0.5,
@@ -801,6 +816,46 @@
         "characterVisual": "primitive",
         "characterTravel": "0.1",
         "characterPeriodSeconds": "2.4"
+      }
+    },
+    {
+      "id": 210,
+      "name": "Magnet crate",
+      "role": "magnet",
+      "position": { "x": 4.2, "y": 0.35, "z": -0.4 },
+      "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 },
+      "scale": { "x": 0.45, "y": 0.45, "z": 0.45 },
+      "mesh": "cube",
+      "material": {
+        "baseColor": { "x": 0.85, "y": 0.72, "z": 0.15, "w": 1 },
+        "smoothness": 0.4
+      },
+      "properties": { "magnetForce": "2.5", "permeability": "0.08" },
+      "collider": {
+        "kind": "Box",
+        "motion": "Dynamic",
+        "halfExtents": { "x": 0.5, "y": 0.5, "z": 0.5 },
+        "mass": 12
+      }
+    },
+    {
+      "id": 220,
+      "name": "Laser reflector",
+      "position": { "x": 6.5, "y": 1.1, "z": -2.4 },
+      "rotation": { "x": 0, "y": 0.7071068, "z": 0, "w": 0.7071068 },
+      "scale": { "x": 0.08, "y": 1.2, "z": 1.2 },
+      "mesh": "cube",
+      "material": {
+        "baseColor": { "x": 0.75, "y": 0.9, "z": 1, "w": 1 },
+        "smoothness": 0.85,
+        "emission": { "x": 0.2, "y": 0.35, "z": 0.5, "w": 1 }
+      },
+      "properties": { "role": "reflector" },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "layer": 8,
+        "halfExtents": { "x": 0.5, "y": 0.5, "z": 0.5 }
       }
     }
   ]

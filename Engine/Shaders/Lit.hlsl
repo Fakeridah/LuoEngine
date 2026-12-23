@@ -201,6 +201,21 @@ PixelInput VSTemporalSkinned(SkinInput input)
     return o;
 }
 ShadowInput VSShadowSkinned(SkinInput input) { return VSShadow(SkinVertex(input)); }
+ShadowInput VSDepth(VertexInput input)
+{
+    ShadowInput output;
+    float4 position = mul(float4(input.position, 1), World);
+    output.position = mul(position, ViewProjection);
+    output.uv = input.uv;
+    output.clipDistance = dot(position, ClipPlane);
+    return output;
+}
+ShadowInput VSDepthSkinned(SkinInput input) { return VSDepth(SkinVertex(input)); }
+ShadowInput VSDepthLightmapped(LightmappedInput input)
+{
+    VertexInput vertex; vertex.position = input.position; vertex.normal = input.normal; vertex.uv = input.uv;
+    return VSDepth(vertex);
+}
 
 float4 ReadBase(float2 uv, float2 pixel)
 {

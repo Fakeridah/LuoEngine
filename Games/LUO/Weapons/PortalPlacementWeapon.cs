@@ -69,12 +69,20 @@ public sealed class PortalPlacementWeapon : WeaponController
         Vector3 forward = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, player.ViewRotation));
         if (forward.LengthSquared() < 1e-12f) return;
 
-        float maxDist = MaxDistanceUu * SourcePlayer.UnitPerHu;
-        uint mask = PlayerPortalPlacement.PlacementMask;
-        var hit = PortalPlacementProbe.Raycast(world, origin, forward * maxDist, mask);
+        float maxDist = MaxDistanceUu;
+        uint queryMask = PlayerPortalPlacement.QueryMask;
+        var hit = PortalPlacementProbe.Raycast(world, origin, forward * maxDist, queryMask);
         if (hit is null)
         {
             context.Log($"[PortalPlace] click {portalIndex} missed: nothing within {MaxDistanceUu} UU along the view ray");
+            return;
+        }
+
+        // Unity PortalPlacement.cs:175-182: secondary layer check against portal.PlacementMask (256 = layer 8).
+        uint hitLayer = world.GetEntityLayer(hit.Value.Entity);
+        if ((PlayerPortalPlacement.PlacementMask & (1u << (int)hitLayer)) == 0)
+        {
+            context.Log($"[PortalPlace] click {portalIndex} ignored: entity {hit.Value.Entity} is on layer {hitLayer}, excluded by PlacementMask");
             return;
         }
 
