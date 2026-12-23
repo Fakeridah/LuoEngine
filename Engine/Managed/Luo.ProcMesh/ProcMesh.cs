@@ -21,9 +21,15 @@ public static class ProcMesh
     private static ProcMeshResult GenerateUncached(ProcMeshRequest request, string cacheKey)
     {
         var generator = request.Spec.Generator.Trim();
-        // M1 adds box/plane/cylinder/sphere; unknown generators fail fast until then.
-        throw new NotSupportedException(
-            $"Proc mesh generator '{generator}' is not supported yet" +
-            (string.IsNullOrEmpty(request.ObjectName) ? "." : $" (object '{request.ObjectName}')."));
+        return generator.ToLowerInvariant() switch
+        {
+            "box" => Generators.BoxGenerator.Generate(cacheKey, request.Spec),
+            "plane" => Generators.PlaneGenerator.Generate(cacheKey, request.Spec),
+            "cylinder" => Generators.CylinderGenerator.Generate(cacheKey, request.Spec),
+            "sphere" => Generators.SphereGenerator.Generate(cacheKey, request.Spec),
+            _ => throw new NotSupportedException(
+                $"Proc mesh generator '{generator}' is not supported yet" +
+                (string.IsNullOrEmpty(request.ObjectName) ? "." : $" (object '{request.ObjectName}')."))
+        };
     }
 }
