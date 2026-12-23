@@ -31,6 +31,9 @@ Games/LUO/Diagnostics/Test1/*
 !Games/LUO/Content/**/*.png
 !Games/LUO/Content/**/*.jpg
 
+# Web 前端依赖（vendor/three.module.js 已入库；npm 仅本地安装）
+Web/node_modules/
+
 # 系统文件
 .DS_Store
 Thumbs.db
