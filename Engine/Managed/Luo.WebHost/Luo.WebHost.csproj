@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Luo.WebHost</RootNamespace>
+    <AssemblyName>Luo.WebHost</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Luo.Runtime/Luo.Runtime.csproj" />
+    <ProjectReference Include="../Luo.Engine/Luo.Engine.csproj" />
+    <ProjectReference Include="../Luo.ProcMesh/Luo.ProcMesh.csproj" />
+    <ProjectReference Include="../../../Games/LUO/LUO.Game.csproj" />
+  </ItemGroup>
+</Project>

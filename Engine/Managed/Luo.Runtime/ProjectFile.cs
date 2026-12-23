@@ -9,10 +9,19 @@ public sealed class ProjectFile
     public ProjectData Data { get; }
     private Type? moduleType;
     private ProjectFile(string path, ProjectData data) { Path = path; Data = data; }
+    public static ProjectFile OpenFromData(string projectRoot, ProjectData data)
+    {
+        string path = System.IO.Path.Combine(System.IO.Path.GetFullPath(projectRoot), "project.json");
+        return OpenValidated(path, data);
+    }
     public static ProjectFile Open(string path)
     {
         path = System.IO.Path.GetFullPath(path);
         var data = LuoJson.Read<ProjectData>(path);
+        return OpenValidated(path, data);
+    }
+    private static ProjectFile OpenValidated(string path, ProjectData data)
+    {
         if (data.FormatVersion != 1) throw new InvalidDataException("Unsupported project format " + data.FormatVersion);
         if (string.IsNullOrWhiteSpace(data.ProjectId) || string.IsNullOrWhiteSpace(data.ModuleType))
             throw new InvalidDataException("Project ID and module type are required.");
@@ -28,6 +37,7 @@ public sealed class ProjectFile
             throw new InvalidDataException("Level IDs and paths are required.");
         return new ProjectFile(path, data);
     }
+
     public LevelData ReadLevel(string id)
     {
         if (!Data.Levels.TryGetValue(id, out var relative)) throw new KeyNotFoundException("Unknown level: " + id);
