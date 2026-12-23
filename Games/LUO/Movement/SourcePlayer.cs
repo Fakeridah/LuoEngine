@@ -32,7 +32,9 @@ public sealed class SourcePlayer
     // Unity's Physics.DefaultRaycastLayers excludes Ignore Raycast (layer 2).
     private const uint DefaultRaycastLayers = uint.MaxValue & ~(1u << 2);
     private uint SolidMask => DefaultRaycastLayers & (layerTags?.CollisionMasks[playerLayer] ?? uint.MaxValue);
-    public PortalNetwork Portals { get; }
+    private PortalNetwork portals;
+    public PortalNetwork Portals => portals;
+    public void ReplacePortals(PortalNetwork network) => portals = network ?? throw new ArgumentNullException(nameof(network));
     // D33: portal hull checks use the same Source brush world as movement when
     // it exists; tests without an entity->body map keep the Jolt query world.
     private IHullQuery HullQuery => brushWorld is not null ? brushWorld : physics;
@@ -124,7 +126,7 @@ public sealed class SourcePlayer
         CameraSettings = (cameraSettings ?? PlayerCameraSettings.Default).Validate();
         Mode = mode;
         var objects = environment?.ToArray() ?? Array.Empty<SceneObject>();
-        Portals = new PortalNetwork(objects);
+        portals = new PortalNetwork(objects);
         waterVolumes = objects.Where(o => o.Role == "water" && o.Collider?.Sensor == true).ToDictionary(o => o.Id);
         surfaces = objects.Where(o => o.Collider is { Sensor: false }).ToDictionary(o => o.Id, SourceSurfaceData.Resolve);
         ladders = objects.Where(o => o.Collider is { Sensor: false } &&
