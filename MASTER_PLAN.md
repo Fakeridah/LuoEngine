@@ -1,7 +1,7 @@
 # LuoEngine 总方案（最高优先级主计划）
 
 版本 v2.0 · 2026-12-23 · 适用仓库 `D:\Unity\LuoEngine`
-**唯一总方案**：本文件包含引擎、程序化建模、Three.js 网页版等全部功能与需求；旧文档（`PROC_MESH_PLAN.md`、`THREEJS_WEB_PLAN.md`、`FINAL_ENGINE_PLAN.md`、`COORDINATION.md` 等）已并入本文件并从仓库删除。
+**唯一总方案**：本文件描述 LuoEngine 当前生效的范围、里程碑与任务分工。旧文档（`PROC_MESH_PLAN.md`、`THREEJS_WEB_PLAN.md`、`FINAL_ENGINE_PLAN.md`、`COORDINATION.md` 等）已从仓库删除；只有被本文件重述的内容继续有效，未重述的旧需求（武器/玩家自行放门/Player 预制件 37+17/旧“首版 F0–F8”等）按 §1.1 处理。
 **用户加需求**：直接写到本文件 §9「需求池」（一句话一行即可），worker 开工自动认领，不需要再通知任何对话。
 优先级：**用户当轮明确指令 > 本文件 > `AGENTS.md`**。
 
@@ -37,8 +37,8 @@
 3. 更新 `TASKS.md`（本条 `[ ]` → `[x]`，写 commit 短哈希）与本任务标注的用户试玩点
 4. `git add <本次明确文件>` → `git commit -m "T-<id>: <一句话>"`
 5. 用 **≤8 行**汇报：改了什么 / 文件 / 审查结论 / 需要用户做什么 / 下一条；**本对话到此结束**
-6. **一条任务 = 一个对话**：下一条任务必须由用户**开新对话**再做（可不带 lane，窗口自动取 TASKS 第一条 `[ ]`）；同一对话不接第二条（长对话每轮重发全部历史最费 token，新对话只读 AGENTS + 本 §0 + 本 lane ≈ 100 行）
-   - 开场白模板（可省略）：`读 D:\Unity\LuoEngine\AGENTS.md 和 MASTER_PLAN.md §0。按 TASKS 第一条 [ ] 做一条后停下。`
+6. **一条任务 = 一个对话**：下一条任务必须由用户**开新对话**再做；同一对话不接第二条（长对话每轮重发全部历史最费 token，新对话只读 AGENTS + 本 §0 + 本 lane ≈ 100 行）
+   - 开场白模板（lane 建议写明；不写时窗口按 TASKS 从上到下第一条 `[ ]` 所在 lane 判定，当前是 `procmesh`）：`读 D:\Unity\LuoEngine\AGENTS.md 和 MASTER_PLAN.md §0。我是 <procmesh|webcore|webfront|steward> 窗口，按 TASKS 本 lane 第一条 [ ] 做一条后停下。`
 
 ---
 
@@ -52,7 +52,7 @@
 | 第二里程碑：网页可玩 | C#→WASM、C++/Jolt→WASM、`Web/` Three.js 只做渲染和输入；主菜单、暂停、切关、基础 HUD；传送门最小可见 | 静态服务器打开网页，不启动桌面 exe 能进第一关、移动跳跃碰撞 |
 | 第三里程碑：视觉增强 | SDF 造型、程序化材质（checker/noise/brick）、进阶渲染高级项 | 按需 |
 
-**明确不做**（方案 A/B 原有禁令继续有效）：
+**明确不做**：
 - 不拷 Houdini 源码/资产；不做笔刷建模器 UI；不做可视化编辑器优先。
 - 不在游戏主循环 128 Hz 里做 SDF/网格生成（加载期完成）。
 - 不让 SDF 高模直接进玩家 Source hull 碰撞；视觉网格从不自动变成碰撞网格。
@@ -60,6 +60,17 @@
 - 不做网页投屏/像素流；不追网页与桌面 D3D11 逐像素一致；不把 `LuoNative.dll`/WinForms/HWND/D3D11 带进浏览器。
 - 不修改只读原 Unity 工程 `D:\Unity\LUO`；不强制把旧关卡 JSON 转成新名（兼容层承担）。
 - **运行/打包验收不再由 agent 自动做**：由用户手动试玩；agent 最多做代码审查（§5）。这是对本仓库旧 `AGENTS.md` 证据分级（L0/L1/L2）和自动测试惯例的**覆盖**。
+
+### 1.1 当前范围声明（2026-12-23 核对）
+
+| 类别 | 内容 | 状态 |
+| --- | --- | --- |
+| 已实现（桌面现状） | `Apps/Player` 启动器、`Games/LUO`（主菜单、第一关 `FirstLevel.json`、传送门实验场、回归测试关 Test_A/B/C）、D33 碰撞（静态/动态/运动学/不规则 Source brush，Jolt 只解算动态刚体）、固定传送门、跑图/存档/设置/HUD/涂鸦/跳跃统计等现有代码 | 可作为基线直接试玩，不是待做任务 |
+| 当前里程碑（本文件要求） | §6 轨道 M（`procmesh`：`Luo.ProcMesh` 程序化建模与碰撞代理）、§7 轨道 W（`webcore` + `webfront`：Three.js 网页版）、§9 需求池新增项 | **唯一在排期范围** |
+| 未纳入当前里程碑（暂缓） | 旧文档 D25/D26 的 `PortalPlacement` 武器链与玩家自行放门（PortalGun / MagnetGun / LaserWeapon / RingMenu / 径向换武器）、原 `Player` 预制件 37+17 项逐项复刻、旧“首版 F0–F8”功能表、旧网页 W1–W10 验收表 | **不默认做、不是当前任务约束**；旧 README/旧文档提到也不构成要求 |
+| 若要恢复 | 用户在 §9 需求池写一行（如 `P0 恢复武器与玩家放门：…`，可带 `lane:procmesh`），窗口按 §9 并入 TASKS 后再做 | 未写即不做 |
+
+口径：当前范围只看本文件；`Games/LUO/README.md` 只写关卡、操作、工具与已知差异，不再出现“必须做 D25/D26”之类范围要求。
 
 ---
 
@@ -124,11 +135,12 @@ Luo.Engine (net8.0, 契约: SceneObject/ProcMeshSpec/ColliderSpec/SceneRenderPla
 2. 窗口开场白（用户复制粘贴即可；也可只说"按 MASTER_PLAN 做一条"）：
 
    ```text
-   先读 D:\Unity\LuoEngine\AGENTS.md 与 MASTER_PLAN.md §0/§9。我是 <procmesh|webcore|webfront> 窗口（不写 lane 则取 TASKS 第一条 [ ]）：
+   先读 D:\Unity\LuoEngine\AGENTS.md 与 MASTER_PLAN.md §0/§9。我是 <procmesh|webcore|webfront> 窗口
+   （不写 lane 时按 TASKS 从上到下第一条 [ ] 所在 lane 判定，当前是 procmesh）：
    按 Workstreams/TASKS.md 本 lane 第一条 [ ] 做一条后停下。
    ```
 
-3. **共享文件令牌**：`Contracts.cs`、`Models`、`GameSession.cs`、`LuoGameModule.cs`、`CMakeLists.txt`、根 csproj/AGENTS.md/MASTER_PLAN.md 同一时刻只允许一个 lane 改；只有任务 `写:` 列出的才可改，开始前在 TASKS 顶部 `令牌:` 行登记（`<lane> -> <文件> @<时间>`），提交后清除；被别人占着就挑本 lane 下一条不冲突任务。
+3. **共享文件令牌（唯一权威清单，`AGENTS.md` 只引用这里）**：`Engine/Managed/Luo.Engine/Contracts.cs`、`Games/LUO/Model.cs`、`Engine/Managed/Luo.Runtime/GameSession.cs`、`Games/LUO/LuoGameModule.cs`、`CMakeLists.txt`、各 `*.csproj`、`AGENTS.md`、`MASTER_PLAN.md` 同一时刻只允许一个 lane 改；只有任务 `写:` 列出的才可改，开始前在 TASKS 顶部 `令牌:` 行登记（`<lane> -> <文件> @<时间>`），提交后清除；被别人占着就挑本 lane 下一条不冲突任务。
 4. **用户加需求**：用户直接编辑 `MASTER_PLAN.md` §9「需求池」（或对任意窗口说"加功能：…"由窗口代写）。窗口开工先扫需求池未并入的行，按 §9 规则并入 `TASKS.md` 再做；用户不需要再通知其他对话。
 5. **用户人工验收点**：标了「门」的任务完成后，agent 在 TASKS 状态写 `[x] 待用户试玩`，并用 2 行说明用户该试什么、预期看到什么；用户说"通过"后下一依赖任务才解锁。**agent 不自己去跑游戏补证据。**
 
@@ -157,9 +169,17 @@ Luo.Engine (net8.0, 契约: SceneObject/ProcMeshSpec/ColliderSpec/SceneRenderPla
 | V2 运行/打包（仅用户点名） | 用户说"运行/打包/验收" | 才允许 `dotnet publish`/`dotnet run`、`--verify`、`--render-check`、网页本地服务器；不建证据目录 |
 
 - 任务「审查清单」由静态检查项组成（几何数值、绕序、边界、无 NaN、接口引用方向、文件写入范围、是否破坏旧路径等）；逐条确认即可。
-- 原方案中的 T1–T10 / W1–W10 自动化测试表**不强制生成测试代码、不默认运行**；转为任务的静态审查清单 + 用户按需人工验收；只有用户明确要求才写/跑自动化测试。
+- 旧文档里的自动化测试表（已删除）**不强制生成测试代码、不默认运行**；转为任务的静态审查清单 + 用户按需人工验收；只有用户明确要求才写/跑自动化测试。
 - 任务完成定义：代码已改 + 审查清单逐条过 + 无未说明的 `TODO`/`!` 阻塞 + TASKS 更新 + 单独 commit。**不建证据目录、不写 D28 九字段。**
-- 已知约束（不要试图跑）：本机没有 Unity 编辑器；旧 `Build.ps1`/`Publish.ps1`/`Tests/` 已删除。用户明确要求打包桌面预览时（精简包 ~23 MB）：`dotnet publish Apps\Player\LuoPlayer.csproj -c Release -r win-x64 --self-contained false -p:DebugType=none -o <新目录>`（framework-dependent，依赖本机已装的 .NET 8 Desktop Runtime），`dotnet build Games\LUO\LUO.Game.csproj -c Release` 后取 `Games\LUO\bin\Release\net8.0\LUO.Game.dll` 与 `LUO.Game.deps.json`，补 `LuoNative.dll`（CMake 构建：`"D:\WeGameApps\VisualStudio\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -S . -B Out/native -G "Visual Studio 17 2022" -A x64` 后 `cmake --build Out/native --config Release --target LuoNative`，产物在 `Out/native/Release/LuoNative.dll`；构建缓存 `Out/native` 已删除、不入库）、`Engine/Shaders`、`ThirdPartyNotices`、`Games/LUO/{LUO.luoproject,PortalLab.luoproject,Levels,Audio,Content}`；包内 `Content/UI/NotoSansCJKsc-{Regular,Bold}.otf` 用 fonttools 子集化为 GB2312 全集 + 游戏用字（约 3.4/3.5 MB，字形与渲染完全一致），不含 `Diagnostics`；最后生成 `package-manifest.json`。当前成品见 `Out/D33-Preview-20261223-01`；GitHub Release `d33-preview-20261223` 附带 zip 下载：`https://github.com/Fakeridah/LuoEngine/releases/tag/d33-preview-20261223`。
+- **V0 例外**：`W0` 环境探测任务允许执行只读命令（`dotnet --list-sdks`、`dotnet workload list`、`node -v`、`emcc -v` 等），不安装、不写代码。
+- 已知约束（不要试图跑）：本机没有 Unity 编辑器；旧 `Build.ps1`/`Publish.ps1`/`Tests/` 已删除。
+- **桌面预览打包（仅用户点名 V2 时做；精简包约 23 MB / 108 文件）**，按顺序执行：
+  1. **托管播放器**：`dotnet publish Apps\Player\LuoPlayer.csproj -c Release -r win-x64 --self-contained false -p:DebugType=none -o <新目录>`（framework-dependent，需本机 .NET 8 Desktop Runtime x64）。
+  2. **游戏程序集**：`dotnet build Games\LUO\LUO.Game.csproj -c Release`，复制 `Games\LUO\bin\Release\net8.0\LUO.Game.dll` 与 `LUO.Game.deps.json` 到输出目录。
+  3. **原生库 `LuoNative.dll`**（源码在 `Engine/Native`、`Engine/ThirdParty/SMAA`、`ThirdParty/JoltPhysics-5.7.0`；仅在原生有改动时需要重建）：`"D:\WeGameApps\VisualStudio\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -S . -B Out/native -G "Visual Studio 17 2022" -A x64`，再 `cmake --build Out/native --config Release --target LuoNative`，取 `Out/native/Release/LuoNative.dll`（`Out/native` 是未入库缓存，可删）。
+  4. **静态资源**：复制 `Engine/Shaders` → `Shaders`、仓库根目录 `ThirdPartyNotices/`、`Games/LUO/{LUO.luoproject,PortalLab.luoproject,Levels,Audio,Content}`；不要带 `Diagnostics` 和 `Test1.luoproject`。
+  5. **字体裁剪（只改包内副本）**：用 fonttools 把 `Games/LUO/Content/UI/NotoSansCJKsc-{Regular,Bold}.otf` 子集化为 GB2312 全集 + 游戏实际用字（约 3.4/3.5 MB，字形与渲染一致）；仓库内保留完整原件。
+  6. **收尾**：写 `README.txt`、生成 `package-manifest.json`（排除清单自身）。当前成品 `Out/D33-Preview-20261223-01`；发布件见 GitHub Release `d33-preview-20261223`（`https://github.com/Fakeridah/LuoEngine/releases/tag/d33-preview-20261223`）。
 
 ---
 
@@ -205,7 +225,7 @@ Tools/PublishWeb.ps1
 
 | ID | Lane | 任务 | 写 / 读 | 审查清单（静态） | 依赖 |
 | --- | --- | --- | --- | --- | --- |
-| **W0** | webcore | 环境核对与安装清单 | 写：`Workstreams/WEB_ENV.md`；读：无 | 运行并记录（只读命令）：`dotnet --list-sdks`、`dotnet workload list`、`node -v`、`emcc -v`/`emsdk`、`python --version`；把缺失项的**精确安装命令**（如 `.NET 8 SDK`、`dotnet workload install wasm-tools`、emsdk 安装步骤，含 net8 vs SDK9 版本注意）写成一页清单给用户执行；**不自动下载安装大 SDK**，除非用户说装 | - |
+| **W0** | webcore | 环境核对与安装清单 | 写：`Workstreams/WEB_ENV.md`；读：无 | **V0 例外：本任务允许运行只读探测命令**（`dotnet --list-sdks`、`dotnet workload list`、`node -v`、`emcc -v`/`emsdk`、`python --version`，不安装）；把缺失项的**精确安装命令**（如 `.NET 8 SDK`、`dotnet workload install wasm-tools`、emsdk 安装步骤，含 net8 vs SDK9 版本注意）写成一页清单给用户执行；**不自动下载安装大 SDK**，除非用户说装 | - |
 | **W1** | webcore | 桌面依赖拆接口（桌面行为不变） | 写：`Luo.Engine/Contracts.cs`（接口，令牌）、`Luo.Runtime/*`；读：`Contracts.cs`、`GameSession.cs`、`LuoGameModule.cs` 中平台调用、`GameScreenshotCapture.cs` | `Luo.Engine`、`Luo.Runtime` 目标 `net8.0` 且不引用 WinForms/System.Drawing/直接 Win32 P/Invoke；游戏/会话对 显示、输入、音频、存档、字体测量、渲染计划 均经接口，桌面默认实现仍在 `Apps/Player` 注入或已有默认；`SourcePlayer`/`SourceBrushWorld` 保持纯 C#；现有桌面调用路径不删不改语义 | M0（令牌）+ W0 读结论 |
 | **W2** | webcore | `Luo.WebHost` 工程（net8.0，可编 browser-wasm） | 写：`Engine/Managed/Luo.WebHost/**`；读：`GameSession.cs`、`IGameModule`、`LuoGameModule` 构造、`ProjectFile` 加载、`InputState`、`SceneRenderPlan`、`CameraState`、`Web/README` 里 host API 约定 | 不引 `Luo.Rendering`/`Apps/Player`/WinForms；`WebGameHost` 包 `GameSession`：加载项目（从虚拟/获取的 JSON 文本）、按 128 Hz 固定步 tick、注入 `InputState`、取相机/HUD/渲染计划、重置；音频用静音/WebAudio 实现接口；存档用内存/JS localStorage 接口；无平台 P/Invoke 直接调用 | W1；browser-wasm 工具链就绪（否则先完成 net8.0 可编版本并在 WEB_ENV 记录阻塞） |
 | **W3** | webcore | 物理 WASM（Jolt 子集）+ `WebPhysicsWorld` | 写：`Engine/Native/wasm/CMakeLists.txt`、`physics_wasm.cpp`、`Luo.Physics` 中 Web 实现；读：`luo_api.h` 物理函数与 `physics.cpp` 的导出/ABI、`IPhysicsWorld`、`NativePhysicsWorld.cs`、`Native.cs` | 只编 Jolt + `LuoPhysics*` 物理函数子集（AddBody/Remove/SetPose/GetPose/SetVelocity/GetVelocity/Step/Raycast/SweepBoxAll/OverlapBox/SetLayerCollisionMatrix 等），**不含渲染/音频/Win32**；复用 `luo_api.h` 结构体 ABI 避免漂移；`WebPhysicsWorld` 接口与原生实现一一对应；静态 brush 仍走 C# `SourceBrushWorld` | W0；W2 可并行（不同文件） |
@@ -217,7 +237,7 @@ Tools/PublishWeb.ps1
 | **F4** | webfront | 主菜单、暂停、选关、存档 | 写：菜单相关 JS + `storage/WebSaveStore.js`；读：游戏模块 HUD/菜单数据结构、`ISaveStore`、现有菜单流程 | 菜单/暂停/切关/重开由 WASM 状态驱动，JS 只渲染和回传点击/按键；存档走 localStorage/IndexedDB 适配 `ISaveStore`；刷新后可重新开始；焦点丢失/恢复行为正确 | F3 |
 | **F5** | webfront | 传送门最小可见（如第一关已有） | 写：`ThreeRenderer.js` 中视图/渲染目标/裁剪；读：`SceneRenderPlan.Views/Targets/ClipPlane` 字段、桌面 Portal 渲染最小语义 | 递归层数先 1；离屏 `WebGLRenderTarget` 贴到门面；`ClipPlane` 做近平面裁剪（或 `clippingPlanes`）；穿越后相机/视图正确；桌面已有渲染不受影响 | F4 |
 | **F6** | webfront | `Tools/PublishWeb.ps1` 与资源打包 | 写：`Tools/PublishWeb.ps1`、`Web/README.md` 发布节；读：`.luoproject`/关卡 JSON、素材引用路径 | 产物 `Out/web/LuoEngine`：index.html、JS、vendor、wasm 产物、`Games/LUO`（luoproject/Levels 及实际引用纹理/音频/字体）、`package.json` 不必须；仅带引用到的资源；缺文件时页面显示缺失路径而非黑屏；给出 `npx serve` 本地命令；`file://` 不要求；构建步骤清晰可重复（默认不自动跑，用户要求时执行） | W2/W3、F1–F5 |
-| **F7** | webfront | W1–W10 人工验收清单（写进 `Web/README.md`） | 写：`Web/README.md`；不改代码 | 每条列出：用户操作步骤、预期现象、失败时看哪条日志/控制台信息；覆盖独立打开、离线播放器不启动、128Hz 固定步、桌面/网页落地位置对照方法、输入焦点、菜单点击、缺文件报错、`proc:box` 与碰撞对齐（脚轮/物品位置）、刷新重开 | F1–F6 |
+| **F7** | webfront | 网页人工验收清单（9 条，写进 `Web/README.md`；不引用已删旧方案编号） | 写：`Web/README.md`；不改代码 | 每条列出：用户操作步骤、预期现象、失败时看哪条日志/控制台信息；覆盖独立打开、离线播放器不启动、128Hz 固定步、桌面/网页落地位置对照方法、输入焦点、菜单点击、缺文件报错、`proc:box` 与碰撞对齐（脚轮/物品位置）、刷新重开 | F1–F6 |
 
 ---
 
@@ -258,10 +278,10 @@ Tools/PublishWeb.ps1
 
 ## 11. 已知事实与风险（照此避坑）
 
-- 桌面现状（截至 2026-12-23，commit `a6f9fe9`）：D33 碰撞已完成（静态/动态/不规则 Source brush，sensor 走 brush）；最新可玩预览包 `Out/D33-Preview-20261223-01` 为精简包（~23 MB，107 文件；framework-dependent 需 .NET 8 Desktop Runtime，字体按 GB2312+游戏用字子集化，不含 `Diagnostics`/`Test1.luoproject`）；`Out/native` 已删除（原 75 MB CMake 缓存，不入库；原生源码在 `Engine/Native` + `Engine/ThirdParty/SMAA` + `ThirdParty/JoltPhysics-5.7.0`，按 §5 命令可重建）。`Games/LUO/Diagnostics/Test1/{scene,level}.json` 被 `.gitignore` 例外跟踪（`LUO.Game.csproj` 内嵌 `scene.json`，缺了会用不了）。
-- GitHub 仓库只放源码与素材：`Games/LUO`（游戏代码/关卡/素材/完整字体原件，可直接编辑）、`Engine/`（托管+原生源码+着色器+SMAA）、`ThirdParty/JoltPhysics-5.7.0`（Jolt 源码，编译原生引擎用）、`Apps/Player`、`CMakeLists.txt`、`MASTER_PLAN.md`/`AGENTS.md`/`Workstreams/`。`Out/`、`bin/`、`obj/`、`ThirdParty/*.tar.gz`、`Games/LUO/Diagnostics` 媒体均被忽略，不入库。
-- 原 Unity 工程 `D:\Unity\LUO` 只读参考；本机没有 Unity 编辑器。
-- 旧 `Build.ps1`/`Publish.ps1`/`Tools/`/`Tests/` 已删除；桌面打包按 §5 的 dotnet publish 方法。
+- 桌面现状（截至 2026-12-23，`master`）：D33 碰撞已完成（静态/动态/不规则 Source brush，sensor 走 brush）；最新可玩预览包 `Out/D33-Preview-20261223-01` 为精简包（约 23 MB，108 文件 = 清单列 107 + `package-manifest.json` 自身；framework-dependent 需 .NET 8 Desktop Runtime，字体按 GB2312+游戏用字子集化，不含 `Diagnostics`/`Test1.luoproject`）；GitHub Release `d33-preview-20261223` 附 zip 下载。`Out/native` 已删除（原 75 MB CMake 缓存，不入库；原生源码在 `Engine/Native` + `Engine/ThirdParty/SMAA` + `ThirdParty/JoltPhysics-5.7.0`，按 §5 步骤 3 可重建）。`Games/LUO/Diagnostics/Test1/{scene,level}.json` 被 `.gitignore` 例外跟踪（`LUO.Game.csproj` 内嵌 `scene.json`，缺了会用不了）。
+- GitHub 仓库只放源码与素材：`Games/LUO`（游戏代码/关卡/素材/完整字体原件，可直接编辑）、`Engine/`（托管+原生源码+着色器+SMAA）、`ThirdParty/JoltPhysics-5.7.0`（Jolt 源码及 `Build/` 目录，编译原生引擎用）、`Apps/Player`、`ThirdPartyNotices/`、`CMakeLists.txt`、`README.md`、`MASTER_PLAN.md`/`AGENTS.md`/`Workstreams/`、`Games/LUO/Diagnostics/Test1/{scene,level}.json`。`Out/`、`bin/`、`obj/`、`ThirdParty/*.tar.gz`、`Games/LUO/Diagnostics` 其余媒体均被忽略，不入库。
+- 原 Unity 工程 `D:\Unity\LUO` 只读参考；本机没有 Unity 编辑器。参考用 Source/gokz 源码（如 `cstrike15_src-master`、`gokz-master`）不在本仓库也不在 `ThirdParty/`，任务需要核对时由任务显式给出路径（这是 `AGENTS.md` “不读 ThirdParty”的例外）。
+- 根目录 `Tools/` 已删除（`Build.ps1`/`Publish.ps1`/`Tests/` 同样已删）；`Games/LUO/Tools/`（Unity 导出/审计 Python 脚本）仍在仓库；F6 的 `Tools/PublishWeb.ps1` 是待新建文件。桌面打包按 §5。
 - 本机工具链：`dotnet` 9.0.305 SDK（工程目标 net8.0），Node v22.23.4 已有；`emcc` 未安装（PATH 找不到），`wasm-tools` 工作负载未知（W0 查）。**browser-wasm 注意**：SDK 9 的 wasm workload 对 `net8.0` 目标可能不匹配；若不行，安装 .NET 8 SDK 或仅将 `Luo.WebHost` 目标设为 `net9.0`（核心库保持 net8.0），把决定写进 `Workstreams/WEB_ENV.md`。
 - 首次 Web 构建、需要下载 SDK/emsdk/工作负载时：先写清单，等用户明确说"装"再做。
 - `LuoNative.dll` 一个库同时含物理/渲染/音频；wasm 必须拆分，只编物理子集（+未来音频可选）。
