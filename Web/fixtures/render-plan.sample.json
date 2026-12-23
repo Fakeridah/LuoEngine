@@ -1,0 +1,42 @@
+{
+  "_comment": "Placeholder DTO for T-W4 alignment. Field names may change when RenderPlanDto lands.",
+  "schemaVersion": 0,
+  "shadowResolution": 2048,
+  "renderScalePercent": 100,
+  "camera": {
+    "position": [0, 1.6, 0],
+    "rotation": [0, 0, 0, 1],
+    "verticalFov": 74,
+    "near": 0.01,
+    "far": 1000
+  },
+  "views": [
+    {
+      "isMain": true,
+      "target": "",
+      "camera": {
+        "position": [0, 1.6, 0],
+        "rotation": [0, 0, 0, 1],
+        "verticalFov": 74,
+        "near": 0.01,
+        "far": 1000
+      },
+      "clipPlane": [0, 0, 0, 0]
+    }
+  ],
+  "drawables": [],
+  "meshes": {},
+  "materials": {},
+  "localLights": [],
+  "hud": {
+    "screenTexts": [
+      {
+        "text": "LuoEngine Web (F0 skeleton)",
+        "rect": [16, 16, 400, 32],
+        "color": [1, 1, 1, 1],
+        "fontSize": 18
+      }
+    ],
+    "screenSprites": []
+  }
+}
