@@ -18,11 +18,16 @@ public sealed class PortalNetwork
     public IReadOnlyList<PortalPassage> Passages => passages;
     public bool Any => passages.Count != 0;
 
-    public PortalNetwork(IEnumerable<SceneObject> objects)
+    public PortalNetwork(IEnumerable<SceneObject> objects, IReadOnlyList<PortalPassage>? additionalPassages = null)
     {
         var all = objects.ToDictionary(o => o.Id);
         var markers = all.Values.Where(o => o.Role == "portal").OrderBy(o => o.Id).ToArray();
-        if (markers.Length == 0) return;
+        if (markers.Length == 0)
+        {
+            if (additionalPassages is { Count: > 0 })
+                passages.AddRange(additionalPassages);
+            return;
+        }
         var sides = new Dictionary<uint, PortalSide>();
         var targets = new Dictionary<uint, uint>();
         foreach (var marker in markers)
@@ -58,6 +63,8 @@ public sealed class PortalNetwork
                 throw new InvalidDataException($"Portal {side.Id} requires a reciprocal target.");
             passages.Add(new(side, exit, new PortalLink(side.Frame, exit.Frame)));
         }
+        if (additionalPassages is { Count: > 0 })
+            passages.AddRange(additionalPassages);
     }
 
     private static (Vector3 Half, Quaternion Rotation) MapHull(PortalLink link, Vector3 half)
