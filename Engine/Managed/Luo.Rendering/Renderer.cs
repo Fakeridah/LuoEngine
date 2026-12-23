@@ -413,7 +413,7 @@ public sealed partial class Renderer : IDisposable
         if (lightmappedMeshes.TryGetValue(name, out uint lightmapped)) return lightmapped;
         if (LegacyPrimitiveMap.TryCreateRequest(name, obj.Proc, obj.Name, out var procRequest))
         {
-            var result = ProcMesh.Generate(procRequest);
+            var result = global::Luo.ProcMesh.ProcMesh.Generate(procRequest);
             string key = "procmesh:" + result.CacheKey;
             if (meshes.TryGetValue(key, out uint cachedProc)) return cachedProc;
             var g = ProcMeshGpuAdapter.ToGeometry(result.Visual);
@@ -665,7 +665,8 @@ public sealed partial class Renderer : IDisposable
                 options?.NonShadowCasters?.Contains(obj.Id) == true), lightmap, surface, obj.Id));
         }
         if (options?.ShowColliders == true)
-            ColliderWireframe.Append(level.Objects, contentRoot, Mesh, draws);
+            ColliderWireframe.Append(level.Objects, contentRoot, (name, root) =>
+                Mesh(new SceneObject { Mesh = name, Name = "collider-wire", Material = new LitMaterial() }, root), draws);
         var decals = new List<DecalData>();
         if (options?.Decals != null)
             foreach (var d in options.Decals)
