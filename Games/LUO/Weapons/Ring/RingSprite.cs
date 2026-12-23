@@ -6,10 +6,12 @@ namespace LUO.Game.Weapons.Ring;
 public readonly record struct RingSprite(string Texture, Vector4 Uv)
 {
     public const string Symbols = "Content/UI/Weapons/symbols.png";
-    private const float Sheet = 512f;
+    private const float SheetWidth = 512f;
+    private const float SheetHeight = 510f;
 
     public static RingSprite FromUnityRect(float x, float y, float width, float height) =>
-        new(Symbols, new Vector4(x / Sheet, (Sheet - y - height) / Sheet, width / Sheet, height / Sheet));
+        new(Symbols, new Vector4(x / SheetWidth, (SheetHeight - y - height) / SheetHeight,
+            width / SheetWidth, height / SheetHeight));
 
     public static readonly RingSprite Blue = FromUnityRect(384, 384, 128, 126);
     public static readonly RingSprite Red = FromUnityRect(0, 384, 128, 125);
