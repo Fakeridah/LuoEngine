@@ -56,17 +56,18 @@ public sealed class RingMenu
         hoverIndex = ActiveElementIndex(normalizedScreen);
     }
 
-    public bool TryActivatePrimary()
+    public bool TryActivatePrimary(Vector2? screen = null)
     {
-        if (activeChild != null) return activeChild.TryActivatePrimary();
-        int index = hoverIndex;
+        var at = screen ?? pointer;
+        if (activeChild != null) return activeChild.TryActivatePrimary(at);
+        int index = ActiveElementIndex(at);
         if (index < 0 || index >= SegmentCount) return false;
         if (index >= Elements.Count) return false;
         var element = Elements[index];
         if (element.NextRing != null)
         {
             activeChild = new RingMenu(element.NextRing, this) { isOpen = true };
-            activeChild.OnPointerMove(pointer);
+            activeChild.OnPointerMove(at);
             return true;
         }
         if (element.Trigger)
@@ -110,17 +111,14 @@ public sealed class RingMenu
         if (activeChild != null) { activeChild.Draw(context); return; }
 
         var output = context.Rendering.Main;
-        float fillAmount = 1f / SegmentCount - GapWidthDegree / 360f;
-        float step = 360f / SegmentCount;
 
         for (int i = 0; i < SegmentCount; i++)
         {
-            float rotZ = -step / 2f + GapWidthDegree / 2f - i * step;
-            bool hot = i == hoverIndex && i < Elements.Count;
+            if (i >= Elements.Count || !Elements[i].HasCakePiece) continue;
+            bool hot = i == hoverIndex;
             var color = hot ? new Vector4(1, 1, 1, .75f) : new Vector4(1, 1, 1, .5f);
-            RingCakePiece.Draw(output, CenterX, CenterY, InnerRadius, OuterRadius, i, SegmentCount,
-                GapWidthDegree, rotZ, fillAmount, color);
-            if (i < Elements.Count && Elements[i].Icon is { } icon)
+            RingCakePiece.Draw(output, CenterX, CenterY, InnerRadius, OuterRadius, i, SegmentCount, GapWidthDegree, color);
+            if (Elements[i].Icon is { } icon)
                 RingCakePiece.DrawIcon(output, CenterX, CenterY, IconRadius, i, SegmentCount, icon);
         }
     }

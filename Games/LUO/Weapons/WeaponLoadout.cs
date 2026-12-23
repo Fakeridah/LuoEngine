@@ -104,9 +104,9 @@ public sealed class WeaponLoadout
         Ring.Present(context);
         if (context.Presentation is { } host && Ring.IsOpen)
         {
-            host.PointerClick = _ =>
+            host.PointerClick = p =>
             {
-                Ring.TryActivatePrimary();
+                Ring.TryActivatePrimary(p);
                 context.WeaponRingMenuOpen = Ring.IsOpen;
             };
         }

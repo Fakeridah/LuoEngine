@@ -8,4 +8,7 @@ public sealed class RingElement
     public Ring? NextRing { get; init; }
     public bool Trigger { get; init; } = true;
     public Action? Events { get; init; }
+
+    /// <summary>Unity always instantiates 8 cake pieces; empty pickup slots keep the piece but no icon.</summary>
+    public bool HasCakePiece => Icon is not null || NextRing is not null;
 }
