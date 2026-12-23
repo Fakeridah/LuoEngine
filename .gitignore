@@ -1,8 +1,11 @@
-# 发布产物与源码快照（体积大、可重建）
+# 发布产物与构建缓存（体积大、可重建）
 Out/
 **/bin/
 **/obj/
 **/build/
+# Jolt 的 Build/ 是 CMake 需要入库的构建脚本，不受上面 build 规则影响
+!ThirdParty/JoltPhysics-5.7.0/Build/
+!ThirdParty/JoltPhysics-5.7.0/Build/**
 **/TestResults/
 **/artifacts/
 .vs/
@@ -11,19 +14,6 @@ Out/
 *.suo
 *.log
 ThirdParty/*.tar.gz
-
-# 测试证据产物：png/json 截图与回读，量大且可重建
-# 源码（*.cs / *.cpp / *.h / *.hlsl / *.py / *.ps1）不受影响
-Tests/**/Evidence/
-Tests/**/Captures/
-Tests/**/captures/
-Tests/**/Evidence-*/
-Tests/**/Evidence*/
-Tests/**/Screenshots/
-Tests/**/snapshots/
-Tests/**/*.png
-Tests/**/*.bmp
-Tests/**/*.json
 
 # 诊断残留（哈希命名的临时截图/视频）；仅保留构建所需的两个 JSON 清单
 Games/LUO/Diagnostics/Test1/*
@@ -45,8 +35,3 @@ Games/LUO/Diagnostics/Test1/*
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# 说明：
-# - Out/ 已覆盖所有预览包、发布包、源码快照、批次证据（94GB 的来源）。
-# - 上面 Tests 的证据规则排除截图/回读，但保留测试源码与 README。
-# - 若某个证据 JSON 是验收必须随仓库分发的，请放在非 Tests 路径并用 ! 例外规则。
