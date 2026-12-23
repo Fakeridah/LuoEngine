@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Luo.Engine;
+using Luo.ProcMesh;
+using Luo.ProcMesh.Compat;
 using Luo.Runtime;
 
 namespace LuoPlayer;
@@ -46,8 +48,19 @@ internal static class Program
                 if (args[i] == "--project") project = ++i < args.Length ? args[i] : throw new ArgumentException("--project requires a path");
                 else if (args[i] == "--level") level = ++i < args.Length ? args[i] : throw new ArgumentException("--level requires an ID");
                 else if (args[i] == "--verify" || args[i] == "--render-check" || args[i] == "--from-launcher" || args[i] == "--launcher") { }
+                else if (args[i] == "--dump-proc") { if (++i >= args.Length) throw new ArgumentException("--dump-proc requires level id"); }
                 else if (args[i].EndsWith(".luoproject", StringComparison.OrdinalIgnoreCase)) project = args[i];
                 else throw new ArgumentException("Unknown argument: " + args[i]);
+            }
+            int dumpProcIndex = Array.IndexOf(args, "--dump-proc");
+            if (dumpProcIndex >= 0)
+            {
+                if (project == null) throw new ArgumentException("--dump-proc requires --project");
+                string levelId = dumpProcIndex + 1 < args.Length && !args[dumpProcIndex + 1].StartsWith('-')
+                    ? args[dumpProcIndex + 1]
+                    : throw new ArgumentException("--dump-proc requires level id");
+                DumpProc(ProjectFile.Open(project), levelId);
+                return 0;
             }
             if (renderCheck)
             {
@@ -113,6 +126,17 @@ internal static class Program
             if (!verify && !renderCheck) MessageBox.Show(ex.Message, "LuoEngine", MessageBoxButtons.OK, MessageBoxIcon.Error);
             else Console.Error.WriteLine(ex);
             return 1;
+        }
+    }
+
+    private static void DumpProc(ProjectFile project, string levelId)
+    {
+        var level = project.ReadLevel(levelId);
+        foreach (var obj in level.Objects)
+        {
+            if (!LegacyPrimitiveMap.TryCreateRequest(obj.Mesh, obj.Proc, obj.Name, out var request)) continue;
+            var result = ProcMesh.Generate(request);
+            Console.WriteLine(string.Join('\t', obj.Name, obj.Mesh, result.TriangleCount, result.Collision.Kind, result.CacheKey));
         }
     }
 }

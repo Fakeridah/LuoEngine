@@ -31,6 +31,8 @@ internal static class ProcMeshBuildUtil
         ApplyDefaultCollision(collisionKind, visual.LocalBounds, collision);
 
         var triCount = indices.Length / 3;
+        if (triCount > ProcMeshBudget.DefaultMaxVisualTriangles)
+            throw new InvalidOperationException($"Proc mesh exceeds visual triangle budget ({triCount}>{ProcMeshBudget.DefaultMaxVisualTriangles}).");
         return new ProcMeshResult
         {
             Visual = visual,
