@@ -29,7 +29,10 @@ public sealed partial class LuoGameModule : IGameModule
     private WeaponLoadout? weaponLoadout;
     private PortalNetwork? weaponPortals;
     private PortalViews? portalViews;
-    private bool portalViewsRefreshPending;
+    private int weaponPortalPassageCount = -1;
+    private int weaponPortalUnpairedCount = -1;
+    private readonly HashSet<uint> gunPortalCarveHosts = [];
+    private readonly Dictionary<uint, float> portalVfxScaleScratch = new(2);
     private PortalObjectTransport? portalObjectTransport;
     private SceneCharacterVisuals? characterVisuals;
     private CatalogEntry? current;
@@ -183,7 +186,7 @@ public sealed partial class LuoGameModule : IGameModule
         // The pinned player's aiming component supplies its initial world view.
         if (context.Level.Id == FirstLevel)
             player.SetViewRotation(player.CameraSettings.InitialViewRotation);
-        weaponLoadout = WeaponLoadout.CreateForLevel(context.Level.Id, () => RefreshDynamicPortals(context),
+        weaponLoadout = WeaponLoadout.CreateForLevel(context.Level.Id, () => SyncGunPortalsAfterPlace(context),
             () => weaponPortals?.Passages ?? Array.Empty<PortalPassage>(), msg => Notify(context, msg));
         if (weaponLoadout != null)
         {
@@ -268,39 +271,91 @@ public sealed partial class LuoGameModule : IGameModule
             Resume(context);
     }
 
-    private void RefreshDynamicPortals(GameContext context)
+    /// <summary>Unity PlacePortal aftermath: rebuild network, sync views/carve — not full level portal init.</summary>
+    private void SyncGunPortalsAfterPlace(GameContext context)
+    {
+        if (weaponLoadout?.PortalPlacement.LastPlaceReplacedExisting == true)
+            portalObjectTransport?.Reset();
+        SyncWeaponPortalNetwork(context);
+    }
+
+    private void RefreshDynamicPortals(GameContext context) =>
+        SyncWeaponPortalNetwork(context, rebuildLevelNetwork: true);
+
+    /// <summary>Unity PlacePortal + SyncPairCarve: mutate runtime net, sync views/carve only.</summary>
+    private void SyncWeaponPortalNetwork(GameContext context, bool rebuildLevelNetwork = false)
     {
         if (player == null || weaponLoadout == null) return;
-        var extra = weaponLoadout.PortalPlacement.BuildPassages();
-        var unpaired = weaponLoadout.PortalPlacement.GetUnpairedSides();
-        var net = new PortalNetwork(context.Level.Objects, extra);
-        weaponPortals = net;
-        player.ReplacePortals(net);
-        var carvedHosts = player.SolidWorld?.ApplyPortalCarves(net.Passages, context.Level.Objects)
-            ?? (IReadOnlyList<PortalCarvedHost>)[];
-        net.AttachCarvedHosts(carvedHosts);
+        var placement = weaponLoadout.PortalPlacement;
+        var extra = placement.BuildPassages();
+        var unpaired = placement.GetUnpairedSides();
+        if (rebuildLevelNetwork || weaponPortals == null)
+            weaponPortals = new PortalNetwork(context.Level.Objects, extra);
+        else
+            weaponPortals.ReplaceWeaponPassages(extra);
+
+        var net = weaponPortals;
+        bool topologyChanged = weaponPortalPassageCount != extra.Count || weaponPortalUnpairedCount != unpaired.Count;
+        player.ReplacePortals(net, resetTraversal: topologyChanged);
+
+        bool needViews = net.Any || unpaired.Count > 0;
+        weaponPortalPassageCount = extra.Count;
+        weaponPortalUnpairedCount = unpaired.Count;
+
         portalObjectTransport ??= new PortalObjectTransport();
-        portalObjectTransport.Reset();
-        // Rebuild portal RTs after collision/link refresh; avoids stacking PortalViews work on the same weapon tick.
-        portalViewsRefreshPending = net.Any || unpaired.Count > 0;
-        if (!portalViewsRefreshPending)
+        if (topologyChanged)
+            portalObjectTransport.Reset();
+
+        RefreshPortalPresentation(context, net, unpaired, needViews, topologyChanged);
+        ApplyPortalCarveForNetwork(context, net, scopeHosts: rebuildLevelNetwork ? null : BuildGunPortalCarveScope(placement));
+    }
+
+    private HashSet<uint> BuildGunPortalCarveScope(PlayerPortalPlacement placement)
+    {
+        var scope = new HashSet<uint>(gunPortalCarveHosts);
+        if (placement.BluePlaced && placement.BlueSurfaceId != 0) scope.Add(placement.BlueSurfaceId);
+        if (placement.OrangePlaced && placement.OrangeSurfaceId != 0) scope.Add(placement.OrangeSurfaceId);
+        gunPortalCarveHosts.Clear();
+        gunPortalCarveHosts.UnionWith(scope);
+        return scope;
+    }
+
+    private void RefreshPortalPresentation(GameContext context, PortalNetwork net,
+        IReadOnlyList<PortalSide> unpaired, bool needViews, bool topologyChanged)
+    {
+        if (!needViews)
         {
             portalViews?.Dispose();
             portalViews = null;
+            return;
         }
+
+        if (portalViews == null)
+        {
+            portalViews = new PortalViews(context, net, unpairedSides: unpaired,
+                lastPlacedPortalIndex: weaponLoadout!.PortalPlacement.LastPlacedPortalIndex,
+                vfxScales: BuildVfxScales());
+            return;
+        }
+
+        if (topologyChanged)
+        {
+            portalViews.Dispose();
+            portalViews = new PortalViews(context, net, unpairedSides: unpaired,
+                lastPlacedPortalIndex: weaponLoadout!.PortalPlacement.LastPlacedPortalIndex,
+                vfxScales: BuildVfxScales());
+            return;
+        }
+
+        portalViews.TrySyncPlacement(net, unpaired, weaponLoadout!.PortalPlacement.LastPlacedPortalIndex,
+            BuildVfxScales());
     }
 
-    private void RefreshPortalViewsIfPending(GameContext context)
+    private void ApplyPortalCarveForNetwork(GameContext context, PortalNetwork net, IReadOnlySet<uint>? scopeHosts = null)
     {
-        if (!portalViewsRefreshPending || player == null || weaponLoadout == null) return;
-        portalViewsRefreshPending = false;
-        var extra = weaponLoadout.PortalPlacement.BuildPassages();
-        var unpaired = weaponLoadout.PortalPlacement.GetUnpairedSides();
-        var net = weaponPortals ?? new PortalNetwork(context.Level.Objects, extra);
-        portalViews?.Dispose();
-        portalViews = new PortalViews(context, net, unpairedSides: unpaired,
-            lastPlacedPortalIndex: weaponLoadout.PortalPlacement.LastPlacedPortalIndex,
-            vfxScales: BuildVfxScales());
+        var carvedHosts = player?.SolidWorld?.ApplyPortalCarves(net.Passages, context.Level.Objects, scopeHosts)
+            ?? (IReadOnlyList<PortalCarvedHost>)[];
+        net.AttachCarvedHosts(carvedHosts);
     }
 
     public void FixedUpdate(GameContext context, InputState input, float dt)
@@ -413,7 +468,7 @@ public sealed partial class LuoGameModule : IGameModule
             JumpStats.Cancel(player.JumpCount);
             Notify(context, "已返回起点");
         }
-        UpdateCamera(context);
+        UpdateCameraPose(context);
         if (screen == Screen.Play && playback == null && Paint.Tick(context, dt, ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.Paint),
             paintCommandHeld || input.Held?.Contains(ShortcutBindings.KeyFor(settings.ShortcutKeys, ShortcutAction.Paint)) == true,
             settings.PaintColor, PaintTool.DiameterHu(settings.PaintSize, settings.PaintDiameterHu))) Emit("paint-placed", "");
@@ -447,7 +502,13 @@ public sealed partial class LuoGameModule : IGameModule
         }
         if (player != null && Tips.Tick(MathF.Max(0, dt), ShowSessionTips) is { } tip) Publish(context, tip);
         if (player != null && !context.Paused && screen == Screen.Play && float.IsFinite(dt) && dt > 0)
+        {
+            var renderWeapon = context.RenderFrameWeaponInput;
+            if (renderWeapon.Look.LengthSquared() > 0)
+                player.ApplyViewLook(renderWeapon.Look, LookSensitivity.Scale(settings.Sensitivity));
+            UpdateCameraPose(context);
             weaponLoadout?.Update(context, player, dt);
+        }
         UpdateCamera(context);
         UpdateHud(context);
         PresentScreen(context);
@@ -1478,14 +1539,9 @@ public sealed partial class LuoGameModule : IGameModule
             context.Rendering.Main.DebugLines.Add(new SceneDebugLine(a, b));
     }
 
-    private void UpdateCamera(GameContext context)
+    private void UpdateCameraPose(GameContext context)
     {
-        PublishColliderDebug(context);
-        RefreshPortalViewsIfPending(context);
         if (player == null) return;
-        // Unity RecursivePortalCamera.ApplyMainCameraPortalPose (838-885): during the frames
-        // where the eye is past the entry plane but the body is not, map the main camera to the
-        // exit view so the host wall never flashes. PortalViews + viewmodel follow this pose.
         Vector3 eye = player.RenderEyePosition;
         Quaternion rot = player.CameraRotation;
         player.Portals.TryGetMainCameraViewPose(eye, player.Feet, rot, out eye, out rot,
@@ -1494,25 +1550,47 @@ public sealed partial class LuoGameModule : IGameModule
         context.Camera.Rotation = rot;
         var camera = player.CameraSettings;
         context.Camera.VerticalFov = camera.VerticalFov;
-        // PlayerAiming.cs:139-145: switch main camera near to portalNear (0.01905) when a portal pair is active.
         context.Camera.Near = player.Portals.Any ? camera.PortalNear : camera.Near;
         context.Camera.Far = camera.Far;
         characterVisuals?.Update();
+    }
+
+    private void UpdateCamera(GameContext context)
+    {
+        PublishColliderDebug(context);
+        UpdateCameraPose(context);
+        if (player == null) return;
+        RefreshWeaponPortalFrames(context);
         bool aperturesReady = weaponLoadout?.PortalPlacement is { } pp
             ? pp.ArePortalRenderersReady
             : true;
-        portalViews?.SyncGhostClones(portalObjectTransport, context.Bodies);
+        if (weaponPortals?.WeaponGunPairReady() == true)
+            portalViews?.SyncGhostClones(portalObjectTransport, context.Bodies);
+        else portalViews?.SyncGhostClones(null, context.Bodies);
         portalViews?.Update(context.Camera, aperturesReady, BuildVfxScales());
     }
 
-    private Dictionary<uint, float>? BuildVfxScales() =>
-        weaponLoadout?.PortalPlacement is { } placement
-            ? new Dictionary<uint, float>
-            {
-                [PlayerPortalPlacement.BluePortalId] = placement.VfxScale(PlayerPortalPlacement.BluePortalId),
-                [PlayerPortalPlacement.OrangePortalId] = placement.VfxScale(PlayerPortalPlacement.OrangePortalId),
-            }
-            : null;
+    // Unity Portal.UpdateAttachmentPose — passages must follow moving gun hosts every frame, not only on re-place.
+    private void RefreshWeaponPortalFrames(GameContext context)
+    {
+        if (weaponLoadout?.PortalPlacement is not { } placement || weaponPortals is null) return;
+        if (!placement.BluePlaced && !placement.OrangePlaced) return;
+        weaponPortals.ReplaceWeaponPassages(placement.BuildPassages());
+        portalViews?.TrySyncPlacement(weaponPortals, placement.GetUnpairedSides(), placement.LastPlacedPortalIndex,
+            BuildVfxScales());
+        // Unity Portal.SyncPairCarve — paired gun openings only; scoped hosts restore solid while solo portal.
+        ApplyPortalCarveForNetwork(context, weaponPortals, BuildGunPortalCarveScope(placement));
+    }
+
+    private IReadOnlyDictionary<uint, float>? BuildVfxScales()
+    {
+        if (weaponLoadout?.PortalPlacement is not { } placement) return null;
+        portalVfxScaleScratch[PlayerPortalPlacement.BluePortalId] =
+            placement.VfxScale(PlayerPortalPlacement.BluePortalId);
+        portalVfxScaleScratch[PlayerPortalPlacement.OrangePortalId] =
+            placement.VfxScale(PlayerPortalPlacement.OrangePortalId);
+        return portalVfxScaleScratch;
+    }
 
     private void UpdateHud(GameContext context)
     {

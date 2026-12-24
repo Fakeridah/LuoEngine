@@ -20,77 +20,48 @@ public sealed class PortalPlacementWeapon : WeaponController
         this.onNotify = onNotify;
     }
 
-    public override void FixedUpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt)
+    public override void FixedUpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt) { }
+
+    // Unity PortalPlacement.Update — fire + raycast on the render frame, not fixed step.
+    public override void UpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt)
     {
-        TickCooldown(dt);
-        // InputState.PrimaryFirePressed is already a one-shot edge (cleared in PlayerWindow.TakeInput).
-        // An extra latch duplicated that edge and could stay true while the portal gun was inactive,
-        // swallowing the first click after weapon switch or Tab ring.
-        bool firePrimary = input.PrimaryFirePressed;
-        bool fireSecondary = input.SecondaryFirePressed;
         if (player.SolidWorld is not { } world) return;
-        if (firePrimary)
+        if (input.PrimaryFirePressed)
             TryFire(context, player, world, portalIndex: 0);
-        else if (fireSecondary)
+        else if (input.SecondaryFirePressed)
             TryFire(context, player, world, portalIndex: 1);
     }
 
     private void TryFire(GameContext context, SourcePlayer player, SourceBrushWorld world, int portalIndex)
     {
-        if (!placement.PairActive)
-        {
-            context.Log($"[PortalPlace] click {portalIndex} ignored: portal pair is inactive");
+        if (!placement.PairActive || !placement.GunActive || !placement.CanPlace(portalIndex) || !LockShoot)
             return;
-        }
-        if (!placement.GunActive)
-        {
-            context.Log($"[PortalPlace] click {portalIndex} ignored: portal gun is inactive");
-            return;
-        }
-        if (!placement.CanPlace(portalIndex))
-        {
-            context.Log($"[PortalPlace] click {portalIndex} ignored: player is inside this portal's trigger");
-            return;
-        }
-        if (!LockShoot)
-        {
-            context.Log($"[PortalPlace] click {portalIndex} ignored: weapon cooldown");
-            return;
-        }
 
         // Unity PortalPlacement.FirePortalFromInput:132-133 — VFX starts tiny on the click
         // itself, before the raycast, and grows from 0.01 -> 1.25 in Portal.Update.
         placement.ResetVfxScale(portalIndex);
 
-        Vector3 origin = player.EyePosition;
-        Vector3 forward = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, player.ViewRotation));
+        Quaternion aimRotation = player.CameraRotation;
+        Vector3 origin = player.RenderEyePosition;
+        Vector3 forward = Vector3.Transform(Vector3.UnitZ, aimRotation);
         if (forward.LengthSquared() < 1e-12f) return;
+        forward = Vector3.Normalize(forward);
 
         float maxDist = MaxDistanceUu;
         uint queryMask = PlayerPortalPlacement.QueryMask;
         var hit = PortalPlacementProbe.Raycast(world, origin, forward * maxDist, queryMask);
         if (hit is null)
-        {
-            context.Log($"[PortalPlace] click {portalIndex} missed: nothing within {MaxDistanceUu} UU along the view ray");
             return;
-        }
 
         // Unity PortalPlacement.cs:175-182: secondary layer check against portal.PlacementMask (256 = layer 8).
         uint hitLayer = world.GetEntityLayer(hit.Value.Entity);
         if ((PlayerPortalPlacement.PlacementMask & (1u << (int)hitLayer)) == 0)
-        {
-            context.Log($"[PortalPlace] click {portalIndex} ignored: entity {hit.Value.Entity} is on layer {hitLayer}, excluded by PlacementMask");
             return;
-        }
 
-        if (!placement.TryPlace(world, portalIndex, hit.Value, player.ViewRotation, out var error))
-        {
-            context.Log($"[PortalPlace] click {portalIndex} ignored: {error}");
+        if (!placement.TryPlace(world, portalIndex, hit.Value, aimRotation, context.Level.Objects, out _))
             return;
-        }
 
         placement.SetPortalPlaced(portalIndex, true);
-        context.Log($"[PortalPlace] placed {portalIndex} on entity {hit.Value.Entity}");
         onPlaced();
         onNotify?.Invoke(portalIndex == 0 ? "placed blue portal" : "placed orange portal");
     }

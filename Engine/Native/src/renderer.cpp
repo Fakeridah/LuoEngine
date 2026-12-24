@@ -56,6 +56,10 @@ constexpr uint32_t PortalSlot1 = 256;
 // Managed flag: Portals/Outline mesh on the main view (stencil ref 0).
 // portalWhite / portalBlack noise fringe (alpha clip), drawn after portal composite.
 constexpr uint32_t PortalFringe = 1024;
+constexpr uint32_t PortalGunStencil = 2048;
+// Bits 12-13 encode RecursivePortal pair batch (Unity: one PortalAperture pass per pair).
+constexpr uint32_t PortalBatchBit0 = 4096;
+constexpr uint32_t PortalBatchBit1 = 8192;
 
 [[noreturn]] void Fail(const std::string& message) { throw std::runtime_error(message); }
 void Check(HRESULT hr, const char* operation) {
@@ -142,7 +146,7 @@ bool ValidDraw(const LuoDraw& d) {
         Finite(m.normalStrength) && Finite(m.occlusionStrength) &&
         (!(m.flags & ScreenTexture) || m.baseTexture != 0) &&
         (!(m.flags & LuoPreserveTransparentSpecular) || ((m.flags & Transparent) && !(m.flags & (AlphaClip | LUO_RENDER_UNLIT | ScreenTexture)))) &&
-        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalSlot1 | PortalFringe));
+        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalSlot1 | PortalFringe | PortalGunStencil | PortalBatchBit0 | PortalBatchBit1));
 }
 template<class T, class F> T Safe(T fallback, F&& f) noexcept {
     try { LuoSetError(""); return f(); }
@@ -1543,6 +1547,11 @@ struct Renderer {
         return true;
     }
     static int PortalSlot(const LuoDraw& d) { return (d.material.flags & PortalSlot1) ? 1 : 0; }
+    static int PortalCompositeBatch(const LuoDraw& d) {
+        const uint32_t f = d.material.flags;
+        if (!(f & PortalGunStencil)) return -1;
+        return static_cast<int>(((f & PortalBatchBit0) ? 1 : 0) | ((f & PortalBatchBit1) ? 2 : 0));
+    }
     void SyncPortalFringeTime() {
         auto now = std::chrono::steady_clock::now();
         if (!portalFringeEpochSet) { portalFringeEpoch = now; portalFringeEpochSet = true; }
@@ -1581,117 +1590,200 @@ struct Renderer {
         context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
         context->OMSetDepthStencilState(depthRead.Get(), 0);
     }
-    void PortalPass(ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light) {
-        std::vector<size_t> portalIndices;
-        for (size_t i = 0; i < draws.size(); ++i)
-            if (DrawIsVisible(i) && (draws[i].material.flags & ScreenTexture)) portalIndices.push_back(i);
-        if (!portalIndices.empty()) {
-        // Match Unity GetPortalRenderOrder: sort far-to-near so nearer portal renders cleanly over farther.
-        std::sort(portalIndices.begin(), portalIndices.end(), [&](size_t a, size_t b) {
-            return Distance(draws[a]) > Distance(draws[b]);
-        });
-        context->OMSetRenderTargets(1, &color, depth);
-        SetFrame(frame, light, shadows, clipPlane, aoReady);
-        Fullscreen(portalVs.Get(), portalDepthPs.Get());
-        context->OMSetRenderTargets(1, &color, depth);
-        context->OMSetDepthStencilState(portalStencilClear.Get(), 0);
+    void CompositePortalDraw(size_t drawIndex, bool gunStencilPair, bool fullyCoincident, int frontSlot,
+        ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light,
+        bool depthFixCap) {
+        int slot = PortalSlot(draws[drawIndex]);
+        UINT ref = slot == 0 ? 4 : 8;
+        const auto& d = draws[drawIndex];
+        BindMesh(d, false, nullptr);
+        context->RSSetState(portalMarkRaster.Get());
+        context->VSSetShader(vs.Get(), nullptr, 0);
+        context->PSSetShader(nullptr, nullptr, 0);
+        context->OMSetDepthStencilState(portalMark[slot].Get(), ref);
         context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
-        context->Draw(3, 0);
-        // Step 1: Mark each portal aperture + near-plane cap into identity stencil bits 4 / 8.
-        for (size_t k = 0; k < portalIndices.size(); ++k) {
-            int slot = PortalSlot(draws[portalIndices[k]]);
-            UINT ref = slot == 0 ? 4 : 8;
-            const auto& d = draws[portalIndices[k]];
-            BindMesh(d, false, nullptr);
-            context->RSSetState(portalMarkRaster.Get());
-            context->VSSetShader(vs.Get(), nullptr, 0);
-            context->PSSetShader(nullptr, nullptr, 0);
-            context->OMSetDepthStencilState(portalMark[slot].Get(), ref);
-            context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
-            context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
-            PortalNearCapGpu capGpu{};
-            if (BuildPortalNearCapParams(d, capGpu, false)) {
-                context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &capGpu, 0, 0);
-                ID3D11Buffer* cb = portalCapBuffer.Get();
-                context->PSSetConstantBuffers(0, 1, &cb);
-                Fullscreen(portalVs.Get(), portalNearCapPs.Get());
-                context->OMSetRenderTargets(1, &color, depth);
-                context->OMSetDepthStencilState(portalNearCap[slot].Get(), ref);
-                context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
-                context->Draw(3, 0);
-                SetFrame(frame, light, shadows, clipPlane, aoReady);
-            }
-        }
-        // Step 2: Clear depth inside masked portal apertures before compositing remote views.
-        for (size_t k = 0; k < portalIndices.size(); ++k) {
-            int slot = PortalSlot(draws[portalIndices[k]]);
-            UINT ref = slot == 0 ? 4 : 8;
-            Fullscreen(portalVs.Get(), portalDepthPs.Get());
+        context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
+        PortalNearCapGpu capGpu{};
+        if (BuildPortalNearCapParams(d, capGpu, false)) {
+            context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &capGpu, 0, 0);
+            ID3D11Buffer* cb = portalCapBuffer.Get();
+            context->PSSetConstantBuffers(0, 1, &cb);
+            Fullscreen(portalVs.Get(), portalNearCapPs.Get());
             context->OMSetRenderTargets(1, &color, depth);
-            context->OMSetDepthStencilState(portalDepthClear[slot].Get(), ref);
+            context->OMSetDepthStencilState(portalNearCap[slot].Get(), ref);
             context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
             context->Draw(3, 0);
+            SetFrame(frame, light, shadows, clipPlane, aoReady);
         }
-        // Unity PortalApertureRendererFeature.cs:189-205: _OverlapColor from the most recently
-        // placed portal; fully coincident portals composite only the front portal's view.
-        const bool fullyCoincident = (frame.portalOverlapFlags & 1u) != 0;
-        const int frontSlot = (frame.portalOverlapFlags >> 1) & 1u;
+        Fullscreen(portalVs.Get(), portalDepthPs.Get());
+        context->OMSetRenderTargets(1, &color, depth);
+        context->OMSetDepthStencilState(portalDepthClear[slot].Get(), ref);
+        context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+        context->Draw(3, 0);
+        if (gunStencilPair && fullyCoincident && slot != frontSlot) {
+            SetFrame(frame, light, shadows, clipPlane, aoReady);
+            return;
+        }
         PortalNearCapGpu compositeGpu{};
         compositeGpu.overlapColor = frame.portalOverlapColor;
         context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &compositeGpu, 0, 0);
         ID3D11Buffer* portalCb = portalCapBuffer.Get();
-        for (size_t k = 0; k < portalIndices.size(); ++k) {
-            int slot = PortalSlot(draws[portalIndices[k]]);
-            if (fullyCoincident && slot != frontSlot) continue;
-            UINT ref = slot == 0 ? 4 : 8;
-            ID3D11ShaderResourceView* view = ImageView(draws[portalIndices[k]].material.baseTexture);
-            context->PSSetShaderResources(0, 1, &view);
-            ID3D11SamplerState* sampler = clampSampler.Get();
-            context->PSSetSamplers(0, 1, &sampler);
-            Fullscreen(portalVs.Get(), portalCompositePs.Get());
-            context->PSSetConstantBuffers(0, 1, &portalCb);
-            context->OMSetRenderTargets(1, &color, depth);
-            context->OMSetDepthStencilState(
-                fullyCoincident ? portalCompositeFull[slot].Get() : portalTest[slot].Get(), ref);
-            context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-            context->Draw(3, 0);
-            Unbind();
-        }
-        if (portalIndices.size() >= 2 && !fullyCoincident) {
-            Fullscreen(portalVs.Get(), portalOverlapPs.Get());
-            context->PSSetConstantBuffers(0, 1, &portalCb);
-            context->OMSetRenderTargets(1, &color, depth);
-            context->OMSetDepthStencilState(portalOverlap.Get(), 12);
-            context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-            context->Draw(3, 0);
-        }
-        // Restore aperture plane depth and the Unity DrawRenderFixMesh near-plane cap.
+        ID3D11ShaderResourceView* view = ImageView(d.material.baseTexture);
+        context->PSSetShaderResources(0, 1, &view);
+        ID3D11SamplerState* sampler = clampSampler.Get();
+        context->PSSetSamplers(0, 1, &sampler);
+        Fullscreen(portalVs.Get(), portalCompositePs.Get());
+        context->PSSetConstantBuffers(0, 1, &portalCb);
+        context->OMSetRenderTargets(1, &color, depth);
+        context->OMSetDepthStencilState(
+            (gunStencilPair && fullyCoincident) ? portalCompositeFull[slot].Get() : portalTest[slot].Get(), ref);
+        context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+        context->Draw(3, 0);
+        Unbind();
         context->OMSetRenderTargets(1, &color, depth);
         SetFrame(frame, light, shadows, clipPlane, aoReady);
-        for (size_t k = 0; k < portalIndices.size(); ++k) {
-            int slot = PortalSlot(draws[portalIndices[k]]);
-            UINT ref = slot == 0 ? 4 : 8;
-            const auto& d = draws[portalIndices[k]];
-            BindMesh(d, false, nullptr);
-            context->VSSetShader(vs.Get(), nullptr, 0);
-            context->PSSetShader(nullptr, nullptr, 0);
+        BindMesh(d, false, nullptr);
+        context->VSSetShader(vs.Get(), nullptr, 0);
+        context->PSSetShader(nullptr, nullptr, 0);
+        context->OMSetDepthStencilState(portalDepthRestore[slot].Get(), ref);
+        context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+        context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
+        if (depthFixCap && BuildPortalNearCapParams(d, capGpu, true)) {
+            context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &capGpu, 0, 0);
+            ID3D11Buffer* cb = portalCapBuffer.Get();
+            context->PSSetConstantBuffers(0, 1, &cb);
+            Fullscreen(portalVs.Get(), portalDepthFixPs.Get());
+            context->OMSetRenderTargets(1, &color, depth);
             context->OMSetDepthStencilState(portalDepthRestore[slot].Get(), ref);
             context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
-            context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
-            PortalNearCapGpu capGpu{};
-            if (BuildPortalNearCapParams(d, capGpu, true)) {
-                context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &capGpu, 0, 0);
-                ID3D11Buffer* cb = portalCapBuffer.Get();
-                context->PSSetConstantBuffers(0, 1, &cb);
-                Fullscreen(portalVs.Get(), portalDepthFixPs.Get());
+            context->Draw(3, 0);
+            SetFrame(frame, light, shadows, clipPlane, aoReady);
+        }
+    }
+    void PortalPass(ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light) {
+        std::unordered_map<int, std::vector<size_t>> batches;
+        for (size_t i = 0; i < draws.size(); ++i) {
+            if (!DrawIsVisible(i) || !(draws[i].material.flags & ScreenTexture)) continue;
+            int batch = PortalCompositeBatch(draws[i]);
+            if (batch < 0) continue;
+            batches[batch].push_back(i);
+        }
+        if (batches.empty()) return;
+        auto runPairComposite = [&](std::vector<size_t>& portalIndices, bool gunOverlapBatch) {
+            if (portalIndices.empty()) return;
+            if (portalIndices.size() == 1) {
                 context->OMSetRenderTargets(1, &color, depth);
-                context->OMSetDepthStencilState(portalDepthRestore[slot].Get(), ref);
+                SetFrame(frame, light, shadows, clipPlane, aoReady);
+                context->OMSetDepthStencilState(portalStencilClear.Get(), 0);
                 context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
                 context->Draw(3, 0);
-                SetFrame(frame, light, shadows, clipPlane, aoReady);
+                CompositePortalDraw(portalIndices[0], gunOverlapBatch, false, 0, color, depth, shadows, light, true);
+                return;
             }
-        }
-        }
+            std::sort(portalIndices.begin(), portalIndices.end(), [&](size_t a, size_t b) {
+                return Distance(draws[a]) > Distance(draws[b]);
+            });
+            context->OMSetRenderTargets(1, &color, depth);
+            SetFrame(frame, light, shadows, clipPlane, aoReady);
+            context->OMSetDepthStencilState(portalStencilClear.Get(), 0);
+            context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+            context->Draw(3, 0);
+            for (size_t k = 0; k < portalIndices.size(); ++k) {
+                int slot = PortalSlot(draws[portalIndices[k]]);
+                UINT ref = slot == 0 ? 4 : 8;
+                const auto& d = draws[portalIndices[k]];
+                BindMesh(d, false, nullptr);
+                context->RSSetState(portalMarkRaster.Get());
+                context->VSSetShader(vs.Get(), nullptr, 0);
+                context->PSSetShader(nullptr, nullptr, 0);
+                context->OMSetDepthStencilState(portalMark[slot].Get(), ref);
+                context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+                context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
+                PortalNearCapGpu capGpu{};
+                if (BuildPortalNearCapParams(d, capGpu, false)) {
+                    context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &capGpu, 0, 0);
+                    ID3D11Buffer* cb = portalCapBuffer.Get();
+                    context->PSSetConstantBuffers(0, 1, &cb);
+                    Fullscreen(portalVs.Get(), portalNearCapPs.Get());
+                    context->OMSetRenderTargets(1, &color, depth);
+                    context->OMSetDepthStencilState(portalNearCap[slot].Get(), ref);
+                    context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+                    context->Draw(3, 0);
+                    SetFrame(frame, light, shadows, clipPlane, aoReady);
+                }
+            }
+            for (size_t k = 0; k < portalIndices.size(); ++k) {
+                int slot = PortalSlot(draws[portalIndices[k]]);
+                UINT ref = slot == 0 ? 4 : 8;
+                Fullscreen(portalVs.Get(), portalDepthPs.Get());
+                context->OMSetRenderTargets(1, &color, depth);
+                context->OMSetDepthStencilState(portalDepthClear[slot].Get(), ref);
+                context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+                context->Draw(3, 0);
+            }
+            const bool fullyCoincident = gunOverlapBatch && (frame.portalOverlapFlags & 1u) != 0;
+            const int frontSlot = static_cast<int>((frame.portalOverlapFlags >> 1) & 1u);
+            PortalNearCapGpu compositeGpu{};
+            compositeGpu.overlapColor = frame.portalOverlapColor;
+            context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &compositeGpu, 0, 0);
+            ID3D11Buffer* portalCb = portalCapBuffer.Get();
+            for (size_t k = 0; k < portalIndices.size(); ++k) {
+                int slot = PortalSlot(draws[portalIndices[k]]);
+                if (fullyCoincident && slot != frontSlot) continue;
+                UINT ref = slot == 0 ? 4 : 8;
+                ID3D11ShaderResourceView* view = ImageView(draws[portalIndices[k]].material.baseTexture);
+                context->PSSetShaderResources(0, 1, &view);
+                ID3D11SamplerState* sampler = clampSampler.Get();
+                context->PSSetSamplers(0, 1, &sampler);
+                Fullscreen(portalVs.Get(), portalCompositePs.Get());
+                context->PSSetConstantBuffers(0, 1, &portalCb);
+                context->OMSetRenderTargets(1, &color, depth);
+                context->OMSetDepthStencilState(
+                    fullyCoincident ? portalCompositeFull[slot].Get() : portalTest[slot].Get(), ref);
+                context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+                context->Draw(3, 0);
+                Unbind();
+            }
+            if (gunOverlapBatch && portalIndices.size() >= 2 && !fullyCoincident) {
+                Fullscreen(portalVs.Get(), portalOverlapPs.Get());
+                context->PSSetConstantBuffers(0, 1, &portalCb);
+                context->OMSetRenderTargets(1, &color, depth);
+                context->OMSetDepthStencilState(portalOverlap.Get(), 12);
+                context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+                context->Draw(3, 0);
+            }
+            context->OMSetRenderTargets(1, &color, depth);
+            SetFrame(frame, light, shadows, clipPlane, aoReady);
+            for (size_t k = 0; k < portalIndices.size(); ++k) {
+                int slot = PortalSlot(draws[portalIndices[k]]);
+                UINT ref = slot == 0 ? 4 : 8;
+                const auto& d = draws[portalIndices[k]];
+                BindMesh(d, false, nullptr);
+                context->VSSetShader(vs.Get(), nullptr, 0);
+                context->PSSetShader(nullptr, nullptr, 0);
+                context->OMSetDepthStencilState(portalDepthRestore[slot].Get(), ref);
+                context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+                context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
+                PortalNearCapGpu capGpu{};
+                if (BuildPortalNearCapParams(d, capGpu, true)) {
+                    context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &capGpu, 0, 0);
+                    ID3D11Buffer* cb = portalCapBuffer.Get();
+                    context->PSSetConstantBuffers(0, 1, &cb);
+                    Fullscreen(portalVs.Get(), portalDepthFixPs.Get());
+                    context->OMSetRenderTargets(1, &color, depth);
+                    context->OMSetDepthStencilState(portalDepthRestore[slot].Get(), ref);
+                    context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+                    context->Draw(3, 0);
+                    SetFrame(frame, light, shadows, clipPlane, aoReady);
+                }
+            }
+        };
+        std::vector<int> batchOrder;
+        batchOrder.reserve(batches.size());
+        for (auto& entry : batches) batchOrder.push_back(entry.first);
+        std::sort(batchOrder.begin(), batchOrder.end());
+        for (int batchId : batchOrder)
+            runPairComposite(batches[batchId], batchId == 0);
         DrawPortalFringes(color, depth, shadows, light, true);
     }
     void Fullscreen(ID3D11VertexShader* vertex, ID3D11PixelShader* pixel) {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Luo.Engine;
@@ -579,10 +580,21 @@ public sealed partial class Renderer : IDisposable
         bool portalSlot1 = obj.Properties.TryGetValue("portalSlot", out var portalSlot) &&
             string.Equals(portalSlot, "1", StringComparison.Ordinal);
         bool portalFringe = obj.Properties.ContainsKey("portalFringe");
+        bool portalGunStencil = false;
+        uint portalBatchFlags = 0;
+        if (obj.Properties.TryGetValue("portalCompositeBatch", out string? batchText) &&
+            uint.TryParse(batchText, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint batchId))
+        {
+            portalGunStencil = true;
+            if ((batchId & 1u) != 0) portalBatchFlags |= 4096u;
+            if ((batchId & 2u) != 0) portalBatchFlags |= 8192u;
+        }
+        else if (obj.Properties.ContainsKey("weaponGunAperture"))
+            portalGunStencil = true;
         uint flags = (m.Transparent ? 1u : 0u) | (m.AlphaClip ? 2u : 0u) | (m.DoubleSided ? 4u : 0u) |
             (unlit ? 8u : 0u) | ((noShadow || unlit) ? 16u : 0u) | (screenTexture ? 32u : 0u) |
             (preserveSpecular ? 64u : 0u) | (portalSlot1 ? 256u : 0u) |
-            (portalFringe ? 1024u : 0u);
+            (portalFringe ? 1024u : 0u) | (portalGunStencil ? 2048u : 0u) | portalBatchFlags;
         // Unity Noise4.psd importer: sRGB off — sample as linear data.
         bool fringeNoise = portalFringe && !string.IsNullOrEmpty(m.BaseTexture);
         return new DrawData

@@ -29,9 +29,17 @@ public sealed class PlayerPortalPlacement
     private long nextPlacementSequence;
     private long bluePlacementSequence;
     private long orangePlacementSequence;
+    private Vector3 blueAttachmentLocalPosition;
+    private Quaternion blueAttachmentLocalRotation = Quaternion.Identity;
+    private Vector3 orangeAttachmentLocalPosition;
+    private Quaternion orangeAttachmentLocalRotation = Quaternion.Identity;
+    /// <summary>Set when the last successful place overwrote an already placed gun portal (Unity ClearPortalOccupants).</summary>
+    public bool LastPlaceReplacedExisting { get; private set; }
 
     public bool BluePlaced => blue != null;
     public bool OrangePlaced => orange != null;
+    public uint BlueSurfaceId => blueSurface;
+    public uint OrangeSurfaceId => orangeSurface;
     // Unity Portal.cs:375-377 — aperture waits until both vfx scales exceed 1.2 (vfx null => always open).
     public bool ArePortalRenderersReady =>
         BluePlaced && OrangePlaced && blueVfxScale > 1.2f && orangeVfxScale > 1.2f;
@@ -49,9 +57,13 @@ public sealed class PlayerPortalPlacement
     // (Unity's Mathf.Lerp clamps t to 1, so dt >= 0.1 would skip the entire grow animation).
     public void TickVfx(float dt)
     {
+        // Unity Portal.Update: Mathf.Lerp(vfx.localScale.x, 1.25f, Time.deltaTime * 10f) whenever vfx exists;
+        // after a click reset the scale is 0.01 and must grow even if placement fails.
         float t = 1f - MathF.Exp(-dt * 10f);
-        if (BluePlaced) blueVfxScale += (1.25f - blueVfxScale) * t;
-        if (OrangePlaced) orangeVfxScale += (1.25f - orangeVfxScale) * t;
+        if (BluePlaced || blueVfxScale < 1.25f)
+            blueVfxScale += (1.25f - blueVfxScale) * t;
+        if (OrangePlaced || orangeVfxScale < 1.25f)
+            orangeVfxScale += (1.25f - orangeVfxScale) * t;
     }
 
     // Unity PortalPlacement.cs:132-133: reset vfx scale on the click itself, before the raycast.
@@ -80,6 +92,15 @@ public sealed class PlayerPortalPlacement
         _ => false,
     };
 
+    /// <summary>Unity Portal.UpdateAttachmentPose — follow moving host surfaces.</summary>
+    public void UpdateAttachmentPoses(IReadOnlyList<SceneObject> objects)
+    {
+        if (blue is { } blueFrame && TryHost(objects, blueSurface, out var blueHost))
+            blue = WorldFrame(blueAttachmentLocalPosition, blueAttachmentLocalRotation, blueHost, blueFrame);
+        if (orange is { } orangeFrame && TryHost(objects, orangeSurface, out var orangeHost))
+            orange = WorldFrame(orangeAttachmentLocalPosition, orangeAttachmentLocalRotation, orangeHost, orangeFrame);
+    }
+
     public void UpdatePlacementGates(SourcePlayer player)
     {
         var half = new Vector3(SourcePlayer.Radius, player.Height * 0.5f, SourcePlayer.Radius);
@@ -88,8 +109,15 @@ public sealed class PlayerPortalPlacement
         orangePlaceEnabled = orange is not { } o || !PortalSpace.Fits(o, center, half);
     }
 
-    public bool TryPlace(IHullQuery world, int portalIndex, in PhysicsHit hit, Quaternion viewRotation, out string? error)
+    public bool TryPlace(IHullQuery world, int portalIndex, in PhysicsHit hit, Quaternion viewRotation,
+        IReadOnlyList<SceneObject> sceneObjects, out string? error)
     {
+        LastPlaceReplacedExisting = portalIndex switch
+        {
+            0 => BluePlaced,
+            1 => OrangePlaced,
+            _ => false
+        };
         if (portalIndex is not (0 or 1))
         {
             error = "invalid portal index";
@@ -127,6 +155,8 @@ public sealed class PlayerPortalPlacement
             blueSurface = hit.Entity;
             blueVfxScale = 0.01f; // Unity PortalPlacement.cs:132-133
             bluePlacementSequence = ++nextPlacementSequence; // Unity Portal.cs:986
+            if (TryHost(sceneObjects, hit.Entity, out var host))
+                CaptureAttachment(frame, host, out blueAttachmentLocalPosition, out blueAttachmentLocalRotation);
         }
         else
         {
@@ -134,10 +164,39 @@ public sealed class PlayerPortalPlacement
             orangeSurface = hit.Entity;
             orangeVfxScale = 0.01f; // Unity PortalPlacement.cs:132-133
             orangePlacementSequence = ++nextPlacementSequence; // Unity Portal.cs:986
+            if (TryHost(sceneObjects, hit.Entity, out var host))
+                CaptureAttachment(frame, host, out orangeAttachmentLocalPosition, out orangeAttachmentLocalRotation);
         }
         error = null;
         return true;
     }
+
+    private static bool TryHost(IReadOnlyList<SceneObject> objects, uint surfaceId, out SceneObject host)
+    {
+        foreach (var obj in objects)
+        {
+            if (obj.Id == surfaceId)
+            {
+                host = obj;
+                return true;
+            }
+        }
+        host = default!;
+        return false;
+    }
+
+    private static void CaptureAttachment(PortalFrame frame, SceneObject host, out Vector3 localPosition,
+        out Quaternion localRotation)
+    {
+        Quaternion inv = Quaternion.Inverse(host.Rotation);
+        localPosition = Vector3.Transform(frame.Position - host.Position, inv);
+        localRotation = Quaternion.Normalize(inv * frame.Rotation);
+    }
+
+    private static PortalFrame WorldFrame(Vector3 localPosition, Quaternion localRotation, SceneObject host,
+        PortalFrame current) =>
+        new(host.Position + Vector3.Transform(localPosition, host.Rotation),
+            Quaternion.Normalize(host.Rotation * localRotation), current.HalfSize);
 
     public IReadOnlyList<PortalPassage> BuildPassages()
     {

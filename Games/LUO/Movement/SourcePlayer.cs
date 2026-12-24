@@ -41,7 +41,15 @@ public sealed class SourcePlayer
     public Vector3 RenderEyePosition => EyePosition + portalEyeOffsetWorld;
     // Unity PortablePlayer.PortalEnvironment (m_hPortalEnvironment) used by TryGetPortalViewPose fallback.
     public uint RecentPortalEnvironmentId => portalEnvironmentId;
-    public void ReplacePortals(PortalNetwork network) { portals = network ?? throw new ArgumentNullException(nameof(network)); recentExitPortalId = 0; portalEnvironmentId = 0; }
+    public void ReplacePortals(PortalNetwork network, bool resetTraversal = true)
+    {
+        portals = network ?? throw new ArgumentNullException(nameof(network));
+        if (resetTraversal)
+        {
+            recentExitPortalId = 0;
+            portalEnvironmentId = 0;
+        }
+    }
     public void AdvancePortalEyeOffset(float dt)
     {
         if (dt <= 0f) return;
@@ -425,6 +433,19 @@ public sealed class SourcePlayer
         return false;
     }
 
+    public void ApplyViewLook(Vector2 look, float lookScale)
+    {
+        if (look.LengthSquared() < 1e-12f) return;
+        if (!float.IsFinite(lookScale) || lookScale <= 0) return;
+        float horizontalLookScale = CameraSettings.LockView ? 0 : lookScale * CameraSettings.HorizontalSensitivity;
+        float verticalLookScale = CameraSettings.LockView ? 0 : lookScale * CameraSettings.VerticalSensitivity;
+        float previousYaw = yaw;
+        yaw = MathF.IEEERemainder(yaw + look.X * horizontalLookScale * gravitySign, MathF.Tau);
+        ViewYawDeltaDegrees = MathF.IEEERemainder(yaw - previousYaw, MathF.Tau) * (180f / MathF.PI);
+        if (ViewYawDeltaDegrees <= -180f) ViewYawDeltaDegrees = 180f;
+        pitch = CameraSettings.ClampPitch(pitch - look.Y * verticalLookScale, gravitySign);
+    }
+
     public void Step(InputState input, float dt, float lookScale = 1f)
     {
         if (!float.IsFinite(dt) || dt <= 0 || dt > .05f)
@@ -441,13 +462,7 @@ public sealed class SourcePlayer
         movementTime += dt;
         PerfectJump = false;
         if (!noclip) viewRoll += (GravityRoll - viewRoll) * Math.Clamp(dt * 5f, 0f, 1f);
-        float horizontalLookScale = CameraSettings.LockView ? 0 : lookScale * CameraSettings.HorizontalSensitivity;
-        float verticalLookScale = CameraSettings.LockView ? 0 : lookScale * CameraSettings.VerticalSensitivity;
-        float previousYaw = yaw;
-        yaw = MathF.IEEERemainder(yaw + input.Look.X * horizontalLookScale * gravitySign, MathF.Tau);
-        ViewYawDeltaDegrees = MathF.IEEERemainder(yaw - previousYaw, MathF.Tau) * (180f / MathF.PI);
-        if (ViewYawDeltaDegrees <= -180f) ViewYawDeltaDegrees = 180f;
-        pitch = CameraSettings.ClampPitch(pitch - input.Look.Y * verticalLookScale, gravitySign);
+        ApplyViewLook(input.Look, lookScale);
         // SurfCharacter queues wheel-up as a jump press, without holding Jump.
         bool jumpDown = JumpEnabled && (input.JumpPressed || input.JumpHeld || input.Pressed.Contains("WheelUp"));
         if (jumpDown) lastJumpInput = Tick;

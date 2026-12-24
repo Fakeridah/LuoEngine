@@ -208,6 +208,8 @@ public sealed class GameContext
     public bool Paused { get; set; }
     /// <summary>Gameplay weapon ring menu (releases mouse capture in desktop host).</summary>
     public bool WeaponRingMenuOpen { get; set; }
+    /// <summary>Primary/secondary fire edges sampled at display-frame start (Unity Update), before fixed-step TakeInput clears pressed.</summary>
+    public InputState RenderFrameWeaponInput { get; set; } = new();
     public required Action<string> RequestLevel { get; init; }
     public required Action RequestExit { get; init; }
     public Action<string> Log { get; init; } = Console.WriteLine;

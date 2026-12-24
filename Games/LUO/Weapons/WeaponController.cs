@@ -36,4 +36,7 @@ public abstract class WeaponController
     protected void ArmCooldown(float seconds) => TimeToFire = seconds;
 
     public abstract void FixedUpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt);
+
+    /// <summary>Display-frame weapon tick (Unity Update). Portal gun placement uses this path.</summary>
+    public virtual void UpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt) { }
 }
