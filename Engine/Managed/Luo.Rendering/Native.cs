@@ -47,6 +47,8 @@ internal struct FrameData
     public Vector3 Ambient; public float Padding2;
     public Vector4 ClearColor;
     public uint Target;
+    public Vector4 PortalOverlapColor;
+    public uint PortalOverlapFlags;
 }
 [StructLayout(LayoutKind.Sequential)]
 internal struct DrawData

@@ -12,6 +12,7 @@ cbuffer PortalNearCapGpu : register(b0)
     float4 PortalNormal; // xyz = outward normal, w = clampToAperture (0 = close-eye full half-plane, 1 = regular rect)
     float4 PortalRight;  // xyz = unit right, w = halfWidth
     float4 PortalUp;     // xyz = unit up, w = halfHeight
+    float4 OverlapColor; // Unity _OverlapColor (stencil=12 composite / fallback)
 };
 
 struct FullscreenVertex
@@ -29,12 +30,8 @@ FullscreenVertex VSFull(uint id : SV_VertexID)
     return output;
 }
 
-// Unity PortalApertureRendererFeature.cs:29-31 overlapFallbackColor = (0, 0.584, 1, 1);
-// BasicPortal/PortalPair.prefab:408 orange portal colour = (1, 0.4, 0, 1).
-// Unity passes _OverlapColor from GetMostRecentlyPlacedPortalColor() for partial overlaps.
-static const float4 OverlapFallbackColor = float4(0.0, 0.58431375, 1.0, 1.0);
-static const float4 OverlapColorOrange = float4(1.0, 0.4, 0.0, 1.0);
-
+// Unity PortalApertureRendererFeature.cs:202-205 passes _OverlapColor from
+// GetMostRecentlyPlacedPortalColor(); fallback is (0, 0.58431375, 1, 1).
 float4 CompositeSample(FullscreenVertex input, float4 overlapColor) : SV_Target
 {
     if (any(input.uv < 0.0) || any(input.uv > 1.0))
@@ -45,22 +42,12 @@ float4 CompositeSample(FullscreenVertex input, float4 overlapColor) : SV_Target
 
 float4 PSComposite(FullscreenVertex input) : SV_Target
 {
-    return CompositeSample(input, OverlapFallbackColor);
-}
-
-float4 PSCompositeOrange(FullscreenVertex input) : SV_Target
-{
-    return CompositeSample(input, OverlapColorOrange);
+    return CompositeSample(input, OverlapColor);
 }
 
 float4 PSOverlap(FullscreenVertex input) : SV_Target
 {
-    return OverlapFallbackColor;
-}
-
-float4 PSOverlapOrange(FullscreenVertex input) : SV_Target
-{
-    return OverlapColorOrange;
+    return OverlapColor;
 }
 
 float PSClearDepth(FullscreenVertex input) : SV_Depth
