@@ -464,12 +464,30 @@ public sealed class PortalViews : IDisposable
 
         // Unity SetCoincidentOverlapVisualsSuppressed: suppress the older portal's outline + VFX
         // renderers only when fully coincident; restore their authored enabled state otherwise.
+        // Unity disables the Renderer itself, so the suppression applies to the main camera AND
+        // every recursive portal view (the same scene objects), not just the main pass.
         for (int i = 0; i < mainFringes.Count && i < 2; i++)
         {
             bool suppressed = fullyCoincident && i != front;
-            if (suppressed) context.Rendering.Main.HiddenObjects.Add(mainFringes[i].Id);
-            else context.Rendering.Main.HiddenObjects.Remove(mainFringes[i].Id);
+            uint id = mainFringes[i].Id;
+            if (suppressed) context.Rendering.Main.HiddenObjects.Add(id);
+            else context.Rendering.Main.HiddenObjects.Remove(id);
+            foreach (var node in nodes)
+            {
+                if (node.View.Level is null) continue;
+                if (suppressed) node.View.Features.HiddenObjects.Add(id);
+                else node.View.Features.HiddenObjects.Remove(id);
+            }
         }
+
+        // Unity RecursivePortalCamera.RenderPortalView (:1004-1007): when apertures are
+        // coincident, both portal surfaces are disabled while rendering offscreen views.
+        foreach (var node in nodes)
+            foreach (var surface in mainSurfaces)
+            {
+                if (fullyCoincident) node.View.Features.HiddenObjects.Add(surface.Id);
+                else node.View.Features.HiddenObjects.Remove(surface.Id);
+            }
 
         // Unity SetPortalEffectRenderOrder: while overlapping, give the later-placed portal's
         // effect a stable tie-break so the two alpha-cutout effects cannot swap draw order.
@@ -481,13 +499,14 @@ public sealed class PortalViews : IDisposable
         }
         else RestoreFringeOrder();
 
-        // Unity GetMostRecentlyPlacedPortalColor: Player.prefab portalColour is black for portal 0
-        // and white for portal 1; fallback (0, 0.58431375, 1, 1) for authored portals without
-        // placement history. Applied only where stencil=12 (partial overlap) or as NaN fallback.
+        // Unity GetMostRecentlyPlacedPortalColor: RecursivePortalPair.prefab portals[0] =
+        // 9210734398064362102 (portalWhite, portalColour = white), portals[1] =
+        // 9210734397624516433 (portalBlack, portalColour = black). Applied only where
+        // stencil=12 (partial overlap) or as NaN fallback; fallback is (0, 0.58431375, 1, 1).
         Vector4 overlapColor = lastPlacedPortalIndex switch
         {
-            0 => new Vector4(0f, 0f, 0f, 1f),
-            1 => Vector4.One,
+            0 => Vector4.One,
+            1 => new Vector4(0f, 0f, 0f, 1f),
             _ => new Vector4(0f, 0.58431375f, 1f, 1f),
         };
         uint flags = fullyCoincident ? (1u | ((uint)front << 1)) : 0u;
