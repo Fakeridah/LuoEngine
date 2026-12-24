@@ -55,33 +55,34 @@ float PSClearDepth(FullscreenVertex input) : SV_Depth
     return 1;
 }
 
-// Unity RecursivePortalCamera BuildClosePortalNearPlaneCap / BuildRegularPortalNearPlaneCap:
-// Unprojects each pixel on the camera's exact near plane (NDC z = 0) and marks stencil wherever
-// the near plane has crossed behind the portal plane, eliminating near-plane hole flicker.
-float4 PSNearPlaneCap(FullscreenVertex input) : SV_Target
+// Unity RecursivePortalCamera.cs:23 NearCapClipOverlapUnity / :32 NearCapViewportMargin.
+static const float NearCapClipOverlapUnity = 0.005715;
+static const float NearCapViewportMargin = 0.005;
+
+float3 UnprojectNdc(float2 ndc, float z)
 {
-    float2 ndc = float2(input.uv.x * 2.0 - 1.0, 1.0 - input.uv.y * 2.0);
-    float4 worldH = mul(float4(ndc, 0.0, 1.0), InvViewProjection);
-    float3 nearWorld = worldH.xyz / max(abs(worldH.w), 1e-6);
-    float3 rel = nearWorld - PortalCenter.xyz;
-    float signedDist = dot(rel, PortalNormal.xyz) - PortalCenter.w;
-    if (signedDist > 0.0)
-        discard;
-    if (PortalNormal.w > 0.5)
-    {
-        if (abs(dot(rel, PortalRight.xyz)) > PortalRight.w ||
-            abs(dot(rel, PortalUp.xyz)) > PortalUp.w)
-            discard;
-    }
-    return 0;
+    float4 worldH = mul(float4(ndc, z, 1.0), InvViewProjection);
+    return worldH.xyz / max(abs(worldH.w), 1e-6);
 }
 
-bool NearCapCovers(FullscreenVertex input, float3 nearWorld)
+// Sample the Unity flipped near plane (near + 0.005715), not the raw near plane.
+float3 NearCapSamplePoint(float2 uv)
 {
-    float3 rel = nearWorld - PortalCenter.xyz;
+    float2 ndc = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    float3 nearWorld = UnprojectNdc(ndc, 0.0);
+    float3 ahead = UnprojectNdc(ndc, 0.01);
+    float3 dir = ahead - nearWorld;
+    float len = length(dir);
+    return len > 1e-6 ? nearWorld + dir * (NearCapClipOverlapUnity / len) : nearWorld;
+}
+
+bool NearCapCoversPoint(float3 sampleWorld)
+{
+    float3 rel = sampleWorld - PortalCenter.xyz;
     float signedDist = dot(rel, PortalNormal.xyz) - PortalCenter.w;
     if (signedDist > 0.0)
         return false;
+    // Close-eye (PortalNormal.w == 0): Unity clips only against the portal plane.
     if (PortalNormal.w > 0.5)
     {
         if (abs(dot(rel, PortalRight.xyz)) > PortalRight.w ||
@@ -91,13 +92,30 @@ bool NearCapCovers(FullscreenVertex input, float3 nearWorld)
     return true;
 }
 
+// Unity RecursivePortalCamera BuildClosePortalNearPlaneCap / BuildRegularPortalNearPlaneCap.
+float4 PSNearPlaneCap(FullscreenVertex input) : SV_Target
+{
+    if (PortalNormal.w < 0.5)
+    {
+        if (input.uv.x < -NearCapViewportMargin || input.uv.x > 1.0 + NearCapViewportMargin ||
+            input.uv.y < -NearCapViewportMargin || input.uv.y > 1.0 + NearCapViewportMargin)
+            discard;
+    }
+    if (!NearCapCoversPoint(NearCapSamplePoint(input.uv)))
+        discard;
+    return 0;
+}
+
+bool NearCapCovers(FullscreenVertex input, float3 nearWorld)
+{
+    return NearCapCoversPoint(nearWorld);
+}
+
 float PSDepthFixCap(FullscreenVertex input) : SV_Depth
 {
     float2 ndc = float2(input.uv.x * 2.0 - 1.0, 1.0 - input.uv.y * 2.0);
-    float4 nearH = mul(float4(ndc, 0.0, 1.0), InvViewProjection);
-    float4 farH = mul(float4(ndc, 1.0, 1.0), InvViewProjection);
-    float3 nearWorld = nearH.xyz / max(abs(nearH.w), 1e-6);
-    float3 farWorld = farH.xyz / max(abs(farH.w), 1e-6);
+    float3 nearWorld = NearCapSamplePoint(input.uv);
+    float3 farWorld = UnprojectNdc(ndc, 1.0);
     if (!NearCapCovers(input, nearWorld))
         discard;
     float3 dir = farWorld - nearWorld;

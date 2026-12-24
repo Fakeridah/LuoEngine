@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Luo.Engine;
 
-// A rigid portal frame. Local +Z is the front of the portal, +Y is up.
+// A rigid portal frame. Local +Z is the outward portal normal (Unity GetPortalPlaneNormal).
 public readonly record struct PortalFrame
 {
     public Vector3 Position { get; }

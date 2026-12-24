@@ -1507,26 +1507,35 @@ struct Renderer {
         XMVECTOR camLocal = XMVector3TransformCoord(camWorld, inv);
         XMVECTOR clamped = XMVectorClamp(camLocal, Vector(m.min), Vector(m.max));
         XMVECTOR closestWorld = XMVector3TransformCoord(clamped, world);
+        constexpr float hu = 52.493438f;
+        float camSideDistEarly = XMVectorGetX(XMVector3Dot(
+            XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world)),
+            camWorld - XMVector3TransformCoord((Vector(m.min) + Vector(m.max)) * 0.5f, world)));
+        float stencilOffsetEarly = depthFix
+            ? 0.275f / hu
+            : std::clamp(camSideDistEarly, 0.02f / hu, 0.251f / hu) + (0.04f / hu);
+        closestWorld = XMVectorAdd(closestWorld, XMVectorScale(
+            XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world)), stencilOffsetEarly));
         float dist = XMVectorGetX(XMVector3Length(camWorld - closestWorld));
 
         XMVECTOR center = XMVector3TransformCoord((Vector(m.min) + Vector(m.max)) * 0.5f, world);
         XMVECTOR rightVec = XMVector3TransformNormal(XMVectorSet(1, 0, 0, 0), world);
         XMVECTOR upVec = XMVector3TransformNormal(XMVectorSet(0, 1, 0, 0), world);
         XMVECTOR normalVec = XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world));
-        float halfW = (m.max.x - m.min.x) * 0.5f * XMVectorGetX(XMVector3Length(rightVec)) + 0.04f;
+        // Unity GetPortalApertureCorners uses renderer localBounds, no extra pad.
+        float halfW = (m.max.x - m.min.x) * 0.5f * XMVectorGetX(XMVector3Length(rightVec));
         float halfH = (m.max.y - m.min.y) * 0.5f * XMVectorGetX(XMVector3Length(upVec));
         float apertureHalfHeight = halfH;
-        halfH += 0.04f;
         rightVec = XMVector3Normalize(rightVec);
         upVec = XMVector3Normalize(upVec);
 
         float camSideDist = XMVectorGetX(XMVector3Dot(normalVec, camWorld - center));
-        if (camSideDist < -0.01905f) return false;
+        // Unity TryBuildPortalNearPlaneCap: behind-plane and half-height gates only for depthFix.
         if (depthFix) {
+            if (camSideDist < -0.01905f) return false;
             float centerDist = XMVectorGetX(XMVector3Length(camWorld - center));
             if (centerDist >= apertureHalfHeight) return false;
         }
-        constexpr float hu = 52.493438f;
         float offset = depthFix
             ? 0.275f / hu
             : std::clamp(camSideDist, 0.02f / hu, 0.251f / hu) + (0.04f / hu);
@@ -1558,7 +1567,7 @@ struct Renderer {
         // Unity Ridah.hlsl: iTime = _Time.y (seconds).
         portalFringePhase = std::chrono::duration<float>(now - portalFringeEpoch).count();
     }
-    void DrawPortalFringes(ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light, bool depthTest) {
+    void DrawPortalFringes(ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light, bool depthTest, bool usePortalStencil = true) {
         context->OMSetRenderTargets(1, &color, depth);
         SetFrame(frame, light, shadows, clipPlane, aoReady);
         // The outer ring and the inner ring are the same portal 2 mesh. Depth restore
@@ -1580,7 +1589,7 @@ struct Renderer {
             const auto& d = draws[i];
             int slot = PortalSlot(d);
             UINT ref = slot == 0 ? 4u : 8u;
-            if (depthTest && frame.target == 0) {
+            if (depthTest && frame.target == 0 && usePortalStencil) {
                 drawFringe(d, portalFringeOutside[slot].Get(), ref);
                 drawFringe(d, portalFringeInside[slot].Get(), ref);
             } else {
@@ -1668,7 +1677,16 @@ struct Renderer {
             if (batch < 0) continue;
             batches[batch].push_back(i);
         }
-        if (batches.empty()) return;
+        // Unity Portal.vfx stays enabled when the aperture Renderer is off (solo portal / vfx <= 1.2).
+        if (batches.empty()) {
+            context->OMSetRenderTargets(1, &color, depth);
+            SetFrame(frame, light, shadows, clipPlane, aoReady);
+            context->OMSetDepthStencilState(portalStencilClear.Get(), 0);
+            context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
+            context->Draw(3, 0);
+            DrawPortalFringes(color, depth, shadows, light, true, false);
+            return;
+        }
         auto runPairComposite = [&](std::vector<size_t>& portalIndices, bool gunOverlapBatch) {
             if (portalIndices.empty()) return;
             if (portalIndices.size() == 1) {
@@ -1680,6 +1698,7 @@ struct Renderer {
                 CompositePortalDraw(portalIndices[0], gunOverlapBatch, false, 0, color, depth, shadows, light, true);
                 return;
             }
+            // Unity GetPortalRenderOrder: far portal first, then near.
             std::sort(portalIndices.begin(), portalIndices.end(), [&](size_t a, size_t b) {
                 return Distance(draws[a]) > Distance(draws[b]);
             });
@@ -1784,7 +1803,7 @@ struct Renderer {
         std::sort(batchOrder.begin(), batchOrder.end());
         for (int batchId : batchOrder)
             runPairComposite(batches[batchId], batchId == 0);
-        DrawPortalFringes(color, depth, shadows, light, true);
+        DrawPortalFringes(color, depth, shadows, light, true, true);
     }
     void Fullscreen(ID3D11VertexShader* vertex, ID3D11PixelShader* pixel) {
         context->IASetInputLayout(nullptr); context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);

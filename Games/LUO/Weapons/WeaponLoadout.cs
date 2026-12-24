@@ -79,13 +79,14 @@ public sealed class WeaponLoadout
         SyncLockShoot();
         if (ActiveKind == WeaponKind.PortalGun && !Ring.IsOpen && !WeaponInput.IsConsoleBlocked(context))
             weapons[active].UpdateWeapon(context, player, context.RenderFrameWeaponInput, dt);
-        PresentViewModel(context);
     }
 
-    private void PresentViewModel(GameContext context)
+    // Unity ApplyMainCameraPortalPose then ViewModelRendererFeature: gun mesh follows the mapped eye.
+    public void PresentViewModel(GameContext context)
     {
         // Unity ViewModelPass rebuilds its render list every frame; portal RTs never receive these overlays.
         context.Rendering.Main.Overlays.Clear();
+        if (Ring.IsOpen) return;
         var camera = context.Camera;
         var view = new CameraState
         {
@@ -108,8 +109,9 @@ public sealed class WeaponLoadout
             _ => new(.30f, -.24f, .55f)
         };
 
-        void Add(uint id, Vector3 local, Vector3 scale, Vector4 colour)
+        void Add(uint id, Vector3 local, Quaternion localRot, Vector3 scale, Vector4 colour, string mesh)
         {
+            var worldRot = Quaternion.Normalize(camera.Rotation * localRot);
             var world = camera.Position + Vector3.Transform(local, camera.Rotation);
             context.Rendering.Main.Overlays.Add(new SceneOverlay(
                 new SceneObject
@@ -117,9 +119,9 @@ public sealed class WeaponLoadout
                     Id = id,
                     Name = "ViewModel " + ActiveKind,
                     Position = world,
-                    Rotation = camera.Rotation,
+                    Rotation = worldRot,
                     Scale = scale,
-                    Mesh = "cube",
+                    Mesh = mesh,
                     Visible = true,
                     Material = new LitMaterial { BaseColor = colour, Smoothness = .35f }
                 },
@@ -127,17 +129,31 @@ public sealed class WeaponLoadout
                 Unlit: true));
         }
 
-        Add(ViewModelIdBase, offset, new Vector3(.09f, .10f, .42f), bodyColor);
-        Add(ViewModelIdBase + 1, offset + new Vector3(0f, .015f, .31f), new Vector3(.05f, .05f, .24f),
-            new Vector4(bodyColor.X * .7f, bodyColor.Y * .7f, bodyColor.Z * .7f, 1f));
         if (ActiveKind == WeaponKind.PortalGun)
         {
-            Add(ViewModelIdBase + 2, offset + new Vector3(-.045f, .04f, .12f), new Vector3(.018f, .025f, .08f), new Vector4(.2f, .5f, 1f, 1f));
-            Add(ViewModelIdBase + 3, offset + new Vector3(.045f, .04f, .12f), new Vector3(.018f, .025f, .08f), new Vector4(1f, .55f, .12f, 1f));
+            // Player.prefab viewmodel root: pos (0.02369,-0.00549,0.02916), rot 80°X, scale 0.005.
+            var holderPos = new Vector3(0.02369f, -0.00549f, 0.02916f);
+            var holderRot = new Quaternion(0.6427876f, 0f, 0f, 0.7660445f);
+            const float holderScale = 0.005f;
+            void AddTaichi(uint id, Quaternion childRot, Vector4 colour)
+            {
+                var local = holderPos + Vector3.Transform(Vector3.Zero, holderRot);
+                Add(id, local, Quaternion.Normalize(holderRot * childRot), new Vector3(holderScale), colour,
+                    "Content/Meshes/taichi.obj");
+                var sphereLocal = holderPos + Vector3.Transform(Vector3.Transform(new Vector3(0f, 0.5f, 0f), childRot) * holderScale, holderRot);
+                Add(id + 10, sphereLocal, Quaternion.Normalize(holderRot * childRot), new Vector3(0.4f * holderScale), colour, "sphere");
+            }
+            AddTaichi(ViewModelIdBase, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI), Vector4.One);
+            AddTaichi(ViewModelIdBase + 1, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI * .5f), Vector4.Zero with { W = 1f });
         }
         else
-            Add(ViewModelIdBase + 2, offset + new Vector3(0f, .045f, .12f), new Vector3(.03f, .025f, .08f),
-                new Vector4(MathF.Min(1f, bodyColor.X * 1.4f), MathF.Min(1f, bodyColor.Y * 1.4f), MathF.Min(1f, bodyColor.Z * 1.4f), 1f));
+        {
+            Add(ViewModelIdBase, offset, Quaternion.Identity, new Vector3(.09f, .10f, .42f), bodyColor, "cube");
+            Add(ViewModelIdBase + 1, offset + new Vector3(0f, .015f, .31f), Quaternion.Identity, new Vector3(.05f, .05f, .24f),
+                new Vector4(bodyColor.X * .7f, bodyColor.Y * .7f, bodyColor.Z * .7f, 1f), "cube");
+            Add(ViewModelIdBase + 2, offset + new Vector3(0f, .045f, .12f), Quaternion.Identity, new Vector3(.03f, .025f, .08f),
+                new Vector4(MathF.Min(1f, bodyColor.X * 1.4f), MathF.Min(1f, bodyColor.Y * 1.4f), MathF.Min(1f, bodyColor.Z * 1.4f), 1f), "cube");
+        }
     }
 
     public void FixedUpdate(GameContext context, SourcePlayer player, InputState input, float dt)

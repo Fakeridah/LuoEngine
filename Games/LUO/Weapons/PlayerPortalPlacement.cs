@@ -227,8 +227,7 @@ internal static class PortalFrameMath
         if (normal.LengthSquared() < 1e-12f) normal = Vector3.UnitY;
         else normal = Vector3.Normalize(normal);
 
-        // Match Unity PortalPlacement.cs:185-201: project camera right (fallback up) onto hit.Normal.
-        // SpatialPortal.PortalFrame uses local +Z = outward normal (+hit.Normal), so portalUp = Cross(portalRight, normal).
+        // Unity GetPortalPlaneNormal = hit.normal (outward). Luo PortalFrame +Z matches that axis.
         var viewRight = Vector3.Transform(Vector3.UnitX, viewRotation);
         var portalRight = viewRight - normal * Vector3.Dot(viewRight, normal);
         if (portalRight.LengthSquared() < 1e-4f)
