@@ -8,7 +8,7 @@ namespace LuoPlayer;
 
 internal static class Program
 {
-    private sealed class MemorySaves : ISaveStore
+    internal sealed class MemorySaves : ISaveStore
     {
         private readonly Dictionary<string, string> values = new();
         public T? Read<T>(string key) => values.TryGetValue(key, out var json) ? JsonSerializer.Deserialize<T>(json, LuoJson.Options) : default;
@@ -77,7 +77,7 @@ internal static class Program
                 else if (args[i] == "--verify" || args[i] == "--render-check" ||
                          args[i] == "--from-launcher" || args[i] == "--launcher" ||
                          args[i] == "--no-ring" || args[i] == "--shoot-portals" ||
-                         args[i] == "--walk-portal") { }
+                         args[i] == "--walk-portal" || args[i] == "--portal-repro") { }
                 else if (args[i] == "--dump-proc") { if (++i >= args.Length) throw new ArgumentException("--dump-proc requires level id"); }
                 else if (args[i].EndsWith(".luoproject", StringComparison.OrdinalIgnoreCase)) project = args[i];
                 else throw new ArgumentException("Unknown argument: " + args[i]);
@@ -97,6 +97,10 @@ internal static class Program
                 if (project == null) throw new ArgumentException("--render-check requires --project");
                 RenderCheck.Run(ProjectFile.Open(project), level, new MemorySaves());
                 return 0;
+            }
+            if (args.Contains("--portal-repro"))
+            {
+                return PortalRepro.Run(ProjectFile.Open(project), level);
             }
             if (capturePath != null)
             {

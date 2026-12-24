@@ -451,7 +451,13 @@ public sealed class PortalNetwork
         foreach (var hit in world.OverlapBox(center, half, Quaternion.Identity, mask))
         {
             if (hit.Penetration <= tolerance) continue;
-            if (stuckRecovery && ShouldIgnoreStuckPortalWall(hit, center, Vector3.Zero)) continue;
+            // Unity GokzKzTimerMovement.cs:3245-3253: stuck recovery ignores
+            // thin/uncarved portal walls entirely (rim overlap is a normal
+            // resting place), but a CARVED host is real geometry — a hull
+            // actually penetrating it is straddling the rim (e.g. a landing
+            // pose buried at the exit plane) and must not be waved through.
+            if (stuckRecovery && !carvedHostEntities.Contains(hit.Entity) &&
+                ShouldIgnoreStuckPortalWall(hit, center, Vector3.Zero)) continue;
             if (passages.Any(p => p.SupportsPlayer &&
                     IgnoresPortalWallOverlap(p, hit, center, testHalf, movementUp, duckHalf))) continue;
             return false;
