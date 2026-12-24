@@ -122,7 +122,7 @@ public sealed partial class Renderer : IDisposable
     public Renderer(nint hwnd, int width, int height, string shaderPath)
     {
         if (Marshal.SizeOf<Vertex>() != 32 || Marshal.SizeOf<MaterialData>() != 72 ||
-            Marshal.SizeOf<FrameData>() != 148 || Marshal.SizeOf<DrawData>() != 204 ||
+            Marshal.SizeOf<FrameData>() != 168 || Marshal.SizeOf<DrawData>() != 204 ||
             Marshal.SizeOf<DecalData>() != 84 || Marshal.SizeOf<PostData>() != 20 || Marshal.SizeOf<AoData>() != 16 || Marshal.SizeOf<LocalLightData>() != 64 || Marshal.SizeOf<SkyboxData>() != 32 || Marshal.SizeOf<EnvironmentData>() != 32 || Marshal.SizeOf<SkinVertex>() != 64 || Marshal.SizeOf<LightmapVertex>() != 40 || Marshal.SizeOf<LightmapData>() != 32 || Marshal.SizeOf<ScreenSpriteData>() != 52 || Marshal.SizeOf<SurfaceEffectData>() != 32)
             throw new TypeLoadException("Renderer ABI layout does not match the native interface.");
         handle = Native.LuoRendererCreate(hwnd, width, height, shaderPath);
@@ -576,14 +576,12 @@ public sealed partial class Renderer : IDisposable
             preserveSpecular = true;
         }
         // Flag 64 is defined in renderer_transparency.h.
-        bool portalOrangeOverlap = obj.Properties.TryGetValue("overlapColor", out var overlapColor) &&
-            string.Equals(overlapColor, "orange", StringComparison.OrdinalIgnoreCase);
         bool portalSlot1 = obj.Properties.TryGetValue("portalSlot", out var portalSlot) &&
             string.Equals(portalSlot, "1", StringComparison.Ordinal);
         bool portalFringe = obj.Properties.ContainsKey("portalFringe");
         uint flags = (m.Transparent ? 1u : 0u) | (m.AlphaClip ? 2u : 0u) | (m.DoubleSided ? 4u : 0u) |
             (unlit ? 8u : 0u) | ((noShadow || unlit) ? 16u : 0u) | (screenTexture ? 32u : 0u) |
-            (preserveSpecular ? 64u : 0u) | (portalOrangeOverlap ? 128u : 0u) | (portalSlot1 ? 256u : 0u) |
+            (preserveSpecular ? 64u : 0u) | (portalSlot1 ? 256u : 0u) |
             (portalFringe ? 1024u : 0u);
         // Unity Noise4.psd importer: sRGB off — sample as linear data.
         bool fringeNoise = portalFringe && !string.IsNullOrEmpty(m.BaseTexture);
@@ -666,7 +664,8 @@ public sealed partial class Renderer : IDisposable
         }
         return new FrameData { ViewProjection = view * projection, CameraPosition = camera.Position,
             LightDirection = level.LightDirection, LightIntensity = level.LightIntensity, LightColor = level.LightColor,
-            Ambient = level.Ambient, ClearColor = level.ClearColor, Target = target };
+            Ambient = level.Ambient, ClearColor = level.ClearColor, Target = target,
+            PortalOverlapColor = level.PortalOverlapColor, PortalOverlapFlags = level.PortalOverlapFlags };
     }
     public void Render(LevelData level, CameraState camera, string contentRoot)
     {

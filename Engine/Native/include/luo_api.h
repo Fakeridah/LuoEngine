@@ -37,6 +37,8 @@ typedef struct {
     LuoVec3 ambient; float padding2;
     LuoVec4 clearColor;
     uint32_t target;
+    LuoVec4 portalOverlapColor;
+    uint32_t portalOverlapFlags;
 } LuoFrame;
 typedef struct { LuoMat4 world, normalMatrix; uint32_t mesh; LuoMaterial material; } LuoDraw;
 typedef struct {

@@ -44,11 +44,21 @@ public sealed class PlayerPortalPlacement
             : 1;
     public long GetPlacementSequence(int portalIndex) => portalIndex == 0 ? bluePlacementSequence : orangePlacementSequence;
 
+    // Unity Portal.cs:381 Mathf.Lerp(vfx.localScale.x, 1.25f, Time.deltaTime * 10f).
+    // Exponential form is identical for small dt and does not snap to 1.25 on a slow frame
+    // (Unity's Mathf.Lerp clamps t to 1, so dt >= 0.1 would skip the entire grow animation).
     public void TickVfx(float dt)
     {
-        float t = Math.Clamp(dt * 10f, 0f, 1f);
+        float t = 1f - MathF.Exp(-dt * 10f);
         if (BluePlaced) blueVfxScale += (1.25f - blueVfxScale) * t;
         if (OrangePlaced) orangeVfxScale += (1.25f - orangeVfxScale) * t;
+    }
+
+    // Unity PortalPlacement.cs:132-133: reset vfx scale on the click itself, before the raycast.
+    public void ResetVfxScale(int portalIndex)
+    {
+        if (portalIndex == 0) blueVfxScale = 0.01f;
+        else if (portalIndex == 1) orangeVfxScale = 0.01f;
     }
 
     public Vector4 GetColour(int portalIndex) => portalIndex == 0 ? BlueTint : OrangeTint;

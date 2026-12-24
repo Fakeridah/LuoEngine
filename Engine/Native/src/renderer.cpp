@@ -51,9 +51,7 @@ constexpr UINT DefaultShadowSize = 2048;
 constexpr UINT MaxSize = D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION;
 constexpr uint32_t Transparent = LUO_TRANSPARENT, AlphaClip = LUO_ALPHA_CLIP, DoubleSided = LUO_DOUBLE_SIDED;
 constexpr uint32_t ScreenTexture = 32;
-// Managed-side Luo.Rendering.Renderer draw flag: portal aperture authored by the most recently
-// placed portal, so overlap fallback uses the orange colour (Unity _OverlapColor).
-constexpr uint32_t PortalOrangeOverlap = 128;
+// Unity _OverlapColor is passed per-frame via LuoFrame.portalOverlapColor.
 constexpr uint32_t PortalSlot1 = 256;
 // Managed flag: Portals/Outline mesh on the main view (stencil ref 0).
 // portalWhite / portalBlack noise fringe (alpha clip), drawn after portal composite.
@@ -134,7 +132,8 @@ bool Mirrored(const LuoMat4& m) {
 }
 bool ValidFrame(const LuoFrame& f) {
     return Finite(f.viewProjection) && Finite(f.cameraPosition) && Finite(f.lightDirection) &&
-        Finite(f.lightColor) && Finite(f.ambient) && Finite(f.clearColor) && Finite(f.lightIntensity);
+        Finite(f.lightColor) && Finite(f.ambient) && Finite(f.clearColor) && Finite(f.portalOverlapColor) &&
+        Finite(f.lightIntensity);
 }
 bool ValidDraw(const LuoDraw& d) {
     const auto& m = d.material;
@@ -143,7 +142,7 @@ bool ValidDraw(const LuoDraw& d) {
         Finite(m.normalStrength) && Finite(m.occlusionStrength) &&
         (!(m.flags & ScreenTexture) || m.baseTexture != 0) &&
         (!(m.flags & LuoPreserveTransparentSpecular) || ((m.flags & Transparent) && !(m.flags & (AlphaClip | LUO_RENDER_UNLIT | ScreenTexture)))) &&
-        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalOrangeOverlap | PortalSlot1 | PortalFringe));
+        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalSlot1 | PortalFringe));
 }
 template<class T, class F> T Safe(T fallback, F&& f) noexcept {
     try { LuoSetError(""); return f(); }
@@ -350,7 +349,7 @@ struct Renderer {
     ColorBuffer temporalMsMotion; UINT temporalMsSamples=0;
     ComPtr<ID3D11ShaderResourceView> smaaArea, smaaSearch;
     ComPtr<ID3D11SamplerState> pointClampSampler;
-    ComPtr<ID3D11PixelShader> ps, shadowPs, downsamplePs, extractPs, blurHPs, blurVPs, compositePs, decalPs, spritePs, particlePs, portalCompositePs, portalCompositeOrangePs, portalDepthPs, portalNearCapPs, portalOverlapPs, portalOverlapOrangePs, portalDepthFixPs, portalFringePs;
+    ComPtr<ID3D11PixelShader> ps, shadowPs, downsamplePs, extractPs, blurHPs, blurVPs, compositePs, decalPs, spritePs, particlePs, portalCompositePs, portalDepthPs, portalNearCapPs, portalOverlapPs, portalDepthFixPs, portalFringePs;
     float portalFringePhase = 0.f;
     std::chrono::steady_clock::time_point portalFringeEpoch{};
     bool portalFringeEpochSet = false;
@@ -364,7 +363,7 @@ struct Renderer {
     UINT particleCapacity=0;
     ComPtr<ID3D11RasterizerState> raster[2][2][2], spriteScissorRaster;
     ComPtr<ID3D11DepthStencilState> depthWrite, depthRead, noDepth, depthAlways;
-    ComPtr<ID3D11DepthStencilState> portalMark[2], portalNearCap[2], portalDepthClear[2], portalTest[2], portalDepthRestore[2], portalStencilClear, portalOverlap, portalFringeOutside[2], portalFringeInside[2];
+    ComPtr<ID3D11DepthStencilState> portalMark[2], portalNearCap[2], portalDepthClear[2], portalTest[2], portalCompositeFull[2], portalDepthRestore[2], portalStencilClear, portalOverlap, portalFringeOutside[2], portalFringeInside[2];
     ComPtr<ID3D11RasterizerState> portalMarkRaster;
     ComPtr<ID3D11BlendState> alphaBlend, premultipliedBlend, additiveBlend, noColor;
     ComPtr<ID3D11SamplerState> materialSampler, materialPointSampler, materialBilinearSampler, clampSampler, shadowSampler, skySampler;
@@ -553,11 +552,9 @@ struct Renderer {
         const auto portalFile = lit.parent_path() / L"PortalAperture.hlsl";
         portalVs = VertexShader(portalFile, "VSFull");
         portalCompositePs = PixelShader(portalFile, "PSComposite");
-        portalCompositeOrangePs = PixelShader(portalFile, "PSCompositeOrange");
         portalDepthPs = PixelShader(portalFile, "PSClearDepth");
         portalNearCapPs = PixelShader(portalFile, "PSNearPlaneCap");
         portalOverlapPs = PixelShader(portalFile, "PSOverlap");
-        portalOverlapOrangePs = PixelShader(portalFile, "PSOverlapOrange");
         portalDepthFixPs = PixelShader(portalFile, "PSDepthFixCap");
         portalFringePs = PixelShader(lit.parent_path() / L"PortalFringe.hlsl", "PSMain");
         const auto particleFile=lit.parent_path()/L"Particles.hlsl";
@@ -722,6 +719,12 @@ struct Renderer {
             test.StencilReadMask = 12;
             Check(device->CreateDepthStencilState(&test, &portalTest[p]), "Create portal stencil test");
 
+            // Unity PortalApertureRendererFeature.cs:189-196: when fully coincident, the front
+            // portal composites with its own stencil ref (mask = bit), not the 12 overlap mask.
+            D3D11_DEPTH_STENCIL_DESC fullView = test;
+            fullView.StencilReadMask = bit;
+            Check(device->CreateDepthStencilState(&fullView, &portalCompositeFull[p]), "Create portal full-overlap composite state");
+
             // Fringe outside this portal's ellipse still depth-tests against the wall.
             D3D11_DEPTH_STENCIL_DESC outside = test;
             outside.DepthEnable = TRUE;
@@ -818,7 +821,10 @@ struct Renderer {
         if (texture && texture == frame.target) { feedbackRejected = true; Fail(message); }
     }
     void Validate(const LuoDraw& d) {
-        if (!ValidDraw(d)) Fail("Invalid draw data");
+        if (!ValidDraw(d)) Fail("Invalid draw data: flags=" + std::to_string(d.material.flags) +
+            " metallic=" + std::to_string(d.material.metallic) +
+            " smoothness=" + std::to_string(d.material.smoothness) +
+            " alphaCutoff=" + std::to_string(d.material.alphaCutoff));
         MeshFor(d.mesh);
         const uint32_t ids[] = { d.material.baseTexture, d.material.normalTexture, d.material.metalSmoothTexture,
             d.material.occlusionTexture, d.material.emissionTexture };
@@ -1484,8 +1490,10 @@ struct Renderer {
         LuoVec4 portalNormal; // xyz = normal, w = clampToAperture
         LuoVec4 portalRight;  // xyz = unit right, w = halfWidth
         LuoVec4 portalUp;     // xyz = unit up, w = halfHeight
+        LuoVec4 overlapColor; // Unity _OverlapColor (stencil=12 composite / fallback)
     };
     bool BuildPortalNearCapParams(const LuoDraw& d, PortalNearCapGpu& out, bool depthFix) {
+        out.overlapColor = frame.portalOverlapColor;
         const auto& m = MeshFor(d.mesh);
         XMMATRIX world = Matrix(d.world);
         XMVECTOR det;
@@ -1624,27 +1632,34 @@ struct Renderer {
             context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
             context->Draw(3, 0);
         }
-        bool overlapOrange = false;
-        for (size_t k = 0; k < portalIndices.size(); ++k)
-            if (draws[portalIndices[k]].material.flags & PortalOrangeOverlap) { overlapOrange = true; break; }
-        ID3D11PixelShader* compositeShader =
-            overlapOrange ? portalCompositeOrangePs.Get() : portalCompositePs.Get();
+        // Unity PortalApertureRendererFeature.cs:189-205: _OverlapColor from the most recently
+        // placed portal; fully coincident portals composite only the front portal's view.
+        const bool fullyCoincident = (frame.portalOverlapFlags & 1u) != 0;
+        const int frontSlot = (frame.portalOverlapFlags >> 1) & 1u;
+        PortalNearCapGpu compositeGpu{};
+        compositeGpu.overlapColor = frame.portalOverlapColor;
+        context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &compositeGpu, 0, 0);
+        ID3D11Buffer* portalCb = portalCapBuffer.Get();
         for (size_t k = 0; k < portalIndices.size(); ++k) {
             int slot = PortalSlot(draws[portalIndices[k]]);
+            if (fullyCoincident && slot != frontSlot) continue;
             UINT ref = slot == 0 ? 4 : 8;
             ID3D11ShaderResourceView* view = ImageView(draws[portalIndices[k]].material.baseTexture);
             context->PSSetShaderResources(0, 1, &view);
             ID3D11SamplerState* sampler = clampSampler.Get();
             context->PSSetSamplers(0, 1, &sampler);
-            Fullscreen(portalVs.Get(), compositeShader);
+            Fullscreen(portalVs.Get(), portalCompositePs.Get());
+            context->PSSetConstantBuffers(0, 1, &portalCb);
             context->OMSetRenderTargets(1, &color, depth);
-            context->OMSetDepthStencilState(portalTest[slot].Get(), ref);
+            context->OMSetDepthStencilState(
+                fullyCoincident ? portalCompositeFull[slot].Get() : portalTest[slot].Get(), ref);
             context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
             context->Draw(3, 0);
             Unbind();
         }
-        if (portalIndices.size() >= 2) {
-            Fullscreen(portalVs.Get(), overlapOrange ? portalOverlapOrangePs.Get() : portalOverlapPs.Get());
+        if (portalIndices.size() >= 2 && !fullyCoincident) {
+            Fullscreen(portalVs.Get(), portalOverlapPs.Get());
+            context->PSSetConstantBuffers(0, 1, &portalCb);
             context->OMSetRenderTargets(1, &color, depth);
             context->OMSetDepthStencilState(portalOverlap.Get(), 12);
             context->OMSetBlendState(nullptr, nullptr, 0xffffffff);

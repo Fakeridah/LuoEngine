@@ -65,6 +65,10 @@ public sealed class PortalPlacementWeapon : WeaponController
             return;
         }
 
+        // Unity PortalPlacement.FirePortalFromInput:132-133 — VFX starts tiny on the click
+        // itself, before the raycast, and grows from 0.01 -> 1.25 in Portal.Update.
+        placement.ResetVfxScale(portalIndex);
+
         Vector3 origin = player.EyePosition;
         Vector3 forward = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, player.ViewRotation));
         if (forward.LengthSquared() < 1e-12f) return;

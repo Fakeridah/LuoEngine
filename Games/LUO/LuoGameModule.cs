@@ -278,7 +278,8 @@ public sealed partial class LuoGameModule : IGameModule
         portalViews?.Dispose();
         portalViews = (net.Any || unpaired.Count > 0)
             ? new PortalViews(context, net, unpairedSides: unpaired,
-                lastPlacedPortalIndex: weaponLoadout.PortalPlacement.LastPlacedPortalIndex)
+                lastPlacedPortalIndex: weaponLoadout.PortalPlacement.LastPlacedPortalIndex,
+                vfxScales: BuildVfxScales())
             : null;
         var carvedHosts = player.SolidWorld?.ApplyPortalCarves(net.Passages, context.Level.Objects)
             ?? (IReadOnlyList<PortalCarvedHost>)[];
@@ -1485,17 +1486,17 @@ public sealed partial class LuoGameModule : IGameModule
             ? pp.ArePortalRenderersReady
             : true;
         portalViews?.SyncGhostClones(portalObjectTransport, context.Bodies);
-        Dictionary<uint, float>? vfxScales = null;
-        if (weaponLoadout?.PortalPlacement is { } placement)
-        {
-            vfxScales = new Dictionary<uint, float>
+        portalViews?.Update(context.Camera, aperturesReady, BuildVfxScales());
+    }
+
+    private Dictionary<uint, float>? BuildVfxScales() =>
+        weaponLoadout?.PortalPlacement is { } placement
+            ? new Dictionary<uint, float>
             {
                 [PlayerPortalPlacement.BluePortalId] = placement.VfxScale(PlayerPortalPlacement.BluePortalId),
                 [PlayerPortalPlacement.OrangePortalId] = placement.VfxScale(PlayerPortalPlacement.OrangePortalId),
-            };
-        }
-        portalViews?.Update(context.Camera, aperturesReady, vfxScales);
-    }
+            }
+            : null;
 
     private void UpdateHud(GameContext context)
     {

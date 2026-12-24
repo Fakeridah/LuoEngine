@@ -32,6 +32,12 @@ public sealed class LevelData
     public Vector3 LightColor { get; set; } = Vector3.One;
     public float LightIntensity { get; set; } = 1f;
     public Vector4 ClearColor { get; set; } = new(.07f, .10f, .14f, 1f);
+    // Unity PortalApertureRendererFeature.cs:29-31,202-205: _OverlapColor from the
+    // most recently placed portal's accent colour (fallback blue), applied where stencil=12.
+    public Vector4 PortalOverlapColor { get; set; } = new(0f, 0.58431375f, 1f, 1f);
+    // bit0 = fullyCoincident (front portal composites the whole aperture),
+    // bits1-2 = coincident front portal slot (0/1).
+    public uint PortalOverlapFlags { get; set; }
     // Texture paths relative to the content root and their imported filtering levels.
     public Dictionary<string, int> TextureAnisotropy { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, SceneTextureFilter> TextureFilters { get; set; } = new(StringComparer.OrdinalIgnoreCase);

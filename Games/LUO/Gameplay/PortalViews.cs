@@ -27,6 +27,7 @@ public sealed class PortalViews : IDisposable
     private const float PortalWhiteIntensity = 6.31f; // Unity PortalWrite.mat:111 _Intensity
     private readonly Dictionary<uint, int> portalSlots = new();
     private readonly Dictionary<uint, string> fallbackByPortal = new();
+    private readonly List<(List<SceneObject> List, (int Index, SceneObject Obj)[] Slots)> fringeOrderBaselines = [];
 
     private readonly List<string> targetNames = [];
     private const float PortalTextureScale = 0.75f; // Unity RecursivePortalCamera.cs:60
@@ -35,7 +36,8 @@ public sealed class PortalViews : IDisposable
 
     public PortalViews(GameContext context, PortalNetwork network, int depth = 2,
         int width = 0, int height = 0, int maxViews = 24,
-        IReadOnlyList<PortalSide>? unpairedSides = null, int lastPlacedPortalIndex = -1)
+        IReadOnlyList<PortalSide>? unpairedSides = null, int lastPlacedPortalIndex = -1,
+        IReadOnlyDictionary<uint, float>? vfxScales = null)
     {
         if (width <= 0 || height <= 0)
             (width, height) = ComputeScaledResolution(context);
@@ -163,7 +165,24 @@ public sealed class PortalViews : IDisposable
         }
         foreach (uint marker in markers) context.Rendering.Main.HiddenObjects.Add(marker);
         AttachFringesToPortalViews();
-        Update(context.Camera);
+        RecordFringeOrderBaselines();
+        // A freshly placed portal must show its VFX at 0.01 immediately, not at the
+        // authored 1.25 scale (PortalViews rebuilds on every placement).
+        Update(context.Camera, aperturesReady: true, vfxScales);
+    }
+
+    private void RecordFringeOrderBaselines()
+    {
+        var lists = new List<List<SceneObject>> { context.Level.Objects };
+        foreach (var node in nodes)
+            if (node.View.Level is not null) lists.Add(node.View.Level.Objects);
+        foreach (var list in lists)
+        {
+            var slots = new List<(int, SceneObject)>();
+            for (int i = 0; i < list.Count; i++)
+                if (mainFringes.Contains(list[i])) slots.Add((i, list[i]));
+            if (slots.Count > 0) fringeOrderBaselines.Add((list, slots.ToArray()));
+        }
     }
 
     // Portal cameras render the world at the exit. The other portal's portal 2 fringe
@@ -229,11 +248,6 @@ public sealed class PortalViews : IDisposable
         };
         if (texture != null) surface.Properties["baseTextureProjection"] = "screen";
         surface.Properties["portalSlot"] = portalSlots.GetValueOrDefault(side.Id).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        // Unity PortalApertureRendererFeature.cs:202-205 + RecursivePortalCamera.cs:482:
-        // partial aperture overlap uses the most recently placed portal's accent colour (tie-break = 1).
-        int latest = lastPlacedPortalIndex is 0 or 1 ? lastPlacedPortalIndex : 1;
-        if (latest == 1)
-            surface.Properties["overlapColor"] = "orange";
         return surface;
     }
 
@@ -275,7 +289,9 @@ public sealed class PortalViews : IDisposable
         Id = source.Id, Name = source.Name, SpawnPosition = source.SpawnPosition,
         SpawnRotation = source.SpawnRotation, Ambient = source.Ambient,
         LightDirection = source.LightDirection, LightColor = source.LightColor,
-        LightIntensity = source.LightIntensity, ClearColor = source.ClearColor, Objects = objects
+        LightIntensity = source.LightIntensity, ClearColor = source.ClearColor,
+        PortalOverlapColor = source.PortalOverlapColor, PortalOverlapFlags = source.PortalOverlapFlags,
+        Objects = objects
     };
 
     private const float PortalNearClipUnity = 0.01905f;
@@ -430,34 +446,73 @@ public sealed class PortalViews : IDisposable
         return space >= 0 && uint.TryParse(name[(space + 1)..], out uint id) ? id : 0;
     }
 
-    // Unity RecursivePortalCamera.UpdateCoincidentPortalVisuals (:796-835) + Portal.SetPortalEffectRenderOrder (:468).
+    // Unity RecursivePortalCamera.UpdateCoincidentPortalVisuals (:796-835),
+    // Portal.SetCoincidentOverlapVisualsSuppressed (:433) / SetPortalEffectRenderOrder (:468),
+    // PortalApertureRendererFeature.cs:189-205 (_OverlapColor + coincident composite mask).
     private void ApplyCoincidentMainVisuals()
     {
-        if (mainFrames.Count < 2) return;
-        PortalFrame frame0 = mainFrames[0].Frame;
-        PortalFrame frame1 = mainFrames[1].Frame;
-        bool fullyCoincident = AreAperturesCoincident(frame0, frame1);
-        bool overlapping = fullyCoincident || ArePortalAperturesOverlappingOnSamePlane(frame0, frame1);
+        bool fullyCoincident = false;
+        bool overlapping = false;
         int front = lastPlacedPortalIndex is 0 or 1 ? lastPlacedPortalIndex : 1;
-        if (fullyCoincident)
+        if (mainFrames.Count >= 2)
         {
-            for (int i = 0; i < mainFrames.Count && i < 2; i++)
-            {
-                if (i == front) continue;
-                context.Rendering.Main.HiddenObjects.Add(mainFrames[i].Id);
-                if (i < mainFringes.Count) context.Rendering.Main.HiddenObjects.Add(mainFringes[i].Id);
-            }
+            PortalFrame frame0 = mainFrames[0].Frame;
+            PortalFrame frame1 = mainFrames[1].Frame;
+            fullyCoincident = AreAperturesCoincident(frame0, frame1);
+            overlapping = fullyCoincident || ArePortalAperturesOverlappingOnSamePlane(frame0, frame1);
         }
+
+        // Unity SetCoincidentOverlapVisualsSuppressed: suppress the older portal's outline + VFX
+        // renderers only when fully coincident; restore their authored enabled state otherwise.
+        for (int i = 0; i < mainFringes.Count && i < 2; i++)
+        {
+            bool suppressed = fullyCoincident && i != front;
+            if (suppressed) context.Rendering.Main.HiddenObjects.Add(mainFringes[i].Id);
+            else context.Rendering.Main.HiddenObjects.Remove(mainFringes[i].Id);
+        }
+
+        // Unity SetPortalEffectRenderOrder: while overlapping, give the later-placed portal's
+        // effect a stable tie-break so the two alpha-cutout effects cannot swap draw order.
         if (overlapping && mainFringes.Count >= 2)
         {
-            // Keep older portal fringe earlier in Level.Objects so later-placed portal renders on top cleanly.
             int older = 1 - front;
-            EnsureFringeDrawOrder(context.Level.Objects, mainFringes[older], mainFringes[front]);
-            foreach (var node in nodes)
-            {
-                if (node.View.Level is not null)
-                    EnsureFringeDrawOrder(node.View.Level.Objects, mainFringes[older], mainFringes[front]);
-            }
+            foreach (var baseline in fringeOrderBaselines)
+                EnsureFringeDrawOrder(baseline.List, mainFringes[older], mainFringes[front]);
+        }
+        else RestoreFringeOrder();
+
+        // Unity GetMostRecentlyPlacedPortalColor: Player.prefab portalColour is black for portal 0
+        // and white for portal 1; fallback (0, 0.58431375, 1, 1) for authored portals without
+        // placement history. Applied only where stencil=12 (partial overlap) or as NaN fallback.
+        Vector4 overlapColor = lastPlacedPortalIndex switch
+        {
+            0 => new Vector4(0f, 0f, 0f, 1f),
+            1 => Vector4.One,
+            _ => new Vector4(0f, 0.58431375f, 1f, 1f),
+        };
+        uint flags = fullyCoincident ? (1u | ((uint)front << 1)) : 0u;
+        context.Level.PortalOverlapColor = overlapColor;
+        context.Level.PortalOverlapFlags = flags;
+        foreach (var node in nodes)
+        {
+            if (node.View.Level is null) continue;
+            node.View.Level.PortalOverlapColor = overlapColor;
+            node.View.Level.PortalOverlapFlags = flags;
+        }
+    }
+
+    private void RestoreFringeOrder()
+    {
+        foreach (var (list, slots) in fringeOrderBaselines)
+        {
+            // Only reorder the slots currently occupied by fringes; ghost clones may have
+            // shifted absolute indices since construction.
+            var positions = new List<int>();
+            for (int i = 0; i < list.Count; i++)
+                if (mainFringes.Contains(list[i])) positions.Add(i);
+            if (positions.Count != slots.Length) continue;
+            for (int i = 0; i < positions.Count; i++)
+                list[positions[i]] = slots[i].Obj;
         }
     }
 
