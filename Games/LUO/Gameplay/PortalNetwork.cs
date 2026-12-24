@@ -46,24 +46,25 @@ public sealed class PortalNetwork
         DiagnosticsSink(message);
     }
 
-    private readonly Dictionary<uint, (Vector2 Center, Vector2 Half)> clampedHoles = [];
+    private readonly Dictionary<uint, (Vector3 Position, Quaternion Rotation, int A, int B, Vector3 Min, Vector3 Max)> clampedHoles = [];
 
     // Unity Portal.cs:2428-2434 clamps the carve hole to the host box before
-    // cutting; the crossing gate must use that same clamped rectangle, or a
-    // hull can cross the portal's infinite plane beside the aperture (wall
-    // seams, wall ends, neighbouring slab gaps) and teleport without ever
-    // passing through the carved hole.
-    public void AttachClampedHoles(IReadOnlyDictionary<uint, (Vector2 Center, Vector2 Half)> holes)
+    // cutting; the crossing gate must test against that same clamped hole in
+    // HOST-LOCAL space (an axis-aligned box in the host frame), not a
+    // re-projection onto the (possibly yawed) portal frame — a projected AABB
+    // over-approximates the footprint and lets a hull cross the plane beside
+    // the aperture (wall seams, wall ends, neighbouring slab gaps).
+    public void AttachClampedHoles(IReadOnlyDictionary<uint, (Vector3 Position, Quaternion Rotation, int A, int B, Vector3 Min, Vector3 Max)> holes)
     {
         clampedHoles.Clear();
         if (holes is { Count: > 0 })
-            foreach (var (id, rect) in holes) clampedHoles[id] = rect;
+            foreach (var (id, hole) in holes) clampedHoles[id] = hole;
     }
 
-    public static Dictionary<uint, (Vector2 Center, Vector2 Half)> ComputeClampedHoles(
+    public static Dictionary<uint, (Vector3 Position, Quaternion Rotation, int A, int B, Vector3 Min, Vector3 Max)> ComputeClampedHoles(
         IReadOnlyList<PortalPassage> passages, IReadOnlyList<SceneObject> objects)
     {
-        var result = new Dictionary<uint, (Vector2, Vector2)>();
+        var result = new Dictionary<uint, (Vector3, Quaternion, int, int, Vector3, Vector3)>();
         var byId = new Dictionary<uint, SceneObject>();
         foreach (var obj in objects) byId[obj.Id] = obj;
         foreach (var passage in passages)
@@ -77,28 +78,7 @@ public sealed class PortalNetwork
             Vector3 boxMin = center - half, boxMax = center + half;
             if (!Gameplay.PortalHostBoxCarve.TryGetPortalHoleBounds(side.Frame, obj.Position, obj.Rotation,
                     obj.Scale, boxMin, boxMax, out var hole)) continue;
-
-            Vector3 right = Vector3.Transform(Vector3.UnitX, side.Frame.Rotation);
-            Vector3 up = Vector3.Transform(Vector3.UnitY, side.Frame.Rotation);
-            float minR = float.PositiveInfinity, maxR = float.NegativeInfinity;
-            float minU = float.PositiveInfinity, maxU = float.NegativeInfinity;
-            for (int sx = -1; sx <= 1; sx += 2)
-            for (int sy = -1; sy <= 1; sy += 2)
-            {
-                Vector3 local = Vector3.Zero;
-                local[hole.Axis] = hole.FrontAxis;
-                local[hole.A] = sx > 0 ? hole.Max[hole.A] : hole.Min[hole.A];
-                local[hole.B] = sy > 0 ? hole.Max[hole.B] : hole.Min[hole.B];
-                Vector3 world = obj.Position + Vector3.Transform(local, obj.Rotation);
-                Vector3 offset = world - side.Frame.Position;
-                float r = Vector3.Dot(offset, right);
-                float u = Vector3.Dot(offset, up);
-                minR = MathF.Min(minR, r); maxR = MathF.Max(maxR, r);
-                minU = MathF.Min(minU, u); maxU = MathF.Max(maxU, u);
-            }
-
-            result[side.Id] = (new((minR + maxR) * .5f, (minU + maxU) * .5f),
-                new(MathF.Max(0f, (maxR - minR) * .5f), MathF.Max(0f, (maxU - minU) * .5f)));
+            result[side.Id] = (obj.Position, obj.Rotation, hole.A, hole.B, hole.Min, hole.Max);
         }
 
         return result;
@@ -616,7 +596,10 @@ public sealed class PortalNetwork
             {
                 float frontDistance = Vector3.Dot(currentCenter - frame.Position, normal);
                 if (frontDistance <= crossRelief + SourceExitClearanceMargin)
+                {
+                    Diag($"hold id={candidate.Entry.Id} front={frontDistance:F3} relief={crossRelief:F3}");
                     continue;
+                }
                 recentExitPortalId = 0;
             }
 
@@ -669,23 +652,35 @@ public sealed class PortalNetwork
             float quadMargin = SourcePortalQuadMarginWorld;
             float offR = Vector3.Dot(planeOffset, frameRight);
             float offU = Vector3.Dot(planeOffset, frameUp);
-            float limitR = frame.HalfSize.X + quadMargin;
-            float limitU = frame.HalfSize.Y + quadMargin;
-            float rectCenterR = 0f, rectCenterU = 0f;
-            if (clampedHoles.TryGetValue(candidate.Entry.Id, out var rect))
+            bool insideHole;
+            if (clampedHoles.TryGetValue(candidate.Entry.Id, out var hole))
             {
-                limitR = rect.Half.X + quadMargin;
-                limitU = rect.Half.Y + quadMargin;
-                rectCenterR = rect.Center.X;
-                rectCenterU = rect.Center.Y;
+                // Host-local exact hole rectangle (Unity Portal.cs:2428-2434).
+                Vector3 local = Vector3.Transform(centerAtPlane - hole.Position,
+                    Quaternion.Conjugate(hole.Rotation));
+                float centerA = (hole.Min[hole.A] + hole.Max[hole.A]) * 0.5f;
+                float centerB = (hole.Min[hole.B] + hole.Max[hole.B]) * 0.5f;
+                float halfA = (hole.Max[hole.A] - hole.Min[hole.A]) * 0.5f;
+                float halfB = (hole.Max[hole.B] - hole.Min[hole.B]) * 0.5f;
+                insideHole = MathF.Abs(local[hole.A] - centerA) <= halfA + quadMargin &&
+                    MathF.Abs(local[hole.B] - centerB) <= halfB + quadMargin;
+                if (!insideHole)
+                    Diag($"quad id={candidate.Entry.Id} localA={local[hole.A]:F3} localB={local[hole.B]:F3} " +
+                         $"holeA=({hole.Min[hole.A]:F3},{hole.Max[hole.A]:F3}) holeB=({hole.Min[hole.B]:F3},{hole.Max[hole.B]:F3}) " +
+                         $"centre=({currentCenter.X:F2},{currentCenter.Y:F2},{currentCenter.Z:F2})");
+            }
+            else
+            {
+                insideHole = MathF.Abs(offR) <= frame.HalfSize.X + quadMargin &&
+                    MathF.Abs(offU) <= frame.HalfSize.Y + quadMargin;
+                if (!insideHole)
+                    Diag($"quad id={candidate.Entry.Id} offR={offR:F3} offU={offU:F3} " +
+                         $"limit=({frame.HalfSize.X + quadMargin:F3},{frame.HalfSize.Y + quadMargin:F3}) " +
+                         $"centre=({currentCenter.X:F2},{currentCenter.Y:F2},{currentCenter.Z:F2})");
             }
 
-            if (MathF.Abs(offR - rectCenterR) > limitR || MathF.Abs(offU - rectCenterU) > limitU)
-            {
-                Diag($"quad id={candidate.Entry.Id} offR={offR:F3} offU={offU:F3} " +
-                     $"limit=({limitR:F3},{limitU:F3}) centre=({currentCenter.X:F2},{currentCenter.Y:F2},{currentCenter.Z:F2})");
+            if (!insideHole)
                 continue;
-            }
 
             if (!IntersectsPortalOpening(frame, centerAtPlane, half, PlayerCutoutTolerance, bottomCarve))
             {
@@ -696,7 +691,7 @@ public sealed class PortalNetwork
             nearestCrossing = fraction;
             passage = candidate;
             crossingFraction = fraction;
-            Diag($"CROSS! id={candidate.Entry.Id}->{candidate.Exit.Id} frac={fraction:F3} " +
+            Diag($"CROSS! id={candidate.Entry.Id}->{candidate.Exit.Id} frac={fraction:F3} recent={recentExitPortalId} " +
                  $"physStart={startUnshifted:F3} end={endDistance:F3} relief={crossRelief:F3} " +
                  $"offR={offR:F3} offU={offU:F3} centre=({currentCenter.X:F2},{currentCenter.Y:F2},{currentCenter.Z:F2})");
         }
