@@ -71,13 +71,58 @@ public sealed class SourceBrushWorld : IHullQuery
     private readonly Dictionary<uint, BodyPose> dynamicPoses = [];
     private readonly HashSet<uint> coveredBodies = [];
     private readonly Dictionary<uint, List<SourceBrush>> staticBrushesByEntity = [];
-
+    private readonly Dictionary<uint, List<StaticSupplementalCollider>> staticSupplementalByEntity = [];
+    private sealed record StaticSupplementalCollider(List<SourceBrush> Brushes, PortalCarveHostContext Host);
     private sealed record DynamicSpec(SceneObject Object, ColliderSpec Spec, uint Body, Vector3 Scale);
 
     private SourceBrushWorld() { }
 
     /// <summary>Read-only view of the built brushes, for differential verification.</summary>
     public IReadOnlyList<SourceBrush> Brushes => brushes;
+
+    /// <summary>World-space edges of the live solid brushes, including portal carves.</summary>
+    public void CollectBrushEdges(List<(Vector3 A, Vector3 B)> edges)
+    {
+        ArgumentNullException.ThrowIfNull(edges);
+        foreach (var brush in brushes)
+            AppendBrushEdges(brush, edges);
+    }
+
+    private static void AppendBrushEdges(SourceBrush brush, List<(Vector3 A, Vector3 B)> edges)
+    {
+        var planes = brush.Planes;
+        for (int i = 0; i < planes.Length; i++)
+        {
+            for (int j = i + 1; j < planes.Length; j++)
+            {
+                Vector3 dir = Vector3.Cross(planes[i].Normal, planes[j].Normal);
+                float dirLenSq = dir.LengthSquared();
+                if (dirLenSq < 1e-10f) continue;
+                Vector3 point = (Vector3.Cross(planes[j].Normal, dir) * planes[i].Distance +
+                    Vector3.Cross(dir, planes[i].Normal) * planes[j].Distance) / dirLenSq;
+                float tMin = float.NegativeInfinity, tMax = float.PositiveInfinity;
+                bool clipped = true;
+                for (int k = 0; k < planes.Length; k++)
+                {
+                    if (k == i || k == j) continue;
+                    float denom = Vector3.Dot(planes[k].Normal, dir);
+                    float side = planes[k].Distance - Vector3.Dot(planes[k].Normal, point);
+                    if (MathF.Abs(denom) < 1e-8f)
+                    {
+                        if (side < -1e-4f) { clipped = false; break; }
+                        continue;
+                    }
+                    float t = side / denom;
+                    if (denom > 0f) tMax = MathF.Min(tMax, t);
+                    else tMin = MathF.Max(tMin, t);
+                    if (tMin > tMax + 1e-5f) { clipped = false; break; }
+                }
+                if (!clipped || !(tMax > tMin + 1e-5f) || !float.IsFinite(tMin) || !float.IsFinite(tMax))
+                    continue;
+                edges.Add((point + dir * tMin, point + dir * tMax));
+            }
+        }
+    }
 
     /// <summary>Body handles whose solid collision is answered by this brush world.</summary>
     public IReadOnlySet<uint> CoveredBodies => coveredBodies;
@@ -216,6 +261,26 @@ public sealed class SourceBrushWorld : IHullQuery
 
     // World-space planes of an oriented box. origin is the collider origin
     // (object position + rotated center offset); scale already applied to half extents.
+    internal static IEnumerable<SourceBrush> CreateTrianglePrismBrushes(
+        uint entity, uint body, uint layer, Vector3 a, Vector3 b, Vector3 c, Vector3 faceNormal)
+    {
+        if (faceNormal.LengthSquared() < 1e-12f) yield break;
+        faceNormal = Vector3.Normalize(faceNormal);
+        var planes = new List<SourcePlane>
+        {
+            new(faceNormal, Vector3.Dot(faceNormal, a)),
+            new(-faceNormal, -Vector3.Dot(faceNormal, a) + MeshThickness)
+        };
+        AddEdgePlane(planes, a, b, c, faceNormal);
+        AddEdgePlane(planes, b, c, a, faceNormal);
+        AddEdgePlane(planes, c, a, b, faceNormal);
+        if (planes.Count < 4) yield break;
+        yield return new SourceBrush
+        {
+            Body = body, Entity = entity, Layer = layer, Planes = planes.ToArray(), Dynamic = false, Sensor = false
+        };
+    }
+
     private static SourcePlane[] BoxPlanes(Vector3 origin, Quaternion rotation, ColliderSpec spec, Vector3 scale)
     {
         Vector3 half = Vector3.Abs(spec.HalfExtents) * Vector3.Abs(scale);
@@ -351,7 +416,7 @@ public sealed class SourceBrushWorld : IHullQuery
     // Oriented hull frame for hull-vs-brush queries (player hulls are always
     // axis-aligned; portal-mapped hulls may be rotated). Reach is the support
     // half-extent of the box along a brush plane normal.
-    private readonly struct BoxHull
+    internal readonly struct BoxHull
     {
         public readonly Vector3 Center, Half, AxisX, AxisY, AxisZ;
         public readonly bool Oriented;
@@ -393,7 +458,7 @@ public sealed class SourceBrushWorld : IHullQuery
         uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false) =>
         SweepBoxAllCore(brushes, BoxHull.Create(center, half, rotation), delta, mask, ignore, false);
 
-    private static IReadOnlyList<PhysicsHit> SweepBoxAllCore(List<SourceBrush> source, in BoxHull hull, Vector3 delta,
+    private IReadOnlyList<PhysicsHit> SweepBoxAllCore(List<SourceBrush> source, in BoxHull hull, Vector3 delta,
         uint mask, uint ignore, bool staticOnly)
     {
         List<PhysicsHit> hits = [];
@@ -435,7 +500,7 @@ public sealed class SourceBrushWorld : IHullQuery
         uint mask = uint.MaxValue, uint ignore = 0) =>
         OverlapBoxCore(sensorBrushes, BoxHull.Create(center, half, Quaternion.Identity), mask, ignore, false);
 
-    private static IReadOnlyList<PhysicsHit> OverlapBoxCore(List<SourceBrush> source, in BoxHull hull,
+    private IReadOnlyList<PhysicsHit> OverlapBoxCore(List<SourceBrush> source, in BoxHull hull,
         uint mask, uint ignore, bool staticOnly)
     {
         Dictionary<uint, PhysicsHit> byBody = [];
@@ -644,38 +709,113 @@ public sealed class SourceBrushWorld : IHullQuery
     };
 
     /// <summary>Replace static host brushes with arbitrary-angle 3D plane-clipped carve (Unity <c>CarveHostWall</c>).</summary>
-    public void ApplyPortalCarves(IReadOnlyList<PortalPassage> passages, IReadOnlyList<SceneObject> objects)
+    public IReadOnlyList<PortalCarvedHost> ApplyPortalCarves(IReadOnlyList<PortalPassage> passages,
+        IReadOnlyList<SceneObject> objects)
     {
         foreach (var (entity, original) in staticBrushesByEntity)
         {
             brushes.RemoveAll(b => b.Entity == entity && !b.Dynamic);
             brushes.AddRange(original);
+            if (staticSupplementalByEntity.TryGetValue(entity, out var supplemental))
+                foreach (var collider in supplemental)
+                    brushes.AddRange(collider.Brushes);
         }
-        if (passages.Count == 0) return;
+        var carvedHosts = new List<PortalCarvedHost>();
+        if (passages.Count == 0) return carvedHosts;
 
-        var uniqueFrames = new List<PortalFrame>();
+        var openings = new List<PortalCarveOpening>();
         var seenPortalIds = new HashSet<uint>();
         void AddOpening(PortalSide side)
         {
             if (seenPortalIds.Add(side.Id))
-                uniqueFrames.Add(side.Frame);
+                openings.Add(new PortalCarveOpening(side.Id, side.SurfaceId, side.Frame));
         }
         foreach (var passage in passages)
         {
             AddOpening(passage.Entry);
             AddOpening(passage.Exit);
         }
-        if (uniqueFrames.Count == 0) return;
+        if (openings.Count == 0) return carvedHosts;
 
-        // Carve every static solid entity (Box, rotated ramp, sloped wall, or Mesh) whose brushes intersect any portal opening.
+        var objectById = objects.ToDictionary(o => o.Id);
         foreach (var (entity, original) in staticBrushesByEntity)
         {
             if (original.Count == 0) continue;
-            var carved = PortalHostBrushCarve.CarveBrushes(original, uniqueFrames);
-            if (carved.Count == 0) continue;
+            // The visible ground in exported levels can be several stacked
+            // surfaces (e.g. a terrain mesh lying on a base slab). A portal
+            // placed through the top surface must cut every static body whose
+            // surface lies at the aperture, or the covering layers hide the
+            // hole and bump the player at the portal edge. But orientation
+            // must match: Unity only ever carves the surface the portal sits
+            // on — handing a FLOOR portal's opening to a VERTICAL wall treats
+            // the wall's height axis as the thickness axis and slices the
+            // whole wall into full-height slots. Gate: the entity must own a
+            // face parallel to the portal plane (±25°, the same 0.9 threshold
+            // TryGetPortalWallAxis uses) lying within the aperture's reach.
+            Vector3 portalNormal = openings[0].Frame.Normal;
+            bool orientationMatches = false;
+            foreach (var brush in original)
+            {
+                foreach (var plane in brush.Planes)
+                {
+                    if (MathF.Abs(Vector3.Dot(plane.Normal, portalNormal)) < 0.9f) continue;
+                    foreach (var opening in openings)
+                    {
+                        if (MathF.Abs(Vector3.Dot(plane.Normal, opening.Frame.Position) - plane.Distance) > 1.2f)
+                            continue;
+                        orientationMatches = true;
+                        break;
+                    }
+                    if (orientationMatches) break;
+                }
+                if (orientationMatches) break;
+            }
+            if (!orientationMatches) continue;
+            var entityOpenings = new List<PortalCarveOpening>(openings.Count);
+            foreach (var opening in openings)
+                entityOpenings.Add(opening with { HostEntityId = entity });
+            PortalCarveHostContext? hostCtx = null;
+            if (objectById.TryGetValue(entity, out var obj) && obj.Collider is { } col)
+            {
+                Vector3 half = Vector3.Abs(col.HalfExtents) * Vector3.Abs(obj.Scale);
+                Vector3 center = col.Center * obj.Scale;
+                Vector3[]? meshVerts = col.Kind == ShapeKind.Mesh ? col.MeshVertices : null;
+                uint[]? meshIdx = col.Kind == ShapeKind.Mesh ? col.MeshIndices : null;
+                hostCtx = new PortalCarveHostContext(
+                    entity, original[0].Body, col.Layer, col.Kind,
+                    obj.Position, obj.Rotation, obj.Scale, center, half,
+                    meshVerts, meshIdx);
+            }
+
+            bool anyCarved = PortalHostBrushCarve.TryCarveBrushes(
+                original, entityOpenings, hostCtx, out var carvedMain, out var mainCaps);
+            var replacement = new List<SourceBrush>(original.Count + 16);
+            replacement.AddRange(anyCarved ? carvedMain : original);
+            if (anyCarved) carvedHosts.AddRange(mainCaps);
+
+            if (staticSupplementalByEntity.TryGetValue(entity, out var supplemental))
+            {
+                foreach (var collider in supplemental)
+                {
+                    if (PortalHostBrushCarve.TryCarveBrushes(
+                            collider.Brushes, entityOpenings, collider.Host, out var carvedExtra, out var extraCaps))
+                    {
+                        replacement.AddRange(carvedExtra);
+                        carvedHosts.AddRange(extraCaps);
+                        anyCarved = true;
+                    }
+                    else
+                    {
+                        replacement.AddRange(collider.Brushes);
+                    }
+                }
+            }
+
+            if (!anyCarved) continue;
             brushes.RemoveAll(b => b.Entity == entity && !b.Dynamic);
-            brushes.AddRange(carved);
+            brushes.AddRange(replacement);
         }
+        return carvedHosts;
     }
 
     private static void TryAppendProcCollisionBrushes(SourceBrushWorld world, SceneObject obj, uint body, Vector3 origin,
@@ -690,13 +830,24 @@ public sealed class SourceBrushWorld : IHullQuery
         {
             var colliderCenter = obj.Collider?.Center ?? Vector3.Zero;
             var scaledCenter = Vector3.Transform(box.Center * obj.Scale, rotation) + origin - Vector3.Transform(colliderCenter * obj.Scale, rotation);
-            var half = box.HalfExtents * obj.Scale;
-            var brushes = BuildBrushes(new ColliderSpec
+            var boxBrushes = BuildBrushes(new ColliderSpec
             {
                 Kind = ShapeKind.Box, Motion = MotionKind.Static, Layer = obj.Collider?.Layer ?? 0,
-                HalfExtents = half, Sensor = sensor
+                HalfExtents = box.HalfExtents, Sensor = sensor
             }, obj.Id, body, scaledCenter, rotation, obj.Scale, dynamic: false, sensor: sensor);
-            (sensor ? world.sensorBrushes : world.brushes).AddRange(brushes);
+            (sensor ? world.sensorBrushes : world.brushes).AddRange(boxBrushes);
+
+            if (!sensor && boxBrushes.Count > 0)
+            {
+                var boxHost = new PortalCarveHostContext(
+                    obj.Id, body, obj.Collider?.Layer ?? 0, ShapeKind.Box,
+                    obj.Position, rotation, Vector3.One,
+                    box.Center * obj.Scale, Vector3.Abs(box.HalfExtents * obj.Scale),
+                    null, null);
+                if (!world.staticSupplementalByEntity.TryGetValue(obj.Id, out var colliders))
+                    world.staticSupplementalByEntity[obj.Id] = colliders = [];
+                colliders.Add(new StaticSupplementalCollider(boxBrushes, boxHost));
+            }
         }
     }
 }
