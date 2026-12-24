@@ -1590,6 +1590,12 @@ public sealed class SourcePlayer
     private SlideResult TryStep(Vector3 start, Vector3 velocity, float dt, SlideResult ordinary)
     {
         var upHit = Trace(Center(start, Height), Half(Height), Up * StepTraceDistance);
+        // Unity GokzKzTimerMovement.cs:978-981: a step raise blocked by a
+        // linked portal's host wall is not a stair — refuse the step so
+        // StepMove can never climb the hull over the aperture rim.
+        if (upHit is { } upContact && Portals.Any &&
+            Portals.IsPortalWallContact(upContact, Center(start, Height), Half(Height), Up * StepTraceDistance))
+            return ordinary;
         if (upHit is { Penetration: > Skin * 2 }) return ordinary;
         // Source StepMove uses the available headroom when the upward trace is shortened.
         float rise = upHit is { } ceiling
@@ -1601,6 +1607,11 @@ public sealed class SourcePlayer
         float downDistance = StepTraceDistance;
         var down = Trace(Center(raisedMove.Position, Height), Half(Height), -Up * downDistance);
         if (down is not { } h) return ordinary;
+        // Unity GokzKzTimerMovement.cs:1036-1043: the stepped-down landing is
+        // equally refused on a portal host wall.
+        if (Portals.Any &&
+            Portals.IsPortalWallContact(h, Center(raisedMove.Position, Height), Half(Height), -Up * downDistance))
+            return ordinary;
         // A convex sweep can report an edge axis on a sloped face. Confirm the
         // face below the contact and its support of the hull before using it.
         if (brushWorld is null && Vector3.Dot(h.Normal, Up) < WalkableNormal && h.Fraction > 1e-5f && h.Penetration <= Skin * 2)

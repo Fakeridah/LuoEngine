@@ -46,6 +46,64 @@ public sealed class PortalNetwork
         DiagnosticsSink(message);
     }
 
+    private readonly Dictionary<uint, (Vector2 Center, Vector2 Half)> clampedHoles = [];
+
+    // Unity Portal.cs:2428-2434 clamps the carve hole to the host box before
+    // cutting; the crossing gate must use that same clamped rectangle, or a
+    // hull can cross the portal's infinite plane beside the aperture (wall
+    // seams, wall ends, neighbouring slab gaps) and teleport without ever
+    // passing through the carved hole.
+    public void AttachClampedHoles(IReadOnlyDictionary<uint, (Vector2 Center, Vector2 Half)> holes)
+    {
+        clampedHoles.Clear();
+        if (holes is { Count: > 0 })
+            foreach (var (id, rect) in holes) clampedHoles[id] = rect;
+    }
+
+    public static Dictionary<uint, (Vector2 Center, Vector2 Half)> ComputeClampedHoles(
+        IReadOnlyList<PortalPassage> passages, IReadOnlyList<SceneObject> objects)
+    {
+        var result = new Dictionary<uint, (Vector2, Vector2)>();
+        var byId = new Dictionary<uint, SceneObject>();
+        foreach (var obj in objects) byId[obj.Id] = obj;
+        foreach (var passage in passages)
+        {
+            var side = passage.Entry;
+            if (result.ContainsKey(side.Id)) continue;
+            if (!byId.TryGetValue(side.SurfaceId, out var obj) ||
+                obj.Collider is not { } col || col.Kind != ShapeKind.Box) continue;
+            Vector3 half = Vector3.Abs(col.HalfExtents) * Vector3.Abs(obj.Scale);
+            Vector3 center = col.Center * obj.Scale;
+            Vector3 boxMin = center - half, boxMax = center + half;
+            if (!Gameplay.PortalHostBoxCarve.TryGetPortalHoleBounds(side.Frame, obj.Position, obj.Rotation,
+                    obj.Scale, boxMin, boxMax, out var hole)) continue;
+
+            Vector3 right = Vector3.Transform(Vector3.UnitX, side.Frame.Rotation);
+            Vector3 up = Vector3.Transform(Vector3.UnitY, side.Frame.Rotation);
+            float minR = float.PositiveInfinity, maxR = float.NegativeInfinity;
+            float minU = float.PositiveInfinity, maxU = float.NegativeInfinity;
+            for (int sx = -1; sx <= 1; sx += 2)
+            for (int sy = -1; sy <= 1; sy += 2)
+            {
+                Vector3 local = Vector3.Zero;
+                local[hole.Axis] = hole.FrontAxis;
+                local[hole.A] = sx > 0 ? hole.Max[hole.A] : hole.Min[hole.A];
+                local[hole.B] = sy > 0 ? hole.Max[hole.B] : hole.Min[hole.B];
+                Vector3 world = obj.Position + Vector3.Transform(local, obj.Rotation);
+                Vector3 offset = world - side.Frame.Position;
+                float r = Vector3.Dot(offset, right);
+                float u = Vector3.Dot(offset, up);
+                minR = MathF.Min(minR, r); maxR = MathF.Max(maxR, r);
+                minU = MathF.Min(minU, u); maxU = MathF.Max(maxU, u);
+            }
+
+            result[side.Id] = (new((minR + maxR) * .5f, (minU + maxU) * .5f),
+                new(MathF.Max(0f, (maxR - minR) * .5f), MathF.Max(0f, (maxU - minU) * .5f)));
+        }
+
+        return result;
+    }
+
     public PortalNetwork(IEnumerable<SceneObject> objects, IReadOnlyList<PortalPassage>? additionalPassages = null)
     {
         var all = objects.ToDictionary(o => o.Id);
@@ -270,6 +328,21 @@ public sealed class PortalNetwork
         return false;
     }
 
+    // Unity Portal.cs:4349-4380 IsPairedPortalWallContact, consumed by
+    // GokzKzTimerMovement.cs:978-981 / 1036-1043: a step whose raise or lower
+    // trace lands on a linked portal's host wall is refused, so StepMove can
+    // never climb the hull over the aperture rim.
+    public bool IsPortalWallContact(PhysicsHit hit, Vector3 center, Vector3 half, Vector3 delta)
+    {
+        foreach (var passage in passages)
+        {
+            if (!passage.SupportsPlayer || hit.Entity != passage.Entry.SurfaceId) continue;
+            if (FitsPortalWallPassage(passage.Entry.Frame, center, half, Quaternion.Identity, delta,
+                    allowApertureEdgeOverlap: false, requireWholeHull: true)) return true;
+        }
+        return false;
+    }
+
     // Contacts on the visible exit side constrain the part of the hull that crosses the plane.
     public PhysicsHit? TraceRemote(IHullQuery world, Vector3 center, Vector3 half, Vector3 delta, uint mask = uint.MaxValue)
     {
@@ -406,8 +479,7 @@ public sealed class PortalNetwork
         if (duckHalf is { } duck && ShouldForcePortalCrouch(passage, movementUp, half, duck))
             testHalf = duck;
         if (carvedHostEntities.Contains(hit.Entity))
-            return IsRecessBackCapHit(hit, frame, half) && frame.SignedDistance(center) > 0f;
-        return FitsPortalWallPassage(frame, center, testHalf, Quaternion.Identity, Vector3.Zero,
+            return IsRecessBackCapHit(hit, frame, half) && frame.SignedDistance(center) > 0f;        return FitsPortalWallPassage(frame, center, testHalf, Quaternion.Identity, Vector3.Zero,
             allowApertureEdgeOverlap: false, requireWholeHull: true);
     }
 
@@ -591,11 +663,21 @@ public sealed class PortalNetwork
             float quadMargin = SourcePortalQuadMarginWorld;
             float offR = Vector3.Dot(planeOffset, frameRight);
             float offU = Vector3.Dot(planeOffset, frameUp);
-            if (MathF.Abs(offR) > frame.HalfSize.X + quadMargin ||
-                MathF.Abs(offU) > frame.HalfSize.Y + quadMargin)
+            float limitR = frame.HalfSize.X + quadMargin;
+            float limitU = frame.HalfSize.Y + quadMargin;
+            float rectCenterR = 0f, rectCenterU = 0f;
+            if (clampedHoles.TryGetValue(candidate.Entry.Id, out var rect))
+            {
+                limitR = rect.Half.X + quadMargin;
+                limitU = rect.Half.Y + quadMargin;
+                rectCenterR = rect.Center.X;
+                rectCenterU = rect.Center.Y;
+            }
+
+            if (MathF.Abs(offR - rectCenterR) > limitR || MathF.Abs(offU - rectCenterU) > limitU)
             {
                 Diag($"quad id={candidate.Entry.Id} offR={offR:F3} offU={offU:F3} " +
-                     $"half=({frame.HalfSize.X:F3},{frame.HalfSize.Y:F3}) centre=({currentCenter.X:F2},{currentCenter.Y:F2},{currentCenter.Z:F2})");
+                     $"limit=({limitR:F3},{limitU:F3}) centre=({currentCenter.X:F2},{currentCenter.Y:F2},{currentCenter.Z:F2})");
                 continue;
             }
 
