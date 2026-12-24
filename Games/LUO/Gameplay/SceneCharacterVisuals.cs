@@ -45,6 +45,8 @@ public sealed class SceneCharacterVisuals : IDisposable
             {
                 var obj = new SceneObject { Id = AllocateId(), Name = root.Name + " " + name, Mesh = mesh,
                     Visible = playersVisible, Material = new LitMaterial { BaseColor = color, Smoothness = .35f } };
+                // Unity RecursivePortalCamera prefab culling mask excludes Player from portal RTs.
+                obj.Properties["portalOffscreenCull"] = "1";
                 parts.Add(new(obj, offset, size));
             }
             Add("head", "sphere", new(0, .36f * h, 0), new(1.45f * r, .22f * h, 1.45f * r), shell);

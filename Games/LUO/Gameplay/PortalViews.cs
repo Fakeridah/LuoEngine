@@ -453,6 +453,7 @@ public sealed class PortalViews : IDisposable
         SetVisibility(context.Rendering.Main, mainFringeFrames, camera.Position, aperturesReady: true);
         ApplyCoincidentMainVisuals();
         SyncOffscreenMainApertureHides();
+        SyncOffscreenWorldCulls();
         ReorderOffscreenPortalViews();
     }
 
@@ -463,6 +464,20 @@ public sealed class PortalViews : IDisposable
         unityGunRts?.SyncOffscreenMainApertureHides(ids);
         foreach (var levelCam in levelReciprocalCameras)
             levelCam.SyncOffscreenMainApertureHides(ids);
+    }
+
+    /// <summary>Unity portal camera culling mask: no player / scene-character proxies in recursive RTs.</summary>
+    private void SyncOffscreenWorldCulls()
+    {
+        foreach (var view in context.Rendering.Views)
+        {
+            if (!IsReciprocalRtTarget(view.Target)) continue;
+            foreach (var obj in context.Level.Objects)
+            {
+                if (obj.Properties.ContainsKey("portalOffscreenCull"))
+                    view.Features.HiddenObjects.Add(obj.Id);
+            }
+        }
     }
 
     /// <summary>Unity RecursivePortalCamera: deepest RT layers submitted before shallower ones.</summary>
