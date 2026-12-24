@@ -175,10 +175,12 @@ internal sealed class UnityGunPortalRenderer
         for (int slot = 0; slot < PortalCount; slot++)
         {
             if (!TryPassage(slot, out var passage)) continue;
-            var poses = BuildCameraChain(passage, mainCamera, frustumAspect);
+            // Unity RenderPortalView (:924-930): skip the whole chain when the entry is not visible.
+            bool rootVisible = PortalViews.FrustumVisible(passage.Entry.Frame, mainCamera, 0, frustumAspect);
+            var poses = rootVisible ? BuildCameraChain(passage, mainCamera, frustumAspect) : [];
             foreach (var layer in layers.Where(l => l.PortalSlot == slot))
             {
-                if (layer.Depth >= poses.Count)
+                if (!rootVisible || layer.Depth >= poses.Count)
                 {
                     layer.View.Enabled = false;
                     continue;
@@ -194,7 +196,8 @@ internal sealed class UnityGunPortalRenderer
                 Vector3 clipNormal = passage.Exit.Frame.Normal;
                 float planeW = Vector3.Dot(clipNormal, passage.Exit.Frame.Position) - ExitClipOffsetUnity;
                 float camDist = Vector3.Dot(clipNormal, pos) - planeW;
-                if (camDist > -ClipCameraClearanceUnity + PortalViews.FrustumEpsilon)
+                // Unity RecursivePortalCamera.ConfigurePortalCamera (:1078-1081)
+                if (camDist > -ClipCameraClearanceUnity)
                     planeW += camDist + ClipCameraClearanceUnity;
                 layer.View.ClipPlane = new(clipNormal, -planeW);
                 bool childRendered = layer.Depth + 1 < poses.Count;
@@ -213,7 +216,7 @@ internal sealed class UnityGunPortalRenderer
         }
     }
 
-    /// <summary>Unity RenderPortalView (:1004-1007): hide entry aperture clones while coincident offscreen.</summary>
+    /// <summary>Unity RenderPortalView (:1003-1006): entry surface stays on unless apertures coincide; exit stays off.</summary>
     public void ApplyOffscreenCoincident(bool fullyCoincident)
     {
         foreach (var layer in layers)
@@ -274,20 +277,24 @@ internal sealed class UnityGunPortalRenderer
         views.Clear();
     }
 
+    // Unity RecursivePortalCamera.RenderPortalView (:943-960): each RT camera is the
+    // source pose mapped through entry→exit, then the chain continues from that virtual pose.
     private List<(Vector3 Pos, Quaternion Rot)> BuildCameraChain(PortalPassage passage, CameraState main, float aspect)
     {
         var list = new List<(Vector3, Quaternion)>(recursionDepth);
-        Vector3 pos = main.Position;
-        Quaternion rot = main.Rotation;
+        Vector3 currentPosition = main.Position;
+        Quaternion currentRotation = main.Rotation;
         var link = passage.Link;
-        for (int d = 0; d < recursionDepth; d++)
+        for (int depth = 0; depth < recursionDepth; depth++)
         {
-            list.Add((pos, rot));
-            if (d + 1 >= recursionDepth) break;
-            var probe = CameraAt(pos, rot, main);
-            if (!PortalViews.FrustumVisible(passage.Entry.Frame, probe, d + 1, aspect)) break;
-            pos = link.MapPoint(pos);
-            rot = link.MapRotation(rot);
+            Vector3 virtualPosition = link.MapPoint(currentPosition);
+            Quaternion virtualRotation = link.MapRotation(currentRotation);
+            list.Add((virtualPosition, virtualRotation));
+            if (depth + 1 >= recursionDepth) break;
+            var probe = CameraAt(virtualPosition, virtualRotation, main);
+            if (!PortalViews.FrustumVisible(passage.Entry.Frame, probe, depth + 1, aspect)) break;
+            currentPosition = virtualPosition;
+            currentRotation = virtualRotation;
         }
         return list;
     }

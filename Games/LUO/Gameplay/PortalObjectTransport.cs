@@ -96,7 +96,8 @@ public sealed class PortalObjectTransport
             BodyPose pose = physics.GetPose(body);
             Vector3 half = LocalHalfExtents(col, obj.Scale);
             Vector3 center = pose.Position + Vector3.Transform(col.Center * obj.Scale, pose.Rotation);
-            if (!TryFindGhostOccupancy(portals, center, half, out var passage)) continue;
+            Vector3 worldExtents = WorldAabbExtents(half, pose.Rotation);
+            if (!TryFindGhostOccupancy(portals, center, worldExtents, out var passage)) continue;
 
             clones.Add(new GhostClone(GhostCloneIdBase + obj.Id, new SceneObject
             {
@@ -118,7 +119,8 @@ public sealed class PortalObjectTransport
         return clones;
     }
 
-    private static bool TryFindGhostOccupancy(PortalNetwork portals, Vector3 center, Vector3 half,
+    // Unity Portal.FindPortalableObjectOccupancy (:4712-4781): world AABB vs 98% ghost hole.
+    private static bool TryFindGhostOccupancy(PortalNetwork portals, Vector3 center, Vector3 worldExtents,
         out PortalPassage best)
     {
         best = null!;
@@ -132,7 +134,7 @@ public sealed class PortalObjectTransport
 
             Vector3 normal = frame.Normal;
             float centerDistance = Vector3.Dot(offset, normal);
-            float normalExtent = Vector3.Dot(Vector3.Abs(normal), half);
+            float normalExtent = Vector3.Dot(Vector3.Abs(normal), worldExtents);
             float frontInset = GhostHoleFrontInsetHu * SourcePlayer.UnitPerHu;
             if (centerDistance < -GhostBackSideLimitHu * SourcePlayer.UnitPerHu ||
                 centerDistance - normalExtent > -frontInset ||
@@ -141,8 +143,8 @@ public sealed class PortalObjectTransport
 
             Vector3 right = Vector3.Transform(Vector3.UnitX, frame.Rotation);
             Vector3 up = Vector3.Transform(Vector3.UnitY, frame.Rotation);
-            float halfWidth = Vector3.Dot(Vector3.Abs(right), half);
-            float halfHeight = Vector3.Dot(Vector3.Abs(up), half);
+            float halfWidth = Vector3.Dot(Vector3.Abs(right), worldExtents);
+            float halfHeight = Vector3.Dot(Vector3.Abs(up), worldExtents);
             if (MathF.Abs(Vector3.Dot(offset, right)) > frame.HalfSize.X * GhostHoleHalfScale + halfWidth ||
                 MathF.Abs(Vector3.Dot(offset, up)) > frame.HalfSize.Y * GhostHoleHalfScale + halfHeight)
                 continue;
@@ -224,10 +226,17 @@ public sealed class PortalObjectTransport
             if (!found) return false;
         }
 
-        // Unity PortalableObject.cs:311-351: rotate linear velocity, apply gravity split, min exit speed.
+        // Unity PortalableObject.cs:311-351: gravity split only for dynamic gravity bodies.
         Vector3 velocity = physics.GetVelocity(body);
-        Vector3 postGravity = -Vector3.UnitY * GravityAccel * dt * (1f - nearestFraction);
-        Vector3 mappedVelocity = link.MapDirection(velocity - postGravity) + postGravity * 1.008f;
+        Vector3 mappedVelocity;
+        if (dynamicBody)
+        {
+            Vector3 postGravity = -Vector3.UnitY * GravityAccel * dt * (1f - nearestFraction);
+            mappedVelocity = link.MapDirection(velocity - postGravity) + postGravity * 1.008f;
+        }
+        else
+            mappedVelocity = link.MapDirection(velocity);
+
         Vector3 exitForward = chosen.Exit.Frame.Normal;
         if (exitForward.LengthSquared() > 1e-6f)
         {
@@ -289,6 +298,14 @@ public sealed class PortalObjectTransport
         ShapeKind.Sphere => new(col.Radius * scale.X, col.Radius * scale.Y, col.Radius * scale.Z),
         _ => col.HalfExtents * Vector3.Abs(scale)
     };
+
+    private static Vector3 WorldAabbExtents(Vector3 localHalf, Quaternion rotation)
+    {
+        Vector3 x = Vector3.Transform(new Vector3(localHalf.X, 0f, 0f), rotation);
+        Vector3 y = Vector3.Transform(new Vector3(0f, localHalf.Y, 0f), rotation);
+        Vector3 z = Vector3.Transform(new Vector3(0f, 0f, localHalf.Z), rotation);
+        return Vector3.Abs(x) + Vector3.Abs(y) + Vector3.Abs(z);
+    }
 }
 
 internal static class DictionaryKeepExtension

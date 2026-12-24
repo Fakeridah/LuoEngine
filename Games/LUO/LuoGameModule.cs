@@ -510,6 +510,8 @@ public sealed partial class LuoGameModule : IGameModule
             weaponLoadout?.Update(context, player, dt);
         }
         UpdateCamera(context);
+        if (player != null && !context.Paused && screen == Screen.Play)
+            weaponLoadout?.PresentViewModel(context);
         UpdateHud(context);
         PresentScreen(context);
         if (screen == Screen.Play && !context.Paused && weaponLoadout is { ActiveKind: WeaponKind.PortalGun })
@@ -1564,10 +1566,17 @@ public sealed partial class LuoGameModule : IGameModule
         bool aperturesReady = weaponLoadout?.PortalPlacement is { } pp
             ? pp.ArePortalRenderersReady
             : true;
-        if (weaponPortals?.WeaponGunPairReady() == true)
+        // Unity FindPortalableObjectOccupancy: any active pair, not gun-only.
+        if (player.Portals.Any)
             portalViews?.SyncGhostClones(portalObjectTransport, context.Bodies);
         else portalViews?.SyncGhostClones(null, context.Bodies);
-        portalViews?.Update(context.Camera, aperturesReady, BuildVfxScales());
+        long blueSeq = 0, orangeSeq = 0;
+        if (weaponLoadout?.PortalPlacement is { } place)
+        {
+            blueSeq = place.GetPlacementSequence(0);
+            orangeSeq = place.GetPlacementSequence(1);
+        }
+        portalViews?.Update(context.Camera, aperturesReady, BuildVfxScales(), blueSeq, orangeSeq);
     }
 
     // Unity Portal.UpdateAttachmentPose — passages must follow moving gun hosts every frame, not only on re-place.
