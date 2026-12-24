@@ -81,8 +81,7 @@ internal static class Program
                 else if (args[i] == "--verify" || args[i] == "--render-check" ||
                          args[i] == "--from-launcher" || args[i] == "--launcher" ||
                          args[i] == "--no-ring" || args[i] == "--shoot-portals" ||
-                         args[i] == "--walk-portal" || args[i] == "--portal-repro" ||
-                         args[i] == "--wall" || args[i] == "--record" || args[i] == "--replay") { }
+                         args[i] == "--walk-portal") { }
                 else if (args[i] == "--dump-proc") { if (++i >= args.Length) throw new ArgumentException("--dump-proc requires level id"); }
                 else if (args[i].EndsWith(".luoproject", StringComparison.OrdinalIgnoreCase)) project = args[i];
                 else throw new ArgumentException("Unknown argument: " + args[i]);
@@ -102,15 +101,6 @@ internal static class Program
                 if (project == null) throw new ArgumentException("--render-check requires --project");
                 RenderCheck.Run(ProjectFile.Open(project), level, new MemorySaves());
                 return 0;
-            }
-            if (args.Contains("--portal-repro"))
-            {
-                string? replayFile = null;
-                for (int i = 0; i < args.Length; i++)
-                    if (args[i] == "--replay" && i + 1 < args.Length)
-                        replayFile = args[++i];
-                return PortalRepro.Run(ProjectFile.Open(project), level,
-                    wallScenario: args.Contains("--wall"), replayFile: replayFile);
             }
             if (capturePath != null)
             {
@@ -151,18 +141,7 @@ internal static class Program
                 if (project == null) return 0;
             }
             PlayerWindow player;
-            TextWriter? inputLog = null;
-            if (args.Contains("--record") && project != null)
-            {
-                // Input capture for offline replay: one JSON line per fixed
-                // tick (inputs + camera eye), written next to the executable.
-                string dir = Path.Combine(AppContext.BaseDirectory, "Logs");
-                Directory.CreateDirectory(dir);
-                inputLog = new StreamWriter(Path.Combine(dir,
-                    "inputs-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".jsonl")) { AutoFlush = true };
-                Log("input recording started");
-            }
-            try { player = new PlayerWindow(ProjectFile.Open(project), level, inputLog: inputLog); }
+            try { player = new PlayerWindow(ProjectFile.Open(project), level); }
             catch (Exception ex) when (!fromLauncher)
             {
                 Log(ex.ToString());
@@ -170,7 +149,7 @@ internal static class Program
                 string? picked = Launcher.PickProject(project);
                 if (picked == null) return 1;
                 project = picked;
-                player = new PlayerWindow(ProjectFile.Open(project), level, inputLog: inputLog);
+                player = new PlayerWindow(ProjectFile.Open(project), level);
             }
             bool startupFailed;
             using (player)
@@ -178,13 +157,12 @@ internal static class Program
                 player.Run();
                 startupFailed = player.StartupFailed;
             }
-            inputLog?.Dispose();
             if (startupFailed && !fromLauncher)
             {
                 string? picked = Launcher.PickProject(project);
                 if (picked != null)
                 {
-                    using var retry = new PlayerWindow(ProjectFile.Open(picked), level, inputLog: inputLog);
+                    using var retry = new PlayerWindow(ProjectFile.Open(picked), level);
                     retry.Run();
                     return retry.StartupFailed ? 1 : 0;
                 }

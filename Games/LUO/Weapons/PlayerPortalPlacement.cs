@@ -101,12 +101,8 @@ public sealed class PlayerPortalPlacement
         Vector3 shotPosition = hit.Point;
         // Unity Portal.BeginPlacementProbe: entire validation chain probes uncarved authored walls.
         IHullQuery validationWorld = world is SourceBrushWorld sbw ? sbw.AsUncarvedQuery() : world;
-        // Unity Portal.CheckOverlap: the overlap query includes the OTHER portal's
-        // own trigger, so two apertures can never be placed overlapping (the
-        // desktop's portals have no colliders — pass the other frame instead).
-        PortalFrame? otherFrame = portalIndex == 0 ? orange : blue;
         if (!PortalPlacementValidation.TryAdjustAndValidate(validationWorld, ref frame, hit.Entity, PlacementMask,
-                shotPosition, otherFrame, out error))
+                shotPosition, out error))
             return false;
         if (portalIndex == 0)
         {
