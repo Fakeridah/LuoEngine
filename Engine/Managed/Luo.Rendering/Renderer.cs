@@ -599,38 +599,6 @@ public sealed partial class Renderer : IDisposable
             }
         };
     }
-    // Unity URP transparent sorting for portalWhite/portalBlack (Portal.cs:468-494):
-    // sortingOrder ascending, then distance to camera descending. Only the fringe
-    // slots are reordered; all other draws keep their authored order.
-    private static void SortPortalFringes(
-        List<(DrawData Draw, LightmapData? Lightmap, SurfaceEffectData? Surface, uint Id)> draws,
-        Dictionary<uint, int> sortOrders, Vector3 cameraPosition)
-    {
-        List<int>? slots = null;
-        for (int i = 0; i < draws.Count; i++)
-        {
-            if ((draws[i].Draw.Material.Flags & 1024u) != 0)
-                (slots ??= new List<int>()).Add(i);
-        }
-        if (slots is null || slots.Count < 2) return;
-        var originals = new (DrawData Draw, LightmapData? Lightmap, SurfaceEffectData? Surface, uint Id)[slots.Count];
-        var ordered = new (int SlotIndex, int Order, float Distance)[slots.Count];
-        for (int i = 0; i < slots.Count; i++)
-        {
-            int index = slots[i];
-            originals[i] = draws[index];
-            ordered[i] = (i,
-                sortOrders.TryGetValue(draws[index].Id, out int o) ? o : 0,
-                (draws[index].Draw.World.Translation - cameraPosition).LengthSquared());
-        }
-        Array.Sort(ordered, (a, b) =>
-        {
-            int cmp = a.Order.CompareTo(b.Order);
-            return cmp != 0 ? cmp : b.Distance.CompareTo(a.Distance);
-        });
-        for (int i = 0; i < slots.Count; i++)
-            draws[slots[i]] = originals[ordered[i].SlotIndex];
-    }
     private static SurfaceEffectData SurfaceData(SurfaceEffect effect)
     {
         Vector4 uv=effect.TextureScaleOffset ?? new Vector4(1,1,0,0);
@@ -718,7 +686,6 @@ public sealed partial class Renderer : IDisposable
             ? (float)width / height : null;
         FrameData frame = Frame(level, camera, size.Width, size.Height, target, projectionAspect, options?.OrthographicSize, clipPlane);
         var draws = new List<(DrawData Draw, LightmapData? Lightmap, SurfaceEffectData? Surface, uint Id)>();
-        var fringeSortOrders = new Dictionary<uint, int>();
         foreach (var obj in level.Objects)
         {
             if (!obj.Visible || string.IsNullOrWhiteSpace(obj.Mesh)) continue;
@@ -737,14 +704,7 @@ public sealed partial class Renderer : IDisposable
             }
             draws.Add((Draw(obj, contentRoot, options?.UnlitObjects?.Contains(obj.Id) == true,
                 options?.NonShadowCasters?.Contains(obj.Id) == true), lightmap, surface, obj.Id));
-            if (obj.Properties.TryGetValue("portalFringeSortOrder", out var sortOrderText) &&
-                int.TryParse(sortOrderText, out int sortOrder))
-                fringeSortOrders[obj.Id] = sortOrder;
         }
-        // Unity Portal.SetPortalEffectRenderOrder + URP transparent sorting:
-        // portalWhite/portalBlack are Transparent AlphaClip renderers sorted by
-        // sortingOrder ascending, then camera distance descending (far to near).
-        SortPortalFringes(draws, fringeSortOrders, camera.Position);
         if (options?.DebugLines is { Count: > 0 } debugLines)
             ColliderWireframe.AppendLines(debugLines, contentRoot, (name, root) =>
                 Mesh(new SceneObject { Mesh = name, Name = "collider-wire", Material = new LitMaterial() }, root), draws);
