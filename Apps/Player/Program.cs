@@ -14,6 +14,15 @@ internal static class Program
         public T? Read<T>(string key) => values.TryGetValue(key, out var json) ? JsonSerializer.Deserialize<T>(json, LuoJson.Options) : default;
         public void Write<T>(string key, T value) => values[key] = JsonSerializer.Serialize(value, LuoJson.Options);
     }
+
+    // NativeAOT compiles every game module into the executable; no runtime
+    // assembly loading or separate LUO.Game.dll is needed.
+    private static void RegisterModules()
+    {
+        ModuleLoader.Register("LUO.Game.LuoGameModule, LUO.Game", static () => new LUO.Game.LuoGameModule());
+        ModuleLoader.Register("LUO.Game.Test1DiagnosticModule, LUO.Game", static () => new LUO.Game.Test1DiagnosticModule());
+    }
+
     private static readonly object logLock = new();
     internal static void Log(string message)
     {
@@ -33,9 +42,24 @@ internal static class Program
             catch (UnauthorizedAccessException) { }
         }
     }
+
     [STAThread]
     public static int Main(string[] args)
     {
+        // Stamp every session with the running binary's build time, so a log
+        // can never be confused with an older executable's session.
+        string buildStamp = "unknown";
+        try
+        {
+            if (Environment.ProcessPath is { } exePath)
+                buildStamp = File.GetLastWriteTime(exePath).ToString("yyyy-MM-dd HH:mm:ss");
+        }
+        catch { /* diagnostics only */ }
+        Log($"LuoPlayer build {buildStamp} (pid {Environment.ProcessId})");
+
+        // Bind source-generated JSON metadata before anything reads a project file.
+        LuoJson.Options.TypeInfoResolver = LuoJsonContext.Default;
+        RegisterModules();
         bool verify = args.Contains("--verify");
         bool renderCheck = args.Contains("--render-check");
         int captureIndex = Array.IndexOf(args, "--capture");
@@ -71,14 +95,12 @@ internal static class Program
             if (renderCheck)
             {
                 if (project == null) throw new ArgumentException("--render-check requires --project");
-                ApplicationConfiguration.Initialize();
                 RenderCheck.Run(ProjectFile.Open(project), level, new MemorySaves());
                 return 0;
             }
             if (capturePath != null)
             {
                 if (project == null) throw new ArgumentException("--capture requires --project");
-                ApplicationConfiguration.Initialize();
                 RenderCheck.Capture(ProjectFile.Open(project), level, new MemorySaves(), capturePath,
                     weaponRing: !args.Contains("--no-ring"),
                     shootPortals: args.Contains("--shoot-portals"),
@@ -109,37 +131,44 @@ internal static class Program
                 string bundled = Path.Combine(AppContext.BaseDirectory, "Games", "LUO", "LUO.luoproject");
                 if (File.Exists(bundled)) project = bundled;
             }
-            ApplicationConfiguration.Initialize();
-            if (project == null) Application.Run(new LauncherForm());
-            else
+            if (project == null)
             {
-                PlayerForm player;
-                try { player = new PlayerForm(ProjectFile.Open(project), level); }
-                catch (Exception ex) when (!fromLauncher)
+                project = Launcher.PickProject(Launcher.DefaultProject());
+                if (project == null) return 0;
+            }
+            PlayerWindow player;
+            try { player = new PlayerWindow(ProjectFile.Open(project), level); }
+            catch (Exception ex) when (!fromLauncher)
+            {
+                Log(ex.ToString());
+                Win32.ShowError(IntPtr.Zero, ex.Message);
+                string? picked = Launcher.PickProject(project);
+                if (picked == null) return 1;
+                project = picked;
+                player = new PlayerWindow(ProjectFile.Open(project), level);
+            }
+            bool startupFailed;
+            using (player)
+            {
+                player.Run();
+                startupFailed = player.StartupFailed;
+            }
+            if (startupFailed && !fromLauncher)
+            {
+                string? picked = Launcher.PickProject(project);
+                if (picked != null)
                 {
-                    Log(ex.ToString());
-                    MessageBox.Show(ex.Message, "LuoEngine", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    Application.Run(new LauncherForm(project));
-                    return 1;
-                }
-                bool startupFailed;
-                using (player)
-                {
-                    Application.Run(player);
-                    startupFailed = player.StartupFailed;
-                }
-                if (startupFailed)
-                {
-                    if (!fromLauncher) Application.Run(new LauncherForm(project));
-                    return 1;
+                    using var retry = new PlayerWindow(ProjectFile.Open(picked), level);
+                    retry.Run();
+                    return retry.StartupFailed ? 1 : 0;
                 }
             }
-            return 0;
+            return startupFailed ? 1 : 0;
         }
         catch (Exception ex)
         {
             Log(ex.ToString());
-            if (!verify && !renderCheck) MessageBox.Show(ex.Message, "LuoEngine", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!verify && !renderCheck) Win32.ShowError(IntPtr.Zero, ex.Message);
             else Console.Error.WriteLine(ex);
             return 1;
         }
