@@ -7,7 +7,7 @@ public sealed class ProjectFile
     public string Path { get; }
     public string Root => System.IO.Path.GetDirectoryName(Path)!;
     public ProjectData Data { get; }
-    private Type? moduleType;
+    private Func<IGameModule>? moduleFactory;
     private ProjectFile(string path, ProjectData data) { Path = path; Data = data; }
     public static ProjectFile OpenFromData(string projectRoot, ProjectData data)
     {
@@ -66,5 +66,6 @@ public sealed class ProjectFile
         }
         return level;
     }
-    public Type LoadModule() => moduleType ??= ModuleLoader.Load(Data.ModuleType, Root);
+    public Func<IGameModule> LoadModule() =>
+        moduleFactory ??= ModuleLoader.Resolve(Data.ModuleType);
 }

@@ -1,57 +1,67 @@
-using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace LuoPlayer;
 
-internal sealed class LauncherForm : Form
+// Native file picker for the optional --launcher flow. No WinForms dependency.
+internal static class Launcher
 {
-    private readonly TextBox path = new() { Dock = DockStyle.Fill };
-    public LauncherForm(string? initialProject = null)
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct OpenFileName
     {
-        Text = "LuoEngine 项目启动器";
-        ClientSize = new Size(640, 145);
-        MinimumSize = new Size(500, 170);
-        StartPosition = FormStartPosition.CenterScreen;
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(14), ColumnCount = 3, RowCount = 3 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        layout.Controls.Add(new Label { Text = "选择独立项目文件", AutoSize = true }, 0, 0);
-        layout.Controls.Add(path, 0, 1);
-        var browse = new Button { Text = "浏览…", AutoSize = true };
-        browse.Click += (_, _) =>
+        public uint LStructSize;
+        public IntPtr HwndOwner;
+        public IntPtr HInstance;
+        public string? LpstrFilter;
+        public string? LpstrFile;
+        public uint NMaxFile;
+        public string? LpstrFileTitle;
+        public uint NMaxFileTitle;
+        public string? LpstrInitialDir;
+        public string? LpstrTitle;
+        public uint Flags;
+        public ushort NFileOffset;
+        public ushort NFileExtension;
+        public string? LpstrDefExt;
+        public IntPtr LCustData;
+        public IntPtr LpfnHook;
+        public string? LpTemplateName;
+    }
+
+    [DllImport("comdlg32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetOpenFileNameW(ref OpenFileName ofn);
+
+    public static string? PickProject(string? initialProject = null)
+    {
+        var buffer = new char[1024];
+        if (!string.IsNullOrEmpty(initialProject))
+            initialProject.CopyTo(0, buffer, 0, Math.Min(initialProject.Length, buffer.Length - 1));
+        var ofn = new OpenFileName
         {
-            using var dialog = new OpenFileDialog { Filter = "LuoEngine 项目 (*.luoproject)|*.luoproject|所有文件 (*.*)|*.*" };
-            if (dialog.ShowDialog(this) == DialogResult.OK) path.Text = dialog.FileName;
+            LStructSize = (uint)Marshal.SizeOf<OpenFileName>(),
+            LpstrFilter = "LuoEngine 项目 (*.luoproject)\0*.luoproject\0所有文件 (*.*)\0*.*\0\0",
+            LpstrFile = new string(buffer),
+            NMaxFile = (uint)buffer.Length,
+            LpstrTitle = "选择独立项目文件",
+            Flags = 0x00000800 | 0x00000004 | 0x00001000 // OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR
         };
-        layout.Controls.Add(browse, 1, 1);
-        var run = new Button { Text = "运行游戏", AutoSize = true };
-        run.Click += (_, _) =>
-        {
-            try
-            {
-                string project = Path.GetFullPath(path.Text.Trim());
-                if (!File.Exists(project)) throw new FileNotFoundException("项目文件不存在。", project);
-                var start = new ProcessStartInfo { FileName = Environment.ProcessPath!, UseShellExecute = false };
-                if (string.Equals(Path.GetFileNameWithoutExtension(start.FileName), "dotnet", StringComparison.OrdinalIgnoreCase))
-                    start.ArgumentList.Add(typeof(LauncherForm).Assembly.Location);
-                start.ArgumentList.Add("--from-launcher");
-                start.ArgumentList.Add("--project"); start.ArgumentList.Add(project);
-                Process.Start(start);
-            }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); }
-        };
-        layout.Controls.Add(run, 2, 1);
-        Controls.Add(layout);
-        AcceptButton = run;
+        if (!GetOpenFileNameW(ref ofn)) return null;
+        string path = ofn.LpstrFile ?? "";
+        int nul = path.IndexOf('\0');
+        return nul >= 0 ? path[..nul] : path;
+    }
+
+    public static string? DefaultProject()
+    {
         foreach (string candidate in new[]
         {
             Path.Combine(AppContext.BaseDirectory, "Games", "LUO", "LUO.luoproject"),
             Path.Combine(AppContext.BaseDirectory, "..", "..", "Games", "LUO", "LUO.luoproject")
         })
         {
-            string defaultProject = Path.GetFullPath(candidate);
-            if (File.Exists(defaultProject)) { path.Text = defaultProject; break; }
+            string full = Path.GetFullPath(candidate);
+            if (File.Exists(full)) return full;
         }
-        if (initialProject != null) path.Text = initialProject;
+        return null;
     }
 }

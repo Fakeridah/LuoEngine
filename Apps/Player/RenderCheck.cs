@@ -5,13 +5,9 @@ using Luo.Runtime;
 namespace LuoPlayer;
 
 // A hidden window exercises the same renderer path as the player without showing a game window.
-internal sealed class RenderCheckWindow : NativeWindow, IDisposable
+internal sealed class RenderCheckWindow : Win32Window, IDisposable
 {
-    public RenderCheckWindow() => CreateHandle(new CreateParams
-    {
-        Caption = "LuoEngine render check", Width = 640, Height = 480, Style = 0x00CF0000
-    });
-    public void Dispose() => DestroyHandle();
+    public RenderCheckWindow() : base("LuoEngine render check", 640, 480, visible: false) { }
 }
 internal static class RenderCheck
 {

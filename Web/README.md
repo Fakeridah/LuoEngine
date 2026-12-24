@@ -12,6 +12,7 @@ From repo root:
 cd Web
 npm install
 copy node_modules\three\build\three.module.js vendor\three.module.js
+copy node_modules\three\build\three.core.js vendor\three.core.js
 ```
 
 On Unix:

@@ -50,7 +50,7 @@ public sealed class PortalObjectTransport
         foreach (var obj in objects)
         {
             var col = obj.Collider;
-            if (col is null || col.Sensor || col.Motion != MotionKind.Dynamic ||
+            if (col is null || col.Sensor || col.Motion is not (MotionKind.Dynamic or MotionKind.Kinematic) ||
                 !entityToBody.TryGetValue(obj.Id, out uint body))
                 continue;
             live.Add(body);
@@ -58,13 +58,16 @@ public sealed class PortalObjectTransport
             Vector3 half = LocalHalfExtents(col, obj.Scale);
             Vector3 center = pose.Position + Vector3.Transform(col.Center * obj.Scale, pose.Rotation);
 
+            if (col.Motion == MotionKind.Dynamic)
+                ResolveObjectSpaceCollision(physics, portals, solidWorld, body, obj.Id, center, half, dt);
+
             if (previous.TryGetValue(body, out var prevPose))
             {
                 Vector3 prevCenter = prevPose.Position +
                     Vector3.Transform(col.Center * obj.Scale, prevPose.Rotation);
                 Vector3 prevHalf = LocalHalfExtents(col, obj.Scale);
                 if (TryTransport(physics, portals, solidWorld, body, prevCenter, center,
-                        Vector3.Max(prevHalf, half), pose, dt))
+                        Vector3.Max(prevHalf, half), pose, dt, col.Motion == MotionKind.Dynamic))
                     pose = physics.GetPose(body);
             }
             previous[body] = pose;
@@ -87,7 +90,7 @@ public sealed class PortalObjectTransport
         foreach (var obj in objects)
         {
             var col = obj.Collider;
-            if (col is null || col.Sensor || col.Motion != MotionKind.Dynamic ||
+            if (col is null || col.Sensor || col.Motion is not (MotionKind.Dynamic or MotionKind.Kinematic) ||
                 !entityToBody.TryGetValue(obj.Id, out uint body))
                 continue;
             BodyPose pose = physics.GetPose(body);
@@ -103,8 +106,13 @@ public sealed class PortalObjectTransport
                 Rotation = passage.Link.MapRotation(pose.Rotation),
                 Scale = obj.Scale,
                 Mesh = obj.Mesh,
+                Proc = obj.Proc,
                 Visible = true,
-                Material = obj.Material
+                Material = obj.Material,
+                Role = obj.Role,
+                Layer = obj.Layer,
+                Tag = obj.Tag,
+                Properties = new Dictionary<string, string>(obj.Properties)
             }));
         }
         return clones;
@@ -148,7 +156,7 @@ public sealed class PortalObjectTransport
     }
 
     private bool TryTransport(IPhysicsWorld physics, PortalNetwork portals, IHullQuery solidWorld,
-        uint body, Vector3 prevCenter, Vector3 currCenter, Vector3 half, BodyPose pose, float dt)
+        uint body, Vector3 prevCenter, Vector3 currCenter, Vector3 half, BodyPose pose, float dt, bool dynamicBody)
     {
         float nearestFraction = float.PositiveInfinity;
         PortalPassage? chosen = null;
@@ -199,13 +207,13 @@ public sealed class PortalObjectTransport
 
         // Exit pose recovery: push outward along the exit normal in 1-HU steps (Unity TryPushPortalableObjectOutOfExit).
         Vector3 exitNormal = Vector3.Normalize(chosen.Exit.Frame.Normal);
-        if (!ExitClear(solidWorld, chosen, transformedCenter, exitHalf))
+        if (!ExitClear(solidWorld, chosen, transformedCenter, exitHalf, transformedRot))
         {
             bool found = false;
             for (int hu = 1; hu <= 100; hu++)
             {
                 Vector3 candidate = transformedCenter + exitNormal * (hu * SourcePlayer.UnitPerHu);
-                if (ExitClear(solidWorld, chosen, candidate, exitHalf))
+                if (ExitClear(solidWorld, chosen, candidate, exitHalf, transformedRot))
                 {
                     transformedCenter = candidate;
                     transformedPos += exitNormal * (hu * SourcePlayer.UnitPerHu);
@@ -232,14 +240,36 @@ public sealed class PortalObjectTransport
         }
 
         physics.SetPose(body, transformedPos, transformedRot);
-        physics.SetVelocity(body, mappedVelocity);
+        if (dynamicBody) physics.SetVelocity(body, mappedVelocity);
         recentExit[body] = chosen.Exit.Id;
         return true;
     }
 
-    private static bool ExitClear(IHullQuery world, PortalPassage passage, Vector3 center, Vector3 half)
+    private void ResolveObjectSpaceCollision(IPhysicsWorld physics, PortalNetwork portals, IHullQuery solidWorld,
+        uint body, uint entity, Vector3 center, Vector3 half, float dt)
     {
-        return !world.OverlapBox(center, half, Quaternion.Identity, uint.MaxValue)
+        if (dt <= 0f) return;
+        Vector3 velocity = physics.GetVelocity(body);
+        Vector3 gravityDisplacement = -Vector3.UnitY * GravityAccel * (0.5f * dt * dt);
+        Vector3 predictedDelta = velocity * dt + gravityDisplacement;
+        uint recentId = recentExit.GetValueOrDefault(body);
+        if (portals.TraceObjectSpace(solidWorld, center, half, predictedDelta, entity, recentId) is not { } remoteHit)
+            return;
+        float distance = predictedDelta.Length();
+        if (remoteHit.Fraction * distance >= distance || Vector3.Dot(predictedDelta, remoteHit.Normal) >= 0f)
+            return;
+        Vector3 direction = predictedDelta / distance;
+        float beforeContact = MathF.Max(0f, remoteHit.Fraction * distance - 0.0015f);
+        Vector3 stepToContact = direction * beforeContact;
+        Vector3 remaining = predictedDelta - stepToContact;
+        Vector3 slideRemainder = remaining - Vector3.Dot(remaining, remoteHit.Normal) * remoteHit.Normal;
+        Vector3 resolvedDisplacement = stepToContact + slideRemainder;
+        physics.SetVelocity(body, (resolvedDisplacement - gravityDisplacement) / dt);
+    }
+
+    private static bool ExitClear(IHullQuery world, PortalPassage passage, Vector3 center, Vector3 half, Quaternion rotation)
+    {
+        return !world.OverlapBox(center, half, rotation, uint.MaxValue)
             .Any(h => h.Entity != passage.Exit.SurfaceId && h.Penetration > 0.0015f &&
                 passage.Exit.Frame.SignedDistance(h.Point) >= -0.002f);
     }

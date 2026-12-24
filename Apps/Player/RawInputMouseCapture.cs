@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Luo.Engine;
@@ -8,11 +7,8 @@ namespace LuoPlayer;
 // Reads raw mouse counts via WM_INPUT instead of cursor screen position.
 // Unity's Input.GetAxisRaw("Mouse X") on Windows uses the same raw-count unit,
 // which is what ProjectData.MouseRadiansPerPixel (0.1 deg per count) is calibrated for.
-// Cursor.Position-based capture is polluted by the OS pointer-acceleration curve
-// and DPI scaling, which is why it feels inconsistent.
 internal sealed class RawInputMouseCapture : IPlayerMouseCapture
 {
-    private const int WmInput = 0x00FF;
     private const uint RidInput = 0x10000003;
     private const int RimTypeMouse = 0;
     private const ushort HidGeneric = 0x01;
@@ -24,7 +20,7 @@ internal sealed class RawInputMouseCapture : IPlayerMouseCapture
     private readonly object gate = new();
     private int deltaX, deltaY;
     private bool registered;
-    private Control? target;
+    private Win32Window? target;
     private DesktopMouseCapture? fallback;
     private bool loggedFirst;
 
@@ -32,7 +28,7 @@ internal sealed class RawInputMouseCapture : IPlayerMouseCapture
 
     public RawInputMouseCapture(ProjectData project) => this.project = project;
 
-    public void Begin(Control viewport)
+    public void Begin(Win32Window viewport)
     {
         if (registered || fallback is not null) return;
         var device = new RAWINPUTDEVICE
@@ -42,7 +38,6 @@ internal sealed class RawInputMouseCapture : IPlayerMouseCapture
         };
         if (!RegisterRawInputDevices(new[] { device }, 1, Marshal.SizeOf<RAWINPUTDEVICE>()))
         {
-            // Raw input unavailable: fall back to the cursor-recenter capture.
             fallback = new DesktopMouseCapture(project);
             fallback.Begin(viewport);
             return;
@@ -50,37 +45,46 @@ internal sealed class RawInputMouseCapture : IPlayerMouseCapture
         lock (gate) { deltaX = 0; deltaY = 0; }
         target = viewport;
         registered = true;
-        Cursor.Hide();
+        viewport.CursorHidden = true;
+        Win32.HideCursor();
         Pin(viewport);
     }
 
-    private static Point Center(Control viewport) =>
-        viewport.PointToScreen(new Point(viewport.ClientSize.Width / 2, viewport.ClientSize.Height / 2));
+    private static Win32.Point Center(Win32Window viewport)
+    {
+        var (w, h) = viewport.ClientSize;
+        var (sx, sy) = viewport.ClientToScreen(w / 2, h / 2);
+        return new Win32.Point(sx, sy);
+    }
 
     // Raw input does not need the OS cursor, but the hidden cursor still follows
     // the mouse and can wander onto the desktop, where Windows shows it again.
     // Clip it to the viewport and pin it at the center every frame.
-    private static void Pin(Control viewport)
+    private static void Pin(Win32Window viewport)
     {
         try
         {
-            if (viewport.IsDisposed || !viewport.IsHandleCreated) return;
-            Rectangle rect = viewport.RectangleToScreen(viewport.ClientRectangle);
-            if (rect.Width > 0 && rect.Height > 0) Cursor.Clip = rect;
-            Cursor.Position = Center(viewport);
+            if (!Win32.IsWindow(viewport.Handle)) return;
+            var (w, h) = viewport.ClientSize;
+            if (w <= 0 || h <= 0) return;
+            var p1 = viewport.ClientToScreen(0, 0);
+            var rect = new Win32.Rect { Left = p1.X, Top = p1.Y, Right = p1.X + w, Bottom = p1.Y + h };
+            Win32.ClipCursor(ref rect);
+            var center = Center(viewport);
+            Win32.SetCursorPos(center.X, center.Y);
         }
         catch { }
     }
 
-    public void OnRawInput(Message message)
+    public void OnRawInput(IntPtr lParam)
     {
         uint size = 0;
-        GetRawInputData(message.LParam, RidInput, IntPtr.Zero, ref size, (uint)Marshal.SizeOf<RAWINPUTHEADER>());
+        GetRawInputData(lParam, RidInput, IntPtr.Zero, ref size, (uint)Marshal.SizeOf<RAWINPUTHEADER>());
         if (size == 0 || size > 1024) return;
         var buffer = Marshal.AllocHGlobal((int)size);
         try
         {
-            uint got = GetRawInputData(message.LParam, RidInput, buffer, ref size, (uint)Marshal.SizeOf<RAWINPUTHEADER>());
+            uint got = GetRawInputData(lParam, RidInput, buffer, ref size, (uint)Marshal.SizeOf<RAWINPUTHEADER>());
             if (got != size) return;
             var raw = Marshal.PtrToStructure<RAWINPUT>(buffer);
             if (raw.Header.DwType != RimTypeMouse) return;
@@ -94,7 +98,7 @@ internal sealed class RawInputMouseCapture : IPlayerMouseCapture
         finally { Marshal.FreeHGlobal(buffer); }
     }
 
-    public Vector2 Read(Control viewport)
+    public Vector2 Read(Win32Window viewport)
     {
         if (fallback is not null) return fallback.Read(viewport);
         int dx, dy;
@@ -115,12 +119,15 @@ internal sealed class RawInputMouseCapture : IPlayerMouseCapture
         RegisterRawInputDevices(new[] { device }, 1, Marshal.SizeOf<RAWINPUTDEVICE>());
         lock (gate) { deltaX = 0; deltaY = 0; }
         registered = false;
-        try { Cursor.Clip = SystemInformation.VirtualScreen; } catch { }
-        Cursor.Show();
-        // Recenter the (now visible) cursor so the menu is usable.
-        if (target is { IsDisposed: false } viewport)
+        if (target is { IsDisposed: false } viewport) viewport.CursorHidden = false;
+        // Release the clip entirely (null rect) rather than constraining to the
+        // virtual screen, so the cursor can move freely over the Start menu / desktop.
+        try { Win32.ClipCursor(IntPtr.Zero); }
+        catch { }
+        Win32.ShowCursorNow();
+        if (target is { IsDisposed: false } viewport2)
         {
-            try { Cursor.Position = Center(viewport); }
+            try { var center = Center(viewport2); Win32.SetCursorPos(center.X, center.Y); }
             catch { }
         }
         target = null;

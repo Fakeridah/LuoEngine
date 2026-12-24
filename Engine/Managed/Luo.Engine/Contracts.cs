@@ -94,8 +94,13 @@ public sealed class ColliderSpec
     public Vector3[]? MeshVertices { get; set; }
     public uint[]? MeshIndices { get; set; }
 }
-public readonly record struct PhysicsHit(uint Body, uint Entity, float Fraction,
-    float Penetration, Vector3 Normal, Vector3 Point);
+public readonly record struct PhysicsHit(
+    uint Body,
+    uint Entity,
+    float Fraction,
+    float Penetration,
+    Vector3 Normal,
+    Vector3 Point);
 public readonly record struct BodyPose(Vector3 Position, Quaternion Rotation);
 // Solid hull queries. Both the Jolt world and the Source brush world implement
 // this, so portal hull checks use whichever collision source D33 assigns.

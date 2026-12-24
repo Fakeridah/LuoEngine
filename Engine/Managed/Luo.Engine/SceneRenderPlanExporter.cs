@@ -34,18 +34,35 @@ public static class SceneRenderPlanExporter
         foreach (var hud in context.HudLines)
             dto.Hud.ScreenTexts.Add(new ScreenTextDto { Text = hud, Rect = new[] { 16f, 48f + dto.Hud.ScreenTexts.Count * 20f, 600f, 24f }, FontSize = 14f });
 
-        dto.Views.Add(new RenderViewDto { IsMain = true, Camera = dto.Camera!, ClipPlane = V(plan.MainClipPlane) });
+        foreach (var target in plan.Targets)
+            dto.Targets.Add(new RenderTargetDto { Name = target.Name, Width = target.Width, Height = target.Height });
+
+        var mainView = new RenderViewDto { IsMain = true, Camera = dto.Camera!, ClipPlane = V(plan.MainClipPlane) };
+        AppendDrawables(mainView.Drawables, dto, level, plan.Main.HiddenObjects, resolveProcMesh);
+        dto.Views.Add(mainView);
+        dto.Drawables.AddRange(mainView.Drawables);
         foreach (var view in plan.Views)
-            dto.Views.Add(new RenderViewDto
+        {
+            var viewDto = new RenderViewDto
             {
                 Target = view.Target,
                 Camera = ToCamera(view.Camera),
-                ClipPlane = V(view.ClipPlane)
-            });
+                ClipPlane = V(view.ClipPlane),
+                Enabled = view.Enabled,
+                SnapshotTarget = view.SnapshotTarget
+            };
+            AppendDrawables(viewDto.Drawables, dto, view.Level ?? level, view.Features.HiddenObjects, resolveProcMesh);
+            dto.Views.Add(viewDto);
+        }
+        return dto;
+    }
 
+    private static void AppendDrawables(List<DrawableDto> drawables, SceneRenderPlanDto dto, LevelData level,
+        HashSet<uint> hidden, Func<SceneObject, ProcMeshBufferDto?>? resolveProcMesh)
+    {
         foreach (var obj in level.Objects)
         {
-            if (!obj.Visible || plan.Main.HiddenObjects.Contains(obj.Id)) continue;
+            if (!obj.Visible || hidden.Contains(obj.Id)) continue;
             string meshKey;
             if (resolveProcMesh is not null && resolveProcMesh(obj) is { } buffer)
             {
@@ -55,14 +72,13 @@ public static class SceneRenderPlanExporter
             else
                 meshKey = "legacy:" + obj.Mesh.ToLowerInvariant();
 
-            string matKey = "mat:" + obj.Id;
-            dto.Materials.TryAdd(matKey, ToMaterial(obj.Material));
+            string matKey = "mat:" + obj.Id + ":" + (obj.Material.BaseTexture ?? "");
+            dto.Materials.TryAdd(matKey, ToMaterial(obj));
             Matrix4x4 world = Matrix4x4.CreateScale(obj.Scale) *
                 Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(obj.Rotation)) *
                 Matrix4x4.CreateTranslation(obj.Position);
-            dto.Drawables.Add(new DrawableDto { ObjectId = obj.Id, MeshKey = meshKey, MaterialKey = matKey, WorldMatrix = M(world) });
+            drawables.Add(new DrawableDto { ObjectId = obj.Id, MeshKey = meshKey, MaterialKey = matKey, WorldMatrix = M(world) });
         }
-        return dto;
     }
 
     public static string ExportJson(GameContext context, Func<SceneObject, ProcMeshBufferDto?>? resolveProcMesh = null) =>
@@ -75,11 +91,21 @@ public static class SceneRenderPlanExporter
         VerticalFov = c.VerticalFov, Near = c.Near, Far = c.Far
     };
 
-    private static LitMaterialDto ToMaterial(LitMaterial m) => new()
+    private static LitMaterialDto ToMaterial(SceneObject obj)
     {
-        BaseColor = new[] { m.BaseColor.X, m.BaseColor.Y, m.BaseColor.Z, m.BaseColor.W },
-        Metallic = m.Metallic, Smoothness = m.Smoothness, DoubleSided = m.DoubleSided
-    };
+        var m = obj.Material;
+        bool screen = obj.Properties.TryGetValue("baseTextureProjection", out string? projection) &&
+            string.Equals(projection, "screen", StringComparison.OrdinalIgnoreCase);
+        return new()
+        {
+            BaseColor = new[] { m.BaseColor.X, m.BaseColor.Y, m.BaseColor.Z, m.BaseColor.W },
+            Metallic = m.Metallic, Smoothness = m.Smoothness, DoubleSided = m.DoubleSided,
+            BaseTexture = m.BaseTexture ?? "", ScreenProjection = screen,
+            Emission = V(m.Emission), AlphaClip = m.AlphaClip, AlphaCutoff = m.AlphaCutoff,
+            Transparent = m.Transparent,
+            PortalFringe = obj.Properties.ContainsKey("portalFringe")
+        };
+    }
 
     private static float[] V(Vector3 v) => new[] { v.X, v.Y, v.Z };
     private static float[] V(Vector4 v) => new[] { v.X, v.Y, v.Z, v.W };

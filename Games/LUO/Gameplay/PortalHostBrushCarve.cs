@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Luo.Engine;
 using LUO.Game.Movement;
 
@@ -19,7 +19,8 @@ internal static class PortalHostBrushCarve
     private const float SourcePlayerHalfHeightHu = 36f;
     private const float SourcePlayerHalfDepthHu = 16f;
     private const float HorizontalThroughThreshold = 0.7f; // Unity Portal.cs:2560-2569: Mathf.Abs(normal.y) > 0.7f
-    private const float FrontPlaneMargin = 0.15f;
+    private const float HostBackMarginWorld = 0.06f; // Unity Portal.cs:1941-1942 requiredRecessWorld + 0.06f
+
     private const float PolyBoundRadius = 5000f;
     private const float PlaneEps = 1e-5f;
     private const float MinPolyVolume = 1e-7f;
@@ -39,18 +40,62 @@ internal static class PortalHostBrushCarve
     /// Carve one or more portal openings out of a host entity's static <see cref="SourceBrush"/> list.
     /// Returns the replacement brush list if at least one brush was carved, or an empty list if none intersected.
     /// </summary>
-    public static List<SourceBrush> CarveBrushes(IReadOnlyList<SourceBrush> originals, IReadOnlyList<PortalFrame> openings)
-    {
-        if (originals.Count == 0 || openings.Count == 0) return [];
+    public static List<SourceBrush> CarveBrushes(IReadOnlyList<SourceBrush> originals, IReadOnlyList<PortalCarveOpening> openings) =>
+        TryCarveBrushes(originals, openings, host: null, out var carved, out _) ? carved : [];
 
-        var holePlaneSets = new List<SourcePlane[]>(openings.Count);
-        foreach (var frame in openings)
-            holePlaneSets.Add(BuildHolePlanes(frame));
+    /// <summary>
+    /// Carve portal openings out of static brushes. Returns false when no brush
+    /// intersected a hole, so the caller can keep the authored collision.
+    /// An empty <paramref name="carved"/> with a true result means the hole
+    /// consumed the whole host.
+    /// </summary>
+    public static bool TryCarveBrushes(IReadOnlyList<SourceBrush> originals, IReadOnlyList<PortalCarveOpening> openings,
+        in PortalCarveHostContext? host, out List<SourceBrush> carved, out List<PortalCarvedHost> carvedHosts)
+    {
+        carved = [];
+        carvedHosts = [];
+        if (originals.Count == 0 || openings.Count == 0) return false;
+
+        uint hostEntity = originals[0].Entity;
+        var hostOpenings = openings.Where(o => o.HostEntityId == hostEntity).ToList();
+        if (hostOpenings.Count == 0) return false;
+
+        if (host is { } ctx && ctx.EntityId == hostEntity)
+        {
+            Vector3 boxMin = ctx.ColliderLocalCenter - ctx.ColliderLocalHalfExtents;
+            Vector3 boxMax = ctx.ColliderLocalCenter + ctx.ColliderLocalHalfExtents;
+            bool axisHoles = hostOpenings.TrueForAll(o =>
+                PortalHostBoxCarve.TryGetPortalHoleBounds(o.Frame, ctx.Position, ctx.Rotation, ctx.Scale,
+                    boxMin, boxMax, out _));
+            if (axisHoles && ctx.Kind == ShapeKind.Box &&
+                PortalHostBoxCarve.TryCarve(ctx, hostOpenings, out carved, out carvedHosts))
+                return true;
+            if (axisHoles && ctx.Kind == ShapeKind.Mesh &&
+                PortalHostMeshCarve.TryCarve(ctx, hostOpenings, out carved, out carvedHosts))
+                return true;
+            if (ctx.Kind != ShapeKind.Box &&
+                PortalHostWorldCarve.TryCarve(ctx, hostOpenings, out carved, out carvedHosts))
+                return true;
+        }
+
+        return TryCarveWorldBrushes(originals, hostOpenings, out carved, out carvedHosts);
+    }
+
+    private static bool TryCarveWorldBrushes(IReadOnlyList<SourceBrush> originals, List<PortalCarveOpening> hostOpenings,
+        out List<SourceBrush> carved, out List<PortalCarvedHost> carvedHosts)
+    {
+        carved = [];
+        carvedHosts = [];
+        if (originals.Count == 0 || hostOpenings.Count == 0) return false;
+
+        var holePlaneSets = new List<SourcePlane[]>(hostOpenings.Count);
+        foreach (var opening in hostOpenings)
+            holePlaneSets.Add(BuildHolePlanes(opening.Frame));
 
         bool carvedAny = false;
-        var results = new List<SourceBrush>(originals.Count + openings.Count * 6);
+        var results = new List<SourceBrush>(originals.Count + hostOpenings.Count * 8);
 
-        foreach (var brush in originals)
+        foreach (var brush in ThickenBrushes(originals, hostOpenings))
         {
             if (brush.Planes.Length < 4)
             {
@@ -60,9 +105,9 @@ internal static class PortalHostBrushCarve
 
             // Quick reject: if none of the hole centers/corners can possibly overlap this brush, keep as-is.
             bool maybeHits = false;
-            for (int i = 0; i < openings.Count; i++)
+            for (int i = 0; i < hostOpenings.Count; i++)
             {
-                if (MayOverlapPortal(brush, openings[i]))
+                if (MayOverlapPortal(brush, hostOpenings[i].Frame))
                 {
                     maybeHits = true;
                     break;
@@ -119,7 +164,119 @@ internal static class PortalHostBrushCarve
             }
         }
 
-        return carvedAny ? results : [];
+        if (!carvedAny) return false;
+
+        uint hostEntity = originals[0].Entity;
+        foreach (var opening in hostOpenings)
+            carvedHosts.Add(new PortalCarvedHost(opening.PortalId, hostEntity, opening.Frame));
+
+        carved = results;
+        return true;
+    }
+
+    internal static float RecessDepthWorld(PortalFrame frame)
+    {
+        var n = frame.Normal;
+        if (n.LengthSquared() < 1e-12f) n = Vector3.Transform(Vector3.UnitZ, frame.Rotation);
+        n = Vector3.Normalize(n);
+        float sinkHu = MathF.Abs(n.X) * SourcePlayerHalfWidthHu +
+            MathF.Abs(n.Y) * SourcePlayerHalfHeightHu +
+            MathF.Abs(n.Z) * SourcePlayerHalfDepthHu;
+        float recessHu = sinkHu + SourcePortalHalfDepthHu + SourcePortalBumpForgivenessHu;
+        return recessHu * SourcePlayer.UnitPerHu;
+    }
+
+    private static IEnumerable<SourceBrush> ThickenBrushes(IReadOnlyList<SourceBrush> originals,
+        IReadOnlyList<PortalCarveOpening> openings)
+    {
+        foreach (var brush in originals)
+            yield return ThickenBrushForOpenings(brush, openings);
+    }
+
+    /// <summary>Unity Portal.cs:1941-1968 thicken Box hosts along the recess axis.</summary>
+    private static SourceBrush ThickenBrushForOpenings(SourceBrush brush, IReadOnlyList<PortalCarveOpening> openings)
+    {
+        var planes = brush.Planes;
+        float maxDeficit = 0f;
+        int backPlaneIndex = -1;
+        foreach (var opening in openings)
+        {
+            var frame = opening.Frame;
+            if (MathF.Abs(frame.Normal.Y) > HorizontalThroughThreshold) continue;
+            Vector3 normal = frame.Normal.LengthSquared() < 1e-12f
+                ? Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, frame.Rotation))
+                : Vector3.Normalize(frame.Normal);
+            Vector3 intoWall = -normal;
+            float required = RecessDepthWorld(frame) + HostBackMarginWorld;
+            float current = MeasureBrushDepthAlong(planes, frame.Position, intoWall);
+            float deficit = required - current;
+            if (deficit <= PlaneEps) continue;
+            int best = -1;
+            float bestDot = 0.45f;
+            for (int i = 0; i < planes.Length; i++)
+            {
+                float d = Vector3.Dot(planes[i].Normal, intoWall);
+                if (d > bestDot) { bestDot = d; best = i; }
+            }
+            if (best < 0) continue;
+            if (deficit > maxDeficit)
+            {
+                maxDeficit = deficit;
+                backPlaneIndex = best;
+            }
+        }
+        if (maxDeficit <= PlaneEps || backPlaneIndex < 0) return brush;
+        var next = new SourcePlane[planes.Length];
+        Array.Copy(planes, next, planes.Length);
+        var back = next[backPlaneIndex];
+        next[backPlaneIndex] = new SourcePlane(back.Normal, back.Distance + maxDeficit);
+        return new SourceBrush
+        {
+            Body = brush.Body,
+            Entity = brush.Entity,
+            Layer = brush.Layer,
+            Planes = next,
+            Dynamic = brush.Dynamic,
+            Sensor = brush.Sensor
+        };
+    }
+
+    private static float MeasureBrushDepthAlong(SourcePlane[] planes, Vector3 planeOrigin, Vector3 intoWall)
+    {
+        float maxDepth = 0f;
+        int n = planes.Length;
+        for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+        for (int k = j + 1; k < n; k++)
+        {
+            if (!TryIntersectPlanes(planes[i], planes[j], planes[k], out Vector3 point)) continue;
+            if (!IsInsideBrush(point, planes)) continue;
+            float depth = Vector3.Dot(point - planeOrigin, intoWall);
+            if (depth > maxDepth) maxDepth = depth;
+        }
+        return maxDepth;
+    }
+
+    private static bool IsInsideBrush(Vector3 point, SourcePlane[] planes)
+    {
+        for (int i = 0; i < planes.Length; i++)
+            if (Vector3.Dot(planes[i].Normal, point) > planes[i].Distance + PlaneEps) return false;
+        return true;
+    }
+
+    private static bool TryIntersectPlanes(SourcePlane a, SourcePlane b, SourcePlane c, out Vector3 point)
+    {
+        point = default;
+        Vector3 dir = Vector3.Cross(a.Normal, b.Normal);
+        float dirLenSq = dir.LengthSquared();
+        if (dirLenSq < 1e-12f) return false;
+        point = (Vector3.Cross(b.Normal, dir) * a.Distance + Vector3.Cross(dir, a.Normal) * b.Distance) / dirLenSq;
+        if (!float.IsFinite(point.LengthSquared())) return false;
+        float denom = Vector3.Dot(c.Normal, dir);
+        if (MathF.Abs(denom) < 1e-8f) return false;
+        float t = (c.Distance - Vector3.Dot(c.Normal, point)) / denom;
+        point += dir * t;
+        return float.IsFinite(point.LengthSquared());
     }
 
     private static bool MayOverlapPortal(SourceBrush brush, PortalFrame frame)
@@ -130,7 +287,7 @@ internal static class PortalHostBrushCarve
         float depth = MathF.Abs(frame.Normal.Y) > HorizontalThroughThreshold
             ? RecessDepthWorld(frame) * 4f
             : RecessDepthWorld(frame);
-        float radius = MathF.Sqrt(maxPlaneExtent * maxPlaneExtent * 2f + depth * depth) + FrontPlaneMargin;
+        float radius = MathF.Sqrt(maxPlaneExtent * maxPlaneExtent * 2f + depth * depth);
         Vector3 center = frame.Position - frame.Normal * (depth * 0.5f);
         foreach (var p in brush.Planes)
         {
@@ -159,7 +316,8 @@ internal static class PortalHostBrushCarve
         var pLeft = new SourcePlane(-right, Vector3.Dot(-right, pos) + halfWidth);
         var pTop = new SourcePlane(up, Vector3.Dot(up, pos) + topExtent);
         var pBottom = new SourcePlane(-up, Vector3.Dot(-up, pos) + bottomExtent);
-        var pFront = new SourcePlane(normal, Vector3.Dot(normal, pos) + FrontPlaneMargin);
+        // Unity Portal.cs:2684-2688: recess starts on the traversable face (front = 0).
+        var pFront = new SourcePlane(normal, Vector3.Dot(normal, pos));
 
         // Unity Portal.cs:2560-2569: horizontal/shallow portals (|normal.y| > 0.7) punch all the way through.
         if (MathF.Abs(normal.Y) > HorizontalThroughThreshold)
@@ -352,17 +510,5 @@ internal static class PortalHostBrushCarve
             }
         }
         return vol6 / 6f;
-    }
-
-    private static float RecessDepthWorld(PortalFrame frame)
-    {
-        var n = frame.Normal;
-        if (n.LengthSquared() < 1e-12f) n = Vector3.Transform(-Vector3.UnitZ, frame.Rotation);
-        n = Vector3.Normalize(n);
-        float sinkHu = MathF.Abs(n.X) * SourcePlayerHalfWidthHu +
-            MathF.Abs(n.Y) * SourcePlayerHalfHeightHu +
-            MathF.Abs(n.Z) * SourcePlayerHalfDepthHu;
-        float recessHu = sinkHu + SourcePortalHalfDepthHu + SourcePortalBumpForgivenessHu;
-        return recessHu * SourcePlayer.UnitPerHu;
     }
 }

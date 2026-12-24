@@ -85,6 +85,8 @@ public sealed class RenderOptions
     public IReadOnlyList<ScreenText>? ScreenTexts { get; init; }
     // Debug: overlay every collider as an unlit green wireframe.
     public bool ShowColliders { get; init; }
+    // Live collision edges, including portal-carved brushes. Drawn when present.
+    public IReadOnlyList<(Vector3 A, Vector3 B)>? DebugLines { get; init; }
     // Keys are object IDs in the supplied level. Meshes must be registered with UV2.
     public IReadOnlyDictionary<uint, BakedLightmap>? Lightmaps { get; init; }
     // Linear RGB coefficients for x, y, z, 1, xy, yz, zz, zx, xx-yy.
@@ -208,6 +210,13 @@ public sealed partial class Renderer : IDisposable
         Native.LuoRendererDestroyTarget(handle, target); CheckNativeVoid();
         targets.Remove(target); temporalLevels.Remove(target);
         foreach (string name in targetNames.Where(x => x.Value == target).Select(x => x.Key).ToArray()) targetNames.Remove(name);
+    }
+    public void CopyTarget(uint source, uint destination)
+    {
+        CheckThread();
+        if (!targets.ContainsKey(source) || !targets.ContainsKey(destination))
+            throw new ArgumentException("Unknown render target.");
+        Check(Native.LuoRendererCopyTarget(handle, source, destination));
     }
     private static void CheckNativeVoid()
     {
@@ -569,9 +578,15 @@ public sealed partial class Renderer : IDisposable
         // Flag 64 is defined in renderer_transparency.h.
         bool portalOrangeOverlap = obj.Properties.TryGetValue("overlapColor", out var overlapColor) &&
             string.Equals(overlapColor, "orange", StringComparison.OrdinalIgnoreCase);
+        bool portalSlot1 = obj.Properties.TryGetValue("portalSlot", out var portalSlot) &&
+            string.Equals(portalSlot, "1", StringComparison.Ordinal);
+        bool portalFringe = obj.Properties.ContainsKey("portalFringe");
         uint flags = (m.Transparent ? 1u : 0u) | (m.AlphaClip ? 2u : 0u) | (m.DoubleSided ? 4u : 0u) |
             (unlit ? 8u : 0u) | ((noShadow || unlit) ? 16u : 0u) | (screenTexture ? 32u : 0u) |
-            (preserveSpecular ? 64u : 0u) | (portalOrangeOverlap ? 128u : 0u);
+            (preserveSpecular ? 64u : 0u) | (portalOrangeOverlap ? 128u : 0u) | (portalSlot1 ? 256u : 0u) |
+            (portalFringe ? 1024u : 0u);
+        // Unity Noise4.psd importer: sRGB off — sample as linear data.
+        bool fringeNoise = portalFringe && !string.IsNullOrEmpty(m.BaseTexture);
         return new DrawData
         {
             World = world, NormalMatrix = Matrix4x4.Transpose(inverse), Mesh = Mesh(obj, root),
@@ -579,7 +594,7 @@ public sealed partial class Renderer : IDisposable
             {
                 BaseColor = m.BaseColor, Metallic = m.Metallic, Smoothness = m.Smoothness, Emission = m.Emission,
                 AlphaCutoff = m.AlphaCutoff, NormalStrength = m.NormalStrength, OcclusionStrength = m.OcclusionStrength,
-                BaseTexture = Texture(m.BaseTexture, root, true), NormalTexture = Texture(m.NormalTexture, root, false),
+                BaseTexture = Texture(m.BaseTexture, root, !fringeNoise), NormalTexture = Texture(m.NormalTexture, root, false),
                 MetalSmoothTexture = Texture(m.MetalSmoothTexture, root, false),
                 OcclusionTexture = Texture(m.OcclusionTexture, root, false), EmissionTexture = Texture(m.EmissionTexture, root, true),
                 Flags = flags
@@ -595,8 +610,31 @@ public sealed partial class Renderer : IDisposable
             throw new ArgumentException("Invalid surface effect.",nameof(effect));
         return new SurfaceEffectData { UvScaleOffset=uv, TimeSeconds=effect.TimeSeconds, Kind=(int)effect.Kind };
     }
+    // Unity RecursivePortalCamera.ConfigurePortalCamera: camera-space plane then CalculateObliqueMatrix.
+    // Engine projection is D3D [0,1] row-vector, so the Lengyel scale is 1 rather than Unity's OpenGL 2.
+    private static Matrix4x4 ApplyObliqueNearPlane(CameraState camera, Matrix4x4 view, Matrix4x4 projection, Vector4 clipPlane)
+    {
+        Vector3 worldNormal = new(clipPlane.X, clipPlane.Y, clipPlane.Z);
+        Vector3 cameraNormal = Vector3.TransformNormal(worldNormal, view);
+        float cameraD = clipPlane.W + Vector3.Dot(worldNormal, camera.Position);
+        Vector4 cameraPlane = new(cameraNormal, cameraD);
+        if (cameraPlane.LengthSquared() < 1e-12f) return projection;
+        Vector4 q = new(
+            (MathF.Sign(cameraPlane.X) + projection.M13) / projection.M11,
+            (MathF.Sign(cameraPlane.Y) + projection.M23) / projection.M22,
+            -1f,
+            (1f + projection.M33) / projection.M43);
+        float denom = Vector4.Dot(cameraPlane, q);
+        if (MathF.Abs(denom) < 1e-8f) return projection;
+        Vector4 c = cameraPlane * (1f / denom);
+        projection.M13 = c.X;
+        projection.M23 = c.Y;
+        projection.M33 = c.Z;
+        projection.M43 = c.W;
+        return projection;
+    }
     private static FrameData Frame(LevelData level, CameraState camera, int width, int height, uint target,
-        float? projectionAspect = null, float? orthographicSize = null)
+        float? projectionAspect = null, float? orthographicSize = null, Vector4 clipPlane = default)
     {
         float rotationLength = camera.Rotation.LengthSquared();
         if (width <= 0 || height <= 0 || !float.IsFinite(camera.Near) || !float.IsFinite(camera.Far) ||
@@ -623,6 +661,8 @@ public sealed partial class Renderer : IDisposable
             float z = camera.Far / (camera.Far - camera.Near);
             projection = new(x, 0, 0, 0, 0, y, 0, 0,
                 0, 0, z, 1, 0, 0, -camera.Near * z, 0);
+            if (clipPlane != Vector4.Zero)
+                projection = ApplyObliqueNearPlane(camera, view, projection, clipPlane);
         }
         return new FrameData { ViewProjection = view * projection, CameraPosition = camera.Position,
             LightDirection = level.LightDirection, LightIntensity = level.LightIntensity, LightColor = level.LightColor,
@@ -645,7 +685,7 @@ public sealed partial class Renderer : IDisposable
             targets.TryGetValue(target, out var t) ? t : throw new ArgumentException("Unknown render target.", nameof(target));
         float? projectionAspect = options?.MatchMainViewportAspect == true && target != 0
             ? (float)width / height : null;
-        FrameData frame = Frame(level, camera, size.Width, size.Height, target, projectionAspect, options?.OrthographicSize);
+        FrameData frame = Frame(level, camera, size.Width, size.Height, target, projectionAspect, options?.OrthographicSize, clipPlane);
         var draws = new List<(DrawData Draw, LightmapData? Lightmap, SurfaceEffectData? Surface, uint Id)>();
         foreach (var obj in level.Objects)
         {
@@ -666,7 +706,10 @@ public sealed partial class Renderer : IDisposable
             draws.Add((Draw(obj, contentRoot, options?.UnlitObjects?.Contains(obj.Id) == true,
                 options?.NonShadowCasters?.Contains(obj.Id) == true), lightmap, surface, obj.Id));
         }
-        if (options?.ShowColliders == true)
+        if (options?.DebugLines is { Count: > 0 } debugLines)
+            ColliderWireframe.AppendLines(debugLines, contentRoot, (name, root) =>
+                Mesh(new SceneObject { Mesh = name, Name = "collider-wire", Material = new LitMaterial() }, root), draws);
+        else if (options?.ShowColliders == true)
             ColliderWireframe.Append(level.Objects, contentRoot, (name, root) =>
                 Mesh(new SceneObject { Mesh = name, Name = "collider-wire", Material = new LitMaterial() }, root), draws);
         var decals = new List<DecalData>();

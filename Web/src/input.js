@@ -10,6 +10,10 @@ export function createInputCollector(host) {
   let jumpPressed = false;
   let jumpHeld = false;
   let crouch = false;
+  let primaryFirePressed = false;
+  let secondaryFirePressed = false;
+  let primaryFireHeld = false;
+  let secondaryFireHeld = false;
   let bound = false;
 
   const onKeyDown = (e) => {
@@ -28,6 +32,15 @@ export function createInputCollector(host) {
       lookDY += e.movementY;
     }
   };
+  const onMouseDown = (e) => {
+    if (e.button === 0) { primaryFirePressed = true; primaryFireHeld = true; }
+    if (e.button === 2) { secondaryFirePressed = true; secondaryFireHeld = true; }
+  };
+  const onMouseUp = (e) => {
+    if (e.button === 0) primaryFireHeld = false;
+    if (e.button === 2) secondaryFireHeld = false;
+  };
+  const onContextMenu = (e) => e.preventDefault();
   const onBlur = () => keys.clear();
 
   return {
@@ -37,6 +50,9 @@ export function createInputCollector(host) {
       window.addEventListener('keydown', onKeyDown);
       window.addEventListener('keyup', onKeyUp);
       window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mousedown', onMouseDown);
+      window.addEventListener('mouseup', onMouseUp);
+      window.addEventListener('contextmenu', onContextMenu);
       window.addEventListener('blur', onBlur);
       canvas.addEventListener('click', () => canvas.requestPointerLock?.());
     },
@@ -46,6 +62,9 @@ export function createInputCollector(host) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('blur', onBlur);
     },
     sampleForTick(mouseRadiansPerPixel = 0.00087) {
@@ -61,8 +80,19 @@ export function createInputCollector(host) {
         jumpHeld,
         crouch,
         sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+        primaryFirePressed,
+        secondaryFirePressed,
+        primaryFireHeld,
+        secondaryFireHeld,
+        pressed: [
+          ...(keys.has('Tab') ? ['Tab'] : []),
+          ...(primaryFirePressed ? ['MouseLeft'] : []),
+          ...(secondaryFirePressed ? ['MouseRight'] : []),
+        ],
       };
       jumpPressed = false;
+      primaryFirePressed = false;
+      secondaryFirePressed = false;
       host.injectInput(out);
       return out;
     },
