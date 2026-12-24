@@ -27,6 +27,7 @@ public sealed class PortalViews : IDisposable
     private const float PortalWhiteIntensity = 6.31f; // Unity PortalWrite.mat:111 _Intensity
     private readonly Dictionary<uint, int> portalSlots = new();
     private readonly Dictionary<uint, string> fallbackByPortal = new();
+    private readonly List<(List<SceneObject> List, (int Index, SceneObject Obj)[] Slots)> fringeOrderBaselines = [];
 
     private readonly List<string> targetNames = [];
     private const float PortalTextureScale = 0.75f; // Unity RecursivePortalCamera.cs:60
@@ -164,9 +165,24 @@ public sealed class PortalViews : IDisposable
         }
         foreach (uint marker in markers) context.Rendering.Main.HiddenObjects.Add(marker);
         AttachFringesToPortalViews();
+        RecordFringeOrderBaselines();
         // A freshly placed portal must show its VFX at 0.01 immediately, not at the
         // authored 1.25 scale (PortalViews rebuilds on every placement).
         Update(context.Camera, aperturesReady: true, vfxScales);
+    }
+
+    private void RecordFringeOrderBaselines()
+    {
+        var lists = new List<List<SceneObject>> { context.Level.Objects };
+        foreach (var node in nodes)
+            if (node.View.Level is not null) lists.Add(node.View.Level.Objects);
+        foreach (var list in lists)
+        {
+            var slots = new List<(int, SceneObject)>();
+            for (int i = 0; i < list.Count; i++)
+                if (mainFringes.Contains(list[i])) slots.Add((i, list[i]));
+            if (slots.Count > 0) fringeOrderBaselines.Add((list, slots.ToArray()));
+        }
     }
 
     // Portal cameras render the world at the exit. The other portal's portal 2 fringe
@@ -446,17 +462,14 @@ public sealed class PortalViews : IDisposable
             overlapping = fullyCoincident || ArePortalAperturesOverlappingOnSamePlane(frame0, frame1);
         }
 
-        // Unity SetCoincidentOverlapVisualsSuppressed (:433) + SetPortalEffectRenderOrder (:468):
-        // resolve each fringe by its portal slot (white=0, black=1), not by list index.
-        // Unity disables the older portal's outline + vfx Renderers globally (main + every
-        // recursive view) only when fully coincident; sortingOrder gives the later-placed
-        // portal a stable tie-break while overlapping.
-        for (int i = 0; i < mainFringes.Count; i++)
+        // Unity SetCoincidentOverlapVisualsSuppressed: suppress the older portal's outline + VFX
+        // renderers only when fully coincident; restore their authored enabled state otherwise.
+        // Unity disables the Renderer itself, so the suppression applies to the main camera AND
+        // every recursive portal view (the same scene objects), not just the main pass.
+        for (int i = 0; i < mainFringes.Count && i < 2; i++)
         {
-            SceneObject fringe = mainFringes[i];
-            int slot = FringeSlot(fringe);
-            bool suppressed = fullyCoincident && slot != front;
-            uint id = fringe.Id;
+            bool suppressed = fullyCoincident && i != front;
+            uint id = mainFringes[i].Id;
             if (suppressed) context.Rendering.Main.HiddenObjects.Add(id);
             else context.Rendering.Main.HiddenObjects.Remove(id);
             foreach (var node in nodes)
@@ -465,8 +478,6 @@ public sealed class PortalViews : IDisposable
                 if (suppressed) node.View.Features.HiddenObjects.Add(id);
                 else node.View.Features.HiddenObjects.Remove(id);
             }
-            fringe.Properties["portalFringeSortOrder"] =
-                overlapping && slot != front ? "-1" : "0";
         }
 
         // Unity RecursivePortalCamera.RenderPortalView (:1004-1007): when apertures are
@@ -477,6 +488,16 @@ public sealed class PortalViews : IDisposable
                 if (fullyCoincident) node.View.Features.HiddenObjects.Add(surface.Id);
                 else node.View.Features.HiddenObjects.Remove(surface.Id);
             }
+
+        // Unity SetPortalEffectRenderOrder: while overlapping, give the later-placed portal's
+        // effect a stable tie-break so the two alpha-cutout effects cannot swap draw order.
+        if (overlapping && mainFringes.Count >= 2)
+        {
+            int older = 1 - front;
+            foreach (var baseline in fringeOrderBaselines)
+                EnsureFringeDrawOrder(baseline.List, mainFringes[older], mainFringes[front]);
+        }
+        else RestoreFringeOrder();
 
         // Unity GetMostRecentlyPlacedPortalColor: RecursivePortalPair.prefab portals[0] =
         // 9210734398064362102 (portalWhite, portalColour = white), portals[1] =
@@ -499,11 +520,30 @@ public sealed class PortalViews : IDisposable
         }
     }
 
-    private int FringeSlot(SceneObject fringe)
+    private void RestoreFringeOrder()
     {
-        uint portalId = ExtractPortalId(fringe.Name);
-        if (portalSlots.TryGetValue(portalId, out int slot)) return slot;
-        return fringe.Name.StartsWith("portalBlack", StringComparison.Ordinal) ? 1 : 0;
+        foreach (var (list, slots) in fringeOrderBaselines)
+        {
+            // Only reorder the slots currently occupied by fringes; ghost clones may have
+            // shifted absolute indices since construction.
+            var positions = new List<int>();
+            for (int i = 0; i < list.Count; i++)
+                if (mainFringes.Contains(list[i])) positions.Add(i);
+            if (positions.Count != slots.Length) continue;
+            for (int i = 0; i < positions.Count; i++)
+                list[positions[i]] = slots[i].Obj;
+        }
+    }
+
+    private static void EnsureFringeDrawOrder(List<SceneObject> objects, SceneObject earlier, SceneObject later)
+    {
+        int earlierIndex = objects.IndexOf(earlier);
+        int laterIndex = objects.IndexOf(later);
+        if (earlierIndex >= 0 && laterIndex >= 0 && earlierIndex > laterIndex)
+        {
+            objects[laterIndex] = earlier;
+            objects[earlierIndex] = later;
+        }
     }
 
     private static bool AreAperturesCoincident(PortalFrame a, PortalFrame b)

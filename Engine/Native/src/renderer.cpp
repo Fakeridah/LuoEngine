@@ -363,7 +363,7 @@ struct Renderer {
     UINT particleCapacity=0;
     ComPtr<ID3D11RasterizerState> raster[2][2][2], spriteScissorRaster;
     ComPtr<ID3D11DepthStencilState> depthWrite, depthRead, noDepth, depthAlways;
-    ComPtr<ID3D11DepthStencilState> portalMark[2], portalNearCap[2], portalDepthClear[2], portalTest[2], portalCompositeFull[2], portalDepthRestore[2], portalStencilClear, portalOverlap;
+    ComPtr<ID3D11DepthStencilState> portalMark[2], portalNearCap[2], portalDepthClear[2], portalTest[2], portalCompositeFull[2], portalDepthRestore[2], portalStencilClear, portalOverlap, portalFringeOutside[2], portalFringeInside[2];
     ComPtr<ID3D11RasterizerState> portalMarkRaster;
     ComPtr<ID3D11BlendState> alphaBlend, premultipliedBlend, additiveBlend, noColor;
     ComPtr<ID3D11SamplerState> materialSampler, materialPointSampler, materialBilinearSampler, clampSampler, shadowSampler, skySampler;
@@ -725,6 +725,21 @@ struct Renderer {
             fullView.StencilReadMask = bit;
             Check(device->CreateDepthStencilState(&fullView, &portalCompositeFull[p]), "Create portal full-overlap composite state");
 
+            // Fringe outside this portal's ellipse still depth-tests against the wall.
+            D3D11_DEPTH_STENCIL_DESC outside = test;
+            outside.DepthEnable = TRUE;
+            outside.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+            outside.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+            outside.StencilReadMask = bit;
+            outside.FrontFace.StencilFunc = D3D11_COMPARISON_NOT_EQUAL;
+            outside.BackFace.StencilFunc = D3D11_COMPARISON_NOT_EQUAL;
+            Check(device->CreateDepthStencilState(&outside, &portalFringeOutside[p]), "Create portal fringe outside state");
+
+            // Fringe inside this portal's ellipse (including stencil=12 overlap) skips depth test
+            // so restored aperture depth never clips the inner ring or overlapping portal fringes.
+            D3D11_DEPTH_STENCIL_DESC inside = test;
+            inside.StencilReadMask = bit;
+            Check(device->CreateDepthStencilState(&inside, &portalFringeInside[p]), "Create portal fringe inside state");
         }
         {
             D3D11_DEPTH_STENCIL_DESC clearBits{};
@@ -1537,22 +1552,31 @@ struct Renderer {
     void DrawPortalFringes(ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light, bool depthTest) {
         context->OMSetRenderTargets(1, &color, depth);
         SetFrame(frame, light, shadows, clipPlane, aoReady);
-        // Unity PortalWhite.shadergraph / PortalBlack.shadergraph + PortalWrite.mat / PortalBlack.mat:
-        // Transparent + AlphaClip (0.01), ZTest LEqual, no stencil participation.
-        // PortalWrite: Premultiply, ZWrite Off. PortalBlack (_ZWrite: 1): Alpha blend, ZWrite On.
-        // Draws are already ordered by Unity's sortingOrder + camera-distance rules in Renderer.cs.
-        for (size_t i = 0; i < draws.size(); ++i) {
-            if (!DrawIsVisible(i) || !(draws[i].material.flags & PortalFringe)) continue;
-            const auto& d = draws[i];
+        // The outer ring and the inner ring are the same portal 2 mesh. Depth restore
+        // writes the aperture ellipse, which hides the inner ring. Draw that ellipse
+        // with the portal stencil and no depth test; keep depth testing everywhere else.
+        auto drawFringe = [&](const LuoDraw& d, ID3D11DepthStencilState* depthState, UINT stencilRef) {
             const bool white = d.material.emission.x > 1e-4f || d.material.emission.y > 1e-4f || d.material.emission.z > 1e-4f;
             context->OMSetBlendState(white ? premultipliedBlend.Get() : alphaBlend.Get(), nullptr, 0xffffffff);
-            context->OMSetDepthStencilState(depthTest ? (white ? depthRead.Get() : depthWrite.Get()) : noDepth.Get(), 0);
+            context->OMSetDepthStencilState(depthState, stencilRef);
             BindMesh(d, false, nullptr);
             context->RSSetState(raster[0][1][0].Get());
             context->VSSetShader(vs.Get(), nullptr, 0);
             context->PSSetShader(portalFringePs.Get(), nullptr, 0);
             BindMaterial(d.material, false, nullptr);
             context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
+        };
+        for (size_t i = 0; i < draws.size(); ++i) {
+            if (!DrawIsVisible(i) || !(draws[i].material.flags & PortalFringe)) continue;
+            const auto& d = draws[i];
+            int slot = PortalSlot(d);
+            UINT ref = slot == 0 ? 4u : 8u;
+            if (depthTest && frame.target == 0) {
+                drawFringe(d, portalFringeOutside[slot].Get(), ref);
+                drawFringe(d, portalFringeInside[slot].Get(), ref);
+            } else {
+                drawFringe(d, depthTest ? depthRead.Get() : noDepth.Get(), 0);
+            }
         }
         context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
         context->OMSetDepthStencilState(depthRead.Get(), 0);
