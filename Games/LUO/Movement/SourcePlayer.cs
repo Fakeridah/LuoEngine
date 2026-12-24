@@ -273,13 +273,14 @@ public sealed class SourcePlayer
         groundStateInitialized = false;
     }
 
-    public bool IsClear(Vector3 feet, int sign, bool crouched = false)
+    public bool IsClear(Vector3 feet, int sign, bool crouched = false, bool stuckRecovery = false)
     {
         float height = crouched ? CrouchingHeight : StandingHeight;
         var up = Vector3.UnitY * (sign < 0 ? -1 : 1);
         Vector3 center = feet + up * (height * .5f);
-        return Portals.Any ? Portals.IsHullClear(HullQuery, center, Half(height), Skin, SolidMask) :
-            !Overlap(center, Half(height)).Any(h => h.Penetration > Skin);
+        return Portals.Any
+            ? Portals.IsHullClear(HullQuery, center, Half(height), Skin, SolidMask, Up, Half(CrouchingHeight), stuckRecovery)
+            : !Overlap(center, Half(height)).Any(h => h.Penetration > Skin);
     }
 
     // GOKZ's TryDepenetrateHull uses up to four penetration corrections of at most 32 HU.
@@ -404,7 +405,7 @@ public sealed class SourcePlayer
                 return false;
             }
         }
-        if (IsClear(Feet, GravitySign, Crouched))
+        if (IsClear(Feet, GravitySign, Crouched, stuckRecovery: true))
         {
             stuckOffsetIndex = 0;
             return false;
@@ -418,7 +419,7 @@ public sealed class SourcePlayer
         // Source stores offsets as X, forward, up. The adapter uses X, Y-up, Z.
         Vector3 offset = StuckOffsetsHu[(int)(stuckOffsetIndex++ % StuckOffsetsHu.Length)];
         Vector3 candidate = Feet + (Vector3.UnitX * offset.X + Vector3.UnitZ * offset.Y + Up * offset.Z) * UnitPerHu;
-        if (!IsClear(candidate, GravitySign, Crouched)) return true;
+        if (!IsClear(candidate, GravitySign, Crouched, stuckRecovery: true)) return true;
         Feet = candidate; stuckOffsetIndex = 0;
         return false;
     }
@@ -1032,8 +1033,9 @@ public sealed class SourcePlayer
         Radius - Skin, height * .5f - Skin, Radius - Skin);
     private Vector3 Center(Vector3 feet, float height) => feet + Up * (height * .5f);
     private bool CanOccupy(Vector3 feet, float height) =>
-        Portals.Any ? Portals.IsHullClear(HullQuery, Center(feet, height), Half(height), Skin, SolidMask) :
-            !Overlap(Center(feet, height), Half(height)).Any(h => h.Penetration > Skin);
+        Portals.Any
+            ? Portals.IsHullClear(HullQuery, Center(feet, height), Half(height), Skin, SolidMask, Up, Half(CrouchingHeight))
+            : !Overlap(Center(feet, height), Half(height)).Any(h => h.Penetration > Skin);
 
     // D33: every solid query (static world, dynamic/kinematic bodies and
     // irregular mesh/sphere/capsule geometry) uses Source brush planes when the
@@ -1113,15 +1115,12 @@ public sealed class SourcePlayer
                 // A hull can initially overlap a surface behind a portal. Permit motion out of a contact.
                 if (Vector3.Dot(delta, hit.Normal) >= -1e-7f) continue;
             }
-            if (Portals.Any && Portals.CanIgnoreSurface(hit, center, half, delta)) continue;
+            if (Portals.Any && Portals.CanIgnoreSurface(hit, center, half, delta, Up, Half(CrouchingHeight))) continue;
             if (standableOnly && Vector3.Dot(hit.Normal, Up) < WalkableNormal) continue;
             if (nearest is not { } n || hit.Fraction < n.Fraction ||
                 (hit.Fraction == n.Fraction && hit.Body < n.Body)) nearest = hit;
         }
-        // Portal passages keep their existing Jolt-based remote hull checks.
-        if (!brushOnly && Portals.Any && Portals.TraceRemote(HullQuery, center, half, delta, SolidMask) is { } remote &&
-            (ignoreBody == 0 || remote.Body != ignoreBody) && (!standableOnly || Vector3.Dot(remote.Normal, Up) >= WalkableNormal) &&
-            (nearest is not { } local || remote.Fraction < local.Fraction)) nearest = remote;
+        // Unity Portal.cs:287 s_remotePreSimulationEnabled = false: player movement does not pre-simulate remote hulls.
         return nearest;
     }
     // SimpleKZ traces the active hull down two HU on an immediate perf jump.
@@ -1212,8 +1211,9 @@ public sealed class SourcePlayer
     private bool HullStuckAt(Vector3 feet)
     {
         Vector3 center = Center(feet, Height), half = Half(Height);
-        return Portals.Any ? !Portals.IsHullClear(HullQuery, center, half, Skin, SolidMask) :
-            Overlap(center, half).Any(h => h.Penetration > Skin);
+        return Portals.Any
+            ? !Portals.IsHullClear(HullQuery, center, half, Skin, SolidMask, Up, Half(CrouchingHeight), stuckRecovery: true)
+            : Overlap(center, half).Any(h => h.Penetration > Skin);
     }
 
     private bool ValidMovementTrace(Vector3 start, Vector3 end, float fraction, PhysicsHit hit)
@@ -1510,25 +1510,39 @@ public sealed class SourcePlayer
         return result;
     }
 
-    // Unity GokzKzTimerMovement.cs:4434-4538 TryRecoverPortalExit.
+    // Unity GokzKzTimerMovement.cs:4434-4538 TryRecoverPortalExit. Every pose
+    // check there runs IsHullStuckAt(..., stuckRecovery: true), which routes
+    // through Portal.ShouldIgnoreStuckRecoveryCollision (Portal.cs:4279): a
+    // mapped hull legitimately overlaps the exit host's carved rim and recess,
+    // so those contacts must not read as penetration and push the player out
+    // of the aperture (or roll the teleport back entirely).
     private bool TryRecoverPortalExit(PortalFrame exitFrame, ref Vector3 feet, Vector3 half, bool crouched)
     {
         Vector3 normal = exitFrame.Normal;
-        if (normal.LengthSquared() < 1e-6f) return IsClear(feet, gravitySign, crouched);
+        if (normal.LengthSquared() < 1e-6f) return IsClear(feet, gravitySign, crouched, stuckRecovery: true);
         normal = Vector3.Normalize(normal);
 
+        // Unity first fits the mapped hull into the exit aperture before checking
+        // collision. Keep the mapped depth; only correct the in-plane offset.
         Vector3 center = feet + Up * half.Y;
-        bool onRoomSide = Vector3.Dot(center - exitFrame.Position, normal) >= 0f;
-        if (onRoomSide && IsClear(feet, gravitySign, crouched))
+        bool fitsAperture = PortalNetwork.TryClampHullCenterIntoOpening(
+            exitFrame, center, half, out Vector3 fittedCenter);
+        Vector3 fittedFeet = feet + (fittedCenter - center);
+        bool onRoomSide = Vector3.Dot(fittedCenter - exitFrame.Position, normal) >= 0f;
+        if (fitsAperture && onRoomSide && IsClear(fittedFeet, gravitySign, crouched, stuckRecovery: true))
+        {
+            feet = fittedFeet;
             return true;
+        }
 
         // First remove lateral offset onto the exit portal's centerline (CPortalGameMovement).
+        center = fittedCenter;
         Vector3 fromPortal = center - exitFrame.Position;
         Vector3 lateralOffset = fromPortal - Vector3.Dot(fromPortal, normal) * normal;
-        Vector3 centeredFeet = feet - lateralOffset;
+        Vector3 centeredFeet = fittedFeet - lateralOffset;
         Vector3 centeredCenter = centeredFeet + Up * half.Y;
         if (Vector3.Dot(centeredCenter - exitFrame.Position, normal) >= 0f &&
-            IsClear(centeredFeet, gravitySign, crouched))
+            IsClear(centeredFeet, gravitySign, crouched, stuckRecovery: true))
         {
             feet = centeredFeet;
             return true;
@@ -1541,7 +1555,7 @@ public sealed class SourcePlayer
             Vector3 candidateCenter = candidate + Up * half.Y;
             if (Vector3.Dot(candidateCenter - exitFrame.Position, normal) < 0f)
                 continue;
-            if (IsClear(candidate, gravitySign, crouched))
+            if (IsClear(candidate, gravitySign, crouched, stuckRecovery: true))
             {
                 feet = candidate;
                 return true;
@@ -1566,7 +1580,8 @@ public sealed class SourcePlayer
         for (int distanceHu = firstDistanceHu; distanceHu <= firstDistanceHu + 100; distanceHu++)
         {
             Vector3 candidate = sourceFeet + normal * (distanceHu * UnitPerHu);
-            if (IsClear(candidate, gravitySign, Crouched))
+            // Unity GokzKzTimerMovement.cs:4570-4579 uses stuck-recovery semantics here too.
+            if (IsClear(candidate, gravitySign, Crouched, stuckRecovery: true))
                 return candidate;
         }
         return sourceFeet;
