@@ -1,6 +1,7 @@
 using System.Numerics;
 using Luo.Engine;
 using Luo.Runtime;
+using LUO.Game.Movement;
 
 namespace LuoPlayer;
 
@@ -133,6 +134,7 @@ internal static class PortalRepro
         }
         Console.WriteLine($"[Repro] portals: {portals[0]:F2} {portals[1]:F2}");
         LogEye(game, "after-place");
+        DumpSlantedBrushes(game, portals, "after-place");
 
         // Phase B: sanity — walk into the first aperture; a crossing MUST fire.
         Goto(game, driver, portals[0]);
@@ -152,12 +154,48 @@ internal static class PortalRepro
         Goto(game, driver, start);
         Goto(game, driver, end);
         Goto(game, driver, start);
+        DumpSlantedBrushes(game, portals, "after-walk");
     }
 
     private static void LogEye(GameSession game, string tag)
     {
         var eye = game.Context.Camera.Position;
         Console.WriteLine($"[Repro] eye[{tag}]=({eye.X:F2},{eye.Y:F2},{eye.Z:F2})");
+    }
+
+    // Dumps every carve-produced brush near the portals whose planes are not
+    // axis-aligned — the fingerprint of the invisible "edge bump".
+    private static void DumpSlantedBrushes(GameSession game, List<Vector3> portals, string tag)
+    {
+        if (game.Context.WorldQuery is not SourceBrushWorld world) { Console.WriteLine("[Repro] no brush world"); return; }
+        int dumped = 0, total = 0;
+        foreach (var brush in world.Brushes)
+        {
+            bool near = false;
+            Vector3 sn = default;
+            bool slanted = false;
+            foreach (var p in brush.Planes)
+            {
+                var a = Vector3.Abs(p.Normal);
+                if ((a.X > 0.05f && a.Y > 0.05f) || (a.X > 0.05f && a.Z > 0.05f) || (a.Y > 0.05f && a.Z > 0.05f))
+                {
+                    slanted = true;
+                    sn = p.Normal;
+                }
+                foreach (var pos in portals)
+                    if (MathF.Abs(Vector3.Dot(p.Normal, pos) - p.Distance) < 2.5f) near = true;
+            }
+            if (!slanted || !near) continue;
+            total++;
+            if (dumped < 6)
+            {
+                dumped++;
+                Console.WriteLine($"[Repro] slanted-brush entity={brush.Entity} planes={brush.Planes.Length}");
+                foreach (var p in brush.Planes)
+                    Console.WriteLine($"[Repro]   plane n=({p.Normal.X:F3},{p.Normal.Y:F3},{p.Normal.Z:F3}) d={p.Distance:F3}");
+            }
+        }
+        Console.WriteLine($"[Repro] slanted-brushes near portals ({tag}): {total}");
     }
 
     // Turn-toward + walk-forward controller. Crossings stream via [PortalX].

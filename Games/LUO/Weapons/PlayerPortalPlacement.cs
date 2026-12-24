@@ -29,8 +29,9 @@ public sealed class PlayerPortalPlacement
 
     public bool BluePlaced => blue != null;
     public bool OrangePlaced => orange != null;
-    // Unity Portal.cs:372-382: both portals must be placed and their VFX scale > 1.2 before aperture renderers enable.
-    public bool ArePortalRenderersReady => BluePlaced && OrangePlaced && blueVfxScale > 1.2f && orangeVfxScale > 1.2f;
+    // Unity Portal.cs:375-377 — aperture waits until both vfx scales exceed 1.2 (vfx null => always open).
+    public bool ArePortalRenderersReady =>
+        BluePlaced && OrangePlaced && blueVfxScale > 1.2f && orangeVfxScale > 1.2f;
     public bool PairActive { get; set; } = true;
     public bool GunActive { get; set; } = true;
     // Unity Portal.PlacementSequence / RecursivePortalCamera.GetMostRecentlyPlacedPortalColor.
@@ -44,6 +45,10 @@ public sealed class PlayerPortalPlacement
     }
 
     public Vector4 GetColour(int portalIndex) => portalIndex == 0 ? BlueTint : OrangeTint;
+
+    // Unity Player.prefab portalWhite / portalBlack under Portal.vfx, scaled by Portal.cs FixedUpdate.
+    public float VfxScale(uint portalId) =>
+        portalId is BluePortalId or 11 ? blueVfxScale : orangeVfxScale;
 
     public void SetPortalPlaced(int portalIndex, bool placed)
     {
@@ -96,8 +101,12 @@ public sealed class PlayerPortalPlacement
         Vector3 shotPosition = hit.Point;
         // Unity Portal.BeginPlacementProbe: entire validation chain probes uncarved authored walls.
         IHullQuery validationWorld = world is SourceBrushWorld sbw ? sbw.AsUncarvedQuery() : world;
+        // Unity Portal.CheckOverlap: the overlap query includes the OTHER portal's
+        // own trigger, so two apertures can never be placed overlapping (the
+        // desktop's portals have no colliders — pass the other frame instead).
+        PortalFrame? otherFrame = portalIndex == 0 ? orange : blue;
         if (!PortalPlacementValidation.TryAdjustAndValidate(validationWorld, ref frame, hit.Entity, PlacementMask,
-                shotPosition, out error))
+                shotPosition, otherFrame, out error))
             return false;
         if (portalIndex == 0)
         {
