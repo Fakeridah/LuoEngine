@@ -284,6 +284,7 @@ public sealed partial class LuoGameModule : IGameModule
         var carvedHosts = player.SolidWorld?.ApplyPortalCarves(net.Passages, context.Level.Objects)
             ?? (IReadOnlyList<PortalCarvedHost>)[];
         net.AttachCarvedHosts(carvedHosts);
+        net.AttachClampedHoles(PortalNetwork.ComputeClampedHoles(net.Passages, context.Level.Objects));
         portalObjectTransport ??= new PortalObjectTransport();
         portalObjectTransport.Reset();
     }
