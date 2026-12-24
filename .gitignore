@@ -39,3 +39,11 @@ Tools/emsdk/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# 本机预览包与原生编译缓存（可重建，不入库）
+EXE/
+build-native/
+
+# 游戏工程目录内的本地编译产物（可玩包走 Out/ 或 Release 附件）
+Games/LUO/*.dll
+Games/LUO/*.deps.json
