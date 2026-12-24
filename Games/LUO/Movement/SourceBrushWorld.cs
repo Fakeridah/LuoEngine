@@ -72,6 +72,7 @@ public sealed class SourceBrushWorld : IHullQuery
     private readonly HashSet<uint> coveredBodies = [];
     private readonly Dictionary<uint, List<SourceBrush>> staticBrushesByEntity = [];
     private readonly Dictionary<uint, List<StaticSupplementalCollider>> staticSupplementalByEntity = [];
+    private readonly HashSet<uint> portalCarvedEntityIds = [];
     private sealed record StaticSupplementalCollider(List<SourceBrush> Brushes, PortalCarveHostContext Host);
     private sealed record DynamicSpec(SceneObject Object, ColliderSpec Spec, uint Body, Vector3 Scale);
 
@@ -712,16 +713,7 @@ public sealed class SourceBrushWorld : IHullQuery
     public IReadOnlyList<PortalCarvedHost> ApplyPortalCarves(IReadOnlyList<PortalPassage> passages,
         IReadOnlyList<SceneObject> objects)
     {
-        foreach (var (entity, original) in staticBrushesByEntity)
-        {
-            brushes.RemoveAll(b => b.Entity == entity && !b.Dynamic);
-            brushes.AddRange(original);
-            if (staticSupplementalByEntity.TryGetValue(entity, out var supplemental))
-                foreach (var collider in supplemental)
-                    brushes.AddRange(collider.Brushes);
-        }
         var carvedHosts = new List<PortalCarvedHost>();
-        if (passages.Count == 0) return carvedHosts;
 
         var openings = new List<PortalCarveOpening>();
         var seenPortalIds = new HashSet<uint>();
@@ -735,6 +727,14 @@ public sealed class SourceBrushWorld : IHullQuery
             AddOpening(passage.Entry);
             AddOpening(passage.Exit);
         }
+
+        var entitiesToRestore = new HashSet<uint>(portalCarvedEntityIds);
+        foreach (var opening in openings)
+            entitiesToRestore.Add(opening.HostEntityId);
+        foreach (uint entity in entitiesToRestore)
+            RestoreStaticEntityBrushes(entity);
+
+        portalCarvedEntityIds.Clear();
         if (openings.Count == 0) return carvedHosts;
 
         var objectById = objects.ToDictionary(o => o.Id);
@@ -784,8 +784,19 @@ public sealed class SourceBrushWorld : IHullQuery
             if (!anyCarved) continue;
             brushes.RemoveAll(b => b.Entity == entity && !b.Dynamic);
             brushes.AddRange(replacement);
+            portalCarvedEntityIds.Add(entity);
         }
         return carvedHosts;
+    }
+
+    private void RestoreStaticEntityBrushes(uint entity)
+    {
+        if (!staticBrushesByEntity.TryGetValue(entity, out var original)) return;
+        brushes.RemoveAll(b => b.Entity == entity && !b.Dynamic);
+        brushes.AddRange(original);
+        if (staticSupplementalByEntity.TryGetValue(entity, out var supplemental))
+            foreach (var collider in supplemental)
+                brushes.AddRange(collider.Brushes);
     }
 
     private static void TryAppendProcCollisionBrushes(SourceBrushWorld world, SceneObject obj, uint body, Vector3 origin,

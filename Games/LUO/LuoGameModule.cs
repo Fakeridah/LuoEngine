@@ -29,6 +29,7 @@ public sealed partial class LuoGameModule : IGameModule
     private WeaponLoadout? weaponLoadout;
     private PortalNetwork? weaponPortals;
     private PortalViews? portalViews;
+    private bool portalViewsRefreshPending;
     private PortalObjectTransport? portalObjectTransport;
     private SceneCharacterVisuals? characterVisuals;
     private CatalogEntry? current;
@@ -275,17 +276,31 @@ public sealed partial class LuoGameModule : IGameModule
         var net = new PortalNetwork(context.Level.Objects, extra);
         weaponPortals = net;
         player.ReplacePortals(net);
-        portalViews?.Dispose();
-        portalViews = (net.Any || unpaired.Count > 0)
-            ? new PortalViews(context, net, unpairedSides: unpaired,
-                lastPlacedPortalIndex: weaponLoadout.PortalPlacement.LastPlacedPortalIndex,
-                vfxScales: BuildVfxScales())
-            : null;
         var carvedHosts = player.SolidWorld?.ApplyPortalCarves(net.Passages, context.Level.Objects)
             ?? (IReadOnlyList<PortalCarvedHost>)[];
         net.AttachCarvedHosts(carvedHosts);
         portalObjectTransport ??= new PortalObjectTransport();
         portalObjectTransport.Reset();
+        // Rebuild portal RTs after collision/link refresh; avoids stacking PortalViews work on the same weapon tick.
+        portalViewsRefreshPending = net.Any || unpaired.Count > 0;
+        if (!portalViewsRefreshPending)
+        {
+            portalViews?.Dispose();
+            portalViews = null;
+        }
+    }
+
+    private void RefreshPortalViewsIfPending(GameContext context)
+    {
+        if (!portalViewsRefreshPending || player == null || weaponLoadout == null) return;
+        portalViewsRefreshPending = false;
+        var extra = weaponLoadout.PortalPlacement.BuildPassages();
+        var unpaired = weaponLoadout.PortalPlacement.GetUnpairedSides();
+        var net = weaponPortals ?? new PortalNetwork(context.Level.Objects, extra);
+        portalViews?.Dispose();
+        portalViews = new PortalViews(context, net, unpairedSides: unpaired,
+            lastPlacedPortalIndex: weaponLoadout.PortalPlacement.LastPlacedPortalIndex,
+            vfxScales: BuildVfxScales());
     }
 
     public void FixedUpdate(GameContext context, InputState input, float dt)
@@ -1466,6 +1481,7 @@ public sealed partial class LuoGameModule : IGameModule
     private void UpdateCamera(GameContext context)
     {
         PublishColliderDebug(context);
+        RefreshPortalViewsIfPending(context);
         if (player == null) return;
         // Unity RecursivePortalCamera.ApplyMainCameraPortalPose (838-885): during the frames
         // where the eye is past the entry plane but the body is not, map the main camera to the

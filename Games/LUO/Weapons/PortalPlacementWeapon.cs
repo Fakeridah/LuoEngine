@@ -12,8 +12,6 @@ public sealed class PortalPlacementWeapon : WeaponController
     private readonly PlayerPortalPlacement placement;
     private readonly Action onPlaced;
     private readonly Action<string>? onNotify;
-    private bool primaryLatch;
-    private bool secondaryLatch;
 
     public PortalPlacementWeapon(PlayerPortalPlacement placement, Action onPlaced, Action<string>? onNotify = null)
     {
@@ -22,19 +20,14 @@ public sealed class PortalPlacementWeapon : WeaponController
         this.onNotify = onNotify;
     }
 
-    public override void SampleInput(InputState input, bool consoleInputBlocked)
-    {
-        base.SampleInput(input, consoleInputBlocked);
-        if (consoleInputBlocked) { primaryLatch = secondaryLatch = false; return; }
-    }
-
     public override void FixedUpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt)
     {
         TickCooldown(dt);
-        bool firePrimary = input.PrimaryFirePressed && !primaryLatch;
-        bool fireSecondary = input.SecondaryFirePressed && !secondaryLatch;
-        primaryLatch = input.PrimaryFireHeld;
-        secondaryLatch = input.SecondaryFireHeld;
+        // InputState.PrimaryFirePressed is already a one-shot edge (cleared in PlayerWindow.TakeInput).
+        // An extra latch duplicated that edge and could stay true while the portal gun was inactive,
+        // swallowing the first click after weapon switch or Tab ring.
+        bool firePrimary = input.PrimaryFirePressed;
+        bool fireSecondary = input.SecondaryFirePressed;
         if (player.SolidWorld is not { } world) return;
         if (firePrimary)
             TryFire(context, player, world, portalIndex: 0);
