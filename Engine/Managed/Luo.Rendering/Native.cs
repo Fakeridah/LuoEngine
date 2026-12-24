@@ -129,6 +129,8 @@ internal static unsafe class Native
     [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
     internal static extern void LuoRendererDestroyTarget(nint renderer, uint target);
     [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+    internal static extern int LuoRendererCopyTarget(nint renderer, uint source, uint destination);
+    [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
     internal static extern int LuoRendererBegin(nint renderer, in FrameData frame);
     [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
     internal static extern int LuoRendererDraw(nint renderer, in DrawData draw);

@@ -5,7 +5,7 @@ using Luo.Engine;
 namespace LuoPlayer;
 
 // Window and renderer operations stay on the host's UI thread. No system
-// display mode is changed by this provider.
+// display mode is changed by this provider unless exclusive fullscreen is applied.
 internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewControl, IDisposable
 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -33,7 +33,7 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
     private const uint CdsFullscreen = 0x00000004;
     private const int DispChangeSuccessful = 0;
 
-    private readonly Form form;
+    private readonly Win32Window form;
     private readonly Action<bool> applyRenderer;
     private DisplayConfiguration current;
     private string device = "";
@@ -42,7 +42,7 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
     private DisplayMode? desktopMode;
     private DisplayResolution[] cachedResolutions = [];
     private long resolutionsAt;
-    private System.Windows.Forms.Timer? previewTimer;
+    private bool previewActive;
     private long previewStarted;
     private TimeSpan previewTimeout;
     internal bool IsApplying { get; private set; }
@@ -51,14 +51,14 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
     {
         get
         {
-            if (previewTimer == null) return TimeSpan.Zero;
+            if (!previewActive) return TimeSpan.Zero;
             TimeSpan remaining = previewTimeout - Stopwatch.GetElapsedTime(previewStarted);
             return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
         }
     }
-    public bool PreviewExpired => previewTimer != null && PreviewRemaining == TimeSpan.Zero;
+    public bool PreviewExpired => previewActive && PreviewRemaining == TimeSpan.Zero;
 
-    public HostDisplayControl(Form form, Action<bool> applyRenderer)
+    public HostDisplayControl(Win32Window form, Action<bool> applyRenderer)
     {
         this.form = form;
         this.applyRenderer = applyRenderer;
@@ -70,16 +70,25 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
         form.LocationChanged += WindowChanged;
     }
 
-    private void WindowChanged(object? sender, EventArgs e)
+    private void WindowChanged()
     {
         if (!IsApplying) RefreshFromWindow();
     }
 
     private void RefreshFromWindow()
     {
-        if (form.WindowState == FormWindowState.Minimized || form.ClientSize.Width <= 0 || form.ClientSize.Height <= 0) return;
-        Screen screen = Screen.FromControl(form);
-        if (device != screen.DeviceName) device = screen.DeviceName;
+        // EnumDisplaySettingsW needs a real device name (e.g. \\.\DISPLAY1);
+        // the original WinForms host used Screen.FromControl(form).DeviceName.
+        // An empty device makes enumeration fail, leaving only one option and
+        // greying out Resolution / Refresh rate (and reporting 0 Hz).
+        string monitorDevice = Win32.MonitorDeviceName(form.Handle);
+        if (!string.IsNullOrEmpty(monitorDevice) && monitorDevice != device)
+        {
+            device = monitorDevice;
+            resolutionsAt = 0;
+        }
+        var (cw, ch) = form.ClientSize;
+        if (form.IsMinimized || cw <= 0 || ch <= 0) return;
         {
             var mode = new DisplayMode
             {
@@ -88,15 +97,30 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
             refresh = EnumDisplaySettingsW(device, -1, ref mode) && mode.Frequency > 1 && mode.Frequency <= int.MaxValue
                 ? (int)mode.Frequency : 0;
         }
+        uint style = unchecked((uint)Win32.GetWindowLongPtr(form.Handle, Win32.GwlStyle).ToInt64());
         var kind = exclusiveActive ? DisplayWindowMode.Exclusive :
-            form.FormBorderStyle == FormBorderStyle.None ? DisplayWindowMode.Borderless :
-            form.WindowState == FormWindowState.Maximized ? DisplayWindowMode.Maximized : DisplayWindowMode.Windowed;
+            (style & Win32.WsCaption) == 0 ? DisplayWindowMode.Borderless :
+            form.IsMaximized ? DisplayWindowMode.Maximized : DisplayWindowMode.Windowed;
         current = current with
         {
             Mode = kind,
-            Resolution = new(form.ClientSize.Width, form.ClientSize.Height, refresh, refresh > 0 ? 1 : 0)
+            Resolution = new(cw, ch, refresh, refresh > 0 ? 1 : 0)
         };
     }
+
+    // Called once per frame from the player loop; replaces the WinForms timer.
+    public void TickPreview()
+    {
+        if (!previewActive || !PreviewExpired) return;
+        EndPreview();
+        try
+        {
+            if (!TryApply(previewRestore.Value, out var error)) Program.Log("Display preview restore failed: " + error);
+        }
+        catch (Exception error) { Program.Log("Display preview restore failed: " + error); }
+    }
+
+    private DisplayConfiguration? previewRestore;
 
     private DisplayResolution[] AvailableResolutions()
     {
@@ -168,6 +192,11 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
         else ChangeDisplaySettingsExW(device, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
     }
 
+    private const uint NormalStyle = Win32.WsOverlappedWindow | Win32.WsVisible;
+    private const uint NormalExStyle = Win32.WsExWindowEdge;
+    private const uint BorderlessStyle = Win32.WsPopup | Win32.WsVisible;
+    private const uint BorderlessExStyle = Win32.WsExWindowEdge;
+
     public bool TryApply(DisplayConfiguration target, out string? error)
     {
         error = null;
@@ -190,10 +219,10 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
         }
 
         var previous = current;
-        var oldBorder = form.FormBorderStyle;
-        var oldState = form.WindowState;
-        var oldBounds = oldState == FormWindowState.Normal ? form.Bounds : form.RestoreBounds;
-        var screen = Screen.FromControl(form);
+        var oldBounds = form.RestoreBounds;
+        var oldMaximized = form.IsMaximized;
+        uint oldStyle = unchecked((uint)Win32.GetWindowLongPtr(form.Handle, Win32.GwlStyle).ToInt64());
+        uint oldExStyle = unchecked((uint)Win32.GetWindowLongPtr(form.Handle, Win32.GwlExStyle).ToInt64());
         IsApplying = true;
         try
         {
@@ -211,16 +240,10 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
                 if (!SetDisplayMode(target.Resolution.Width, target.Resolution.Height,
                         (int)Math.Round(target.Resolution.Hertz)))
                     throw new InvalidOperationException("The display rejected the requested mode.");
-                form.SuspendLayout();
-                try
-                {
-                    form.WindowState = FormWindowState.Normal;
-                    form.FormBorderStyle = FormBorderStyle.None;
-                    var bounds = Screen.FromControl(form).Bounds;
-                    form.Bounds = new System.Drawing.Rectangle(bounds.X, bounds.Y,
-                        target.Resolution.Width, target.Resolution.Height);
-                }
-                finally { form.ResumeLayout(true); }
+                var bounds = Win32.MonitorBounds(form.Handle);
+                form.SetStyle(BorderlessStyle, 0);
+                form.SetBounds(bounds.Left, bounds.Top, target.Resolution.Width, target.Resolution.Height);
+                form.Focus();
             }
             else
             {
@@ -229,23 +252,30 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
                     (target.Mode == DisplayWindowMode.Windowed && !sameSize);
                 if (changeWindow)
                 {
-                    form.SuspendLayout();
-                    try
+                    if (target.Mode == DisplayWindowMode.Borderless)
                     {
-                        form.WindowState = FormWindowState.Normal;
-                        form.FormBorderStyle = target.Mode == DisplayWindowMode.Borderless ? FormBorderStyle.None : FormBorderStyle.Sizable;
-                        if (target.Mode == DisplayWindowMode.Borderless) form.Bounds = screen.Bounds;
-                        else if (target.Mode == DisplayWindowMode.Maximized) form.WindowState = FormWindowState.Maximized;
-                        else
-                        {
-                            form.ClientSize = new System.Drawing.Size(target.Resolution.Width, target.Resolution.Height);
-                            var area = screen.WorkingArea;
-                            form.Location = new System.Drawing.Point(
-                                Math.Clamp(form.Left, area.Left, Math.Max(area.Left, area.Right - form.Width)),
-                                Math.Clamp(form.Top, area.Top, Math.Max(area.Top, area.Bottom - form.Height)));
-                        }
+                        var bounds = Win32.MonitorBounds(form.Handle);
+                        form.SetWindowState(Win32.SwRestore);
+                        form.SetStyle(BorderlessStyle, BorderlessExStyle);
+                        form.SetBounds(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
                     }
-                    finally { form.ResumeLayout(true); }
+                    else if (target.Mode == DisplayWindowMode.Maximized)
+                    {
+                        form.SetStyle(NormalStyle, NormalExStyle);
+                        form.SetWindowState(Win32.SwMaximize);
+                    }
+                    else
+                    {
+                        form.SetWindowState(Win32.SwRestore);
+                        form.SetStyle(NormalStyle, NormalExStyle);
+                        form.SetClientSize(target.Resolution.Width, target.Resolution.Height);
+                        var area = Win32.MonitorWorkArea(form.Handle);
+                        var bounds = form.RestoreBounds;
+                        int x = Math.Clamp(bounds.Left, area.Left, Math.Max(area.Left, area.Right - bounds.Width));
+                        int y = Math.Clamp(bounds.Top, area.Top, Math.Max(area.Top, area.Bottom - bounds.Height));
+                        form.SetBounds(x, y, bounds.Width, bounds.Height);
+                    }
+                    form.Focus();
                 }
             }
             current = current with { VSync = target.VSync, FrameRateLimit = target.FrameRateLimit };
@@ -269,10 +299,10 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
                         (int)Math.Round(previous.Resolution.Hertz));
                 }
                 else RestoreDesktopMode();
-                form.WindowState = FormWindowState.Normal;
-                form.FormBorderStyle = oldBorder;
-                form.Bounds = oldBounds;
-                form.WindowState = oldState;
+                form.SetWindowState(Win32.SwRestore);
+                form.SetStyle(oldStyle, oldExStyle);
+                form.SetBounds(oldBounds.Left, oldBounds.Top, oldBounds.Width, oldBounds.Height);
+                if (oldMaximized) form.SetWindowState(Win32.SwMaximize);
                 current = previous;
                 RefreshFromWindow();
                 applyRenderer(previous.VSync);
@@ -285,38 +315,19 @@ internal sealed class HostDisplayControl : IDisplayControl, IDisplayPreviewContr
 
     public void BeginPreview(DisplayConfiguration restoreTo, TimeSpan timeout)
     {
-        if (previewTimer != null) throw new InvalidOperationException("A display preview is already active.");
+        if (previewActive) throw new InvalidOperationException("A display preview is already active.");
         if (timeout <= TimeSpan.Zero || timeout.TotalMilliseconds > int.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(timeout));
-        var timer = new System.Windows.Forms.Timer { Interval = Math.Max(1, (int)Math.Ceiling(timeout.TotalMilliseconds)) };
-        timer.Tick += (_, _) =>
-        {
-            if (!PreviewExpired)
-            {
-                double remaining = (previewTimeout - Stopwatch.GetElapsedTime(previewStarted)).TotalMilliseconds;
-                timer.Interval = Math.Max(1, (int)Math.Ceiling(remaining));
-                return;
-            }
-            timer.Stop();
-            try
-            {
-                if (!TryApply(restoreTo, out var error)) Program.Log("Display preview restore failed: " + error);
-            }
-            catch (Exception error) { Program.Log("Display preview restore failed: " + error); }
-        };
         previewStarted = Stopwatch.GetTimestamp();
         previewTimeout = timeout;
-        previewTimer = timer;
-        try { timer.Start(); }
-        catch { EndPreview(); throw; }
+        previewRestore = restoreTo;
+        previewActive = true;
     }
 
     public void EndPreview()
     {
-        var timer = previewTimer;
-        previewTimer = null;
-        timer?.Stop();
-        timer?.Dispose();
+        previewActive = false;
+        previewRestore = null;
     }
 
     public void Dispose()
@@ -342,8 +353,7 @@ internal static class FramePacer
         if (limit <= 0)
         {
             // No engine-side limit. With VSync on, Present already blocks until
-            // the display refresh (180 Hz here); sleeping here used to cost a
-            // whole 15.6 ms tick and pinned the host near 60 FPS.
+            // the display refresh; sleeping here used to cost a whole 15.6 ms tick.
             Thread.Sleep(0);
             return;
         }

@@ -222,6 +222,9 @@ internal sealed class RendererBridge : IDisposable
             })).ToArray(),
         UnlitObjects = features.UnlitObjects, NonShadowCasters = features.NonShadowCasters,
         ShowColliders = Environment.GetEnvironmentVariable("LUO_COLLIDER_DEBUG") == "1",
+        DebugLines = features.DebugLines.Count > 0
+            ? features.DebugLines.Select(l => (l.A, l.B)).ToArray()
+            : null,
         Decals = features.Decals.Select(d => new ProjectedDecal(d.WorldToLocal, d.Color, d.Texture)).ToArray(),
         Overlays = features.Overlays.Select(o => new OverlayObject(o.Object, o.Camera, o.Unlit, o.Camera.OrthographicSize)).ToArray()
     };
@@ -246,8 +249,17 @@ internal sealed class RendererBridge : IDisposable
         Quality(plan, root);
         foreach (var view in plan.Views)
         {
+            if (!view.Enabled) continue;
             if (!targets.TryGetValue(view.Target, out var target))
                 throw new InvalidDataException("Unknown render target: " + view.Target);
+            // Unity RecursivePortalCamera.cs:992-999: blit the previous complete
+            // image to the fallback before the terminal view samples it.
+            if (!string.IsNullOrEmpty(view.SnapshotTarget))
+            {
+                if (!targets.TryGetValue(view.SnapshotTarget, out var snapshot))
+                    throw new InvalidDataException("Unknown snapshot target: " + view.SnapshotTarget);
+                renderer.CopyTarget(target.Id, snapshot.Id);
+            }
             Post(view.PostProcess);
             var sourceLevel = view.Level ?? context.Level;
             renderer.RenderView(Filter(sourceLevel, view.Features, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), view.Camera, root,

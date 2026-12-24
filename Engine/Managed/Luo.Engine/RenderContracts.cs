@@ -45,6 +45,7 @@ public sealed record SceneVideoTexture(string Name,string Path,bool Loop=true,do
 {
     public bool NonBlocking { get; init; }
 }
+public readonly record struct SceneDebugLine(Vector3 A, Vector3 B);
 public sealed class SceneRenderFeatures
 {
     public Vector3[]? AmbientProbe { get; set; }
@@ -58,9 +59,11 @@ public sealed class SceneRenderFeatures
     public List<SceneDecal> Decals { get; } = new();
     public List<SceneOverlay> Overlays { get; } = new();
     public List<SceneParticleBatch> ParticleBatches { get; } = new();
+    public List<SceneDebugLine> DebugLines { get; } = new();
     public void Clear()
     {
         HiddenObjects.Clear(); UnlitObjects.Clear(); NonShadowCasters.Clear(); Decals.Clear(); Overlays.Clear(); ParticleBatches.Clear();
+        DebugLines.Clear();
         AmbientProbe=null; CameraBackground=null; SurfaceEffects.Clear(); ScreenSprites.Clear(); ScreenTexts.Clear();
     }
 }
@@ -74,6 +77,10 @@ public sealed class SceneRenderView
     public Vector4 ClipPlane { get; set; }
     public SceneRenderFeatures Features { get; } = new();
     public ScenePostProcess? PostProcess { get; set; }
+    // Skip this offscreen view when the portal aperture is outside the source frustum.
+    public bool Enabled { get; set; } = true;
+    // Copy Target into this named target before rendering, matching Unity recursion fallback blit.
+    public string? SnapshotTarget { get; set; }
 }
 public enum SceneTextureFilter { Point = 0, Bilinear = 1, Trilinear = 2 }
 public enum SceneUpscalingMode { Linear = 0, Fsr1 = 1, Temporal = 2 }

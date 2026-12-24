@@ -27,7 +27,7 @@ LuoEngine 的桌面游戏内容与玩法模块（.NET 8，目标框架 `net8.0`�
 
 - `LuoGameModule.cs`：游戏模块入口（`IGameModule`）；`Model.cs` 为存档/设置数据模型。
 - `Movement/SourcePlayer.cs`：角色状态机与运动规则（128 Hz 固定步）。
-- `Movement/SourceBrushWorld.cs`：静态 / 动态 / 运动学 / 不规则物体统一走 Source brush 碰撞与查询（实现 `IHullQuery`，供玩家、传送门、喷漆、传感器/水体使用）；Jolt 只负责动态刚体求解，动态网格由原生 `LuoPhysicsAddMeshEx` 接入。
+- `Movement/SourceBrushWorld.cs`：静态 / 动态 / 运动学 / 不规则物体统一走 Source brush 碰撞与查询（实现 `IHullQuery`，供玩家、传送门、喷漆、传感器/水体使用）；Jolt 只负责动态刚体求解，动态网格由原生 `LuoPhysicsAddMeshEx` 接入。传送门开洞后的 live brush 边可由 `CollectBrushEdges` 取出，游戏内 F3 画轮廓。
 - `Movement/MeshShellRecovery.cs`：静态 Mesh shell 位姿直接从 `SceneObject` 读取，不查 Jolt。
 - `Gameplay/PortalNetwork.cs`、`PortalSpace.cs`、`PortalViews.cs`：固定门对的穿越、开口/远端碰撞与递归视图。
 - `Gameplay/` 其余：跑图计时（`RunClock`）、检查点与存档、回放、跳跃统计（`JumpStatistics`）、涂鸦（`PaintTool`）、HUD、设置/按键、目录浏览器与图鉴（`Atlas`）、竞速（`RaceSession`）等。
@@ -50,8 +50,8 @@ python -B Games\LUO\Tools\audit_menu.py --unity-root D:\Unity\LUO --check
 
 ## 已知差异与未实现（现状）
 
-- 传送门：任意角度门对与玩家放门（PortalGun）、玩家穿越（含 Unity `ShouldForcePortalCrouch` 强制蹲伏）、动态刚体跨门（`PortalObjectTransport`，位姿/线速度变换 + 最小出口速度 + 出口穿透恢复）已对齐 Unity `Portal.cs` / `PortalableObject.cs` 核心语义；与 Unity 仍差：跨门物体远端碰撞预演（ObjectSpaceCollision）、门内物体视觉克隆、远端平台携带与跨门克隆。
-- 武器（第一关 / PortalLab）：Tab **RingMenu**（800 设计画布）、**PortalGun**（32×56 HU、`FixOverhangs`/交叠/地板吸附、**静态 Box 墙 Source brush 框雕孔**〔`PortalHostBrushCarve` / Unity `RebuildCarvedWall` 常数〕+ 门网格忽略）、**MagnetGun**（`role=magnet` 或动态刚体 + Gilbert + 枪口粒子）、**LaserGun**（≤500 段、全部门对、开口射线、反射/接收器标签 + 加法粒子光束）。与 Unity 仍差：Mesh 墙雕孔、预制 VFX、`LineRenderer` 网格。
+- 传送门：任意角度门对与玩家放门（PortalGun）、玩家穿越、动态/运动学物体跨门（`PortalObjectTransport`，ObjectSpaceCollision、位姿/线速度变换 + 最小出口速度 + 出口穿透恢复）与门内视觉克隆已实现。Engine 玩家出口恢复在映射落点先按 hull 尺寸将中心夹回出口孔口，再做碰撞清除与向出口外搜索，失败则回滚入口；此步骤对齐 Unity `TryFitHullIntoPortalOpening`。Box / Mesh 宿主开孔复用 Unity 的 hole-union cap 规则：不封前侧通行面，只保留开口侧壁与 blind recess 背盖；brush 厚化按已缩放的宿主局部尺寸处理，避免斜面薄碰撞体重复缩放；已雕孔宿主的原始 Box/Mesh 碰撞与 `procCollision:auto` 生成的补充碰撞代理都会纳入开孔替换；只从通行侧忽略 blind-recess 背盖，其余边缘/坡面支撑仍由真实 brush 几何负责。
+- 武器（第一关 / PortalLab）：Tab **RingMenu**（800 设计画布）、**PortalGun**（32×56 HU、`FixOverhangs`/交叠/地板吸附、**静态 Box / Mesh 墙 Source brush 框雕孔**〔`PortalHostBrushCarve` / Unity `RebuildCarvedWall` 常数〕+ 门网格忽略）、**MagnetGun**（`role=magnet` 或动态刚体 + Gilbert + 枪口粒子）、**LaserGun**（≤500 段、全部门对、开口射线、反射/接收器标签 + 加法粒子光束）。与 Unity 仍差：预制 VFX、`LineRenderer` 网格。游戏内 **F3** 画出当前实体碰撞轮廓（含开洞后的 brush），用来检查传送门开孔。
 - 菜单 / HUD 的屏幕内布局与鼠标直接操作部分仍由宿主侧栏回退；与 Unity 原版的逐像素画面对照尚未完成。
 - 导出器只覆盖当前已导出场景；更多嵌套 Prefab、场景脚本、完整输入重绑定未迁移。
 

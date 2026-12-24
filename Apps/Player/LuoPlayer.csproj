@@ -1,16 +1,46 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
-    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <TargetFramework>net8.0</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <!-- NativeAOT produces a self-contained native executable that runs on any
+         Windows x64 PC without installing or downloading the .NET runtime.
+         WinForms and runtime assembly loading are intentionally absent. -->
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- All JSON DTOs are source-generated in LuoJsonContext.cs; no runtime
+         reflection or dynamic code generation is needed. -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <StripSymbols>true</StripSymbols>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <IlcOptimizationPreference>Size</IlcOptimizationPreference>
+    <IlcFoldIdenticalMethodBodies>true</IlcFoldIdenticalMethodBodies>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Engine/Managed/Luo.Runtime/Luo.Runtime.csproj" />
     <ProjectReference Include="../../Engine/Managed/Luo.ProcMesh/Luo.ProcMesh.csproj" />
     <ProjectReference Include="../../Engine/Managed/Luo.Rendering/Luo.Rendering.csproj" />
+    <!-- Static compile-time reference: game modules are compiled into the AOT exe. -->
+    <ProjectReference Include="../../Games/LUO/LUO.Game.csproj" />
   </ItemGroup>
+  <!-- AOT links reference DLLs; do not litter the publish folder with their PDB/DLL outputs. -->
+  <ItemGroup>
+    <ProjectReference Update="@(ProjectReference)">
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </ProjectReference>
+  </ItemGroup>
+  <Target Name="StripPublishedDebugSymbols" AfterTargets="_CopyAotSymbols;Publish">
+    <ItemGroup>
+      <_PublishedPdb Include="$(PublishDir)*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_PublishedPdb)" />
+  </Target>
 </Project>

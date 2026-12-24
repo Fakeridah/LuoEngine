@@ -61,6 +61,8 @@ LUO_API uint32_t LUO_CALL LuoRendererCreateTexture(void* renderer, int32_t width
 LUO_API void LUO_CALL LuoRendererDestroyTexture(void* renderer, uint32_t texture);
 LUO_API uint32_t LUO_CALL LuoRendererCreateTarget(void* renderer, int32_t width, int32_t height);
 LUO_API void LUO_CALL LuoRendererDestroyTarget(void* renderer, uint32_t target);
+LUO_API int32_t LUO_CALL LuoRendererCopyTarget(void* renderer, uint32_t source, uint32_t destination);
+LUO_API int32_t LUO_CALL LuoRendererCopyTarget(void* renderer, uint32_t source, uint32_t destination);
 LUO_API int32_t LUO_CALL LuoRendererBegin(void* renderer, const LuoFrame* frame);
 LUO_API int32_t LUO_CALL LuoRendererDraw(void* renderer, const LuoDraw* draw);
 LUO_API void LUO_CALL LuoRendererEnd(void* renderer);

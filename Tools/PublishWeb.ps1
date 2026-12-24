@@ -22,6 +22,10 @@ $destGame = Join-Path $OutDir 'Games\LUO'
 New-Item -ItemType Directory -Force -Path $destGame | Out-Null
 Copy-Item -Force (Join-Path $Games '*.luoproject') $destGame
 Copy-Item -Recurse -Force (Join-Path $Games 'Levels') (Join-Path $destGame 'Levels')
+if (Test-Path (Join-Path $Games 'Content')) {
+  Copy-Item -Recurse -Force (Join-Path $Games 'Content') (Join-Path $destGame 'Content')
+}
+Copy-Item -Force (Join-Path $Web 'vendor\three.core.js') (Join-Path $OutDir 'vendor\three.core.js')
 
 Write-Host "Done: $OutDir"
 Write-Host "Preview: cd Web; npx --yes serve -l 3000 (or serve $OutDir)"

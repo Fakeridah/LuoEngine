@@ -8,6 +8,7 @@ public sealed class SceneRenderPlanDto
     public int SchemaVersion { get; set; } = 1;
     public CameraStateDto? Camera { get; set; }
     public List<RenderViewDto> Views { get; set; } = new();
+    public List<RenderTargetDto> Targets { get; set; } = new();
     public List<DrawableDto> Drawables { get; set; } = new();
     public Dictionary<string, ProcMeshBufferDto> Meshes { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, LitMaterialDto> Materials { get; set; } = new(StringComparer.Ordinal);
@@ -36,6 +37,16 @@ public sealed class RenderViewDto
     public string Target { get; set; } = "";
     public CameraStateDto Camera { get; set; } = new();
     public float[] ClipPlane { get; set; } = { 0, 0, 0, 0 };
+    public bool Enabled { get; set; } = true;
+    public string? SnapshotTarget { get; set; }
+    public List<DrawableDto> Drawables { get; set; } = new();
+}
+
+public sealed class RenderTargetDto
+{
+    public string Name { get; set; } = "";
+    public int Width { get; set; }
+    public int Height { get; set; }
 }
 
 public sealed class DrawableDto
@@ -61,6 +72,13 @@ public sealed class LitMaterialDto
     public float Metallic { get; set; }
     public float Smoothness { get; set; } = .5f;
     public bool DoubleSided { get; set; }
+    public string BaseTexture { get; set; } = "";
+    public bool ScreenProjection { get; set; }
+    public float[] Emission { get; set; } = { 0, 0, 0 };
+    public bool AlphaClip { get; set; }
+    public float AlphaCutoff { get; set; } = .5f;
+    public bool Transparent { get; set; }
+    public bool PortalFringe { get; set; }
 }
 
 public sealed class LocalLightDto

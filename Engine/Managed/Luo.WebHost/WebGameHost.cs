@@ -59,8 +59,13 @@ public sealed class WebGameHost : IDisposable
         project = null;
     }
 
-    private static ProcMeshBufferDto? ResolveProcMesh(SceneObject obj)
+    private ProcMeshBufferDto? ResolveProcMesh(SceneObject obj)
     {
+        if (project != null && obj.Mesh.EndsWith(".obj", StringComparison.OrdinalIgnoreCase))
+        {
+            string path = Path.GetFullPath(Path.Combine(project.Root, obj.Mesh));
+            if (File.Exists(path)) return ObjMeshLoader.Load(path);
+        }
         if (!LegacyPrimitiveMap.TryCreateRequest(obj.Mesh, obj.Proc, obj.Name, out var request)) return null;
         var result = global::Luo.ProcMesh.ProcMesh.Generate(request);
         return new ProcMeshBufferDto

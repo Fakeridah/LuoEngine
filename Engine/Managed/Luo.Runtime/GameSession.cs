@@ -9,7 +9,7 @@ namespace Luo.Runtime;
 public sealed class GameSession : IDisposable
 {
     private readonly ProjectFile project;
-    private readonly Type moduleType;
+    private readonly Func<IGameModule> moduleFactory;
     private readonly ISaveStore saves;
     private readonly Action<string> log;
     private readonly IDisplayControl? display;
@@ -36,7 +36,7 @@ public sealed class GameSession : IDisposable
         this.display = display;
         this.hostServices = hostServices ?? DesktopGameHostServices.Instance;
         availableLevelIds = project.Data.Levels.Keys.ToHashSet(StringComparer.Ordinal);
-        moduleType = project.LoadModule();
+        moduleFactory = project.LoadModule();
         Load(initialLevel ?? project.Data.EntryLevel);
     }
     private string? loadError;
@@ -45,7 +45,7 @@ public sealed class GameSession : IDisposable
     private void Load(string id)
     {
         LevelData level = project.ReadLevel(id);
-        var next = (IGameModule)Activator.CreateInstance(moduleType)!;
+        var next = moduleFactory();
         int? requiredRate = next.RequiredTickRate;
         if (requiredRate is int rate && (rate < 1 || rate > 1000 || rate != project.Data.TickRate))
             throw new InvalidDataException($"Game module requires a valid fixed tick rate of {rate} Hz; project specifies {project.Data.TickRate} Hz.");

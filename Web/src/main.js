@@ -11,6 +11,10 @@ const MAX_CATCHUP_STEPS = 8;
 async function bootstrap() {
   const host = await createHost({
     fixtureUrl: new URL('../fixtures/render-plan.sample.json', import.meta.url).href,
+    wasmBase: new URL('../wasm/', import.meta.url).href,
+    projectUrl: new URL('../Games/LUO/PortalLab.luoproject', import.meta.url).href,
+    projectRootUrl: new URL('../Games/LUO/', import.meta.url).href,
+    level: 'luo.portal-lab',
   });
   const renderer = new ThreeRenderer(canvas);
   const hud = new HudOverlay();
@@ -18,7 +22,7 @@ async function bootstrap() {
   const saves = new WebSaveStore();
 
   input.bind(canvas);
-  await host.loadProject({ mock: true });
+  await host.loadProject({ mock: host.mode === 'mock' });
 
   let accumulator = 0;
   let last = performance.now();

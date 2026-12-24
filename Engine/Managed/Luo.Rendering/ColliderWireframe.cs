@@ -11,6 +11,14 @@ internal static class ColliderWireframe
     private const float LineHalf = 0.008f; // world-space half-thickness of a wire
     private static readonly Vector4 Green = new(0.05f, 1f, 0.15f, 1f);
 
+    public static void AppendLines(IReadOnlyList<(Vector3 A, Vector3 B)> lines, string contentRoot,
+        Func<string, string, uint> mesh,
+        List<(DrawData Draw, LightmapData? Lightmap, SurfaceEffectData? Surface, uint Id)> draws)
+    {
+        uint cube = mesh("cube", contentRoot);
+        foreach (var (a, b) in lines) Add(draws, cube, a, b);
+    }
+
     // Appends wireframe draws into the given list. `mesh` resolves the built-in cube.
     public static void Append(IReadOnlyList<SceneObject> objects, string contentRoot,
         Func<string, string, uint> mesh,
