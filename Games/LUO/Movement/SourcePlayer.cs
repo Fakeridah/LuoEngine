@@ -672,9 +672,30 @@ public sealed class SourcePlayer
             lastStandLogTick = Environment.TickCount64;
             var stand = Trace(Center(Feet, Height), Half(Height), -Up * (2f * UnitPerHu + Skin));
             if (stand is { } s)
+            {
                 PortalNetwork.DiagnosticsSink?.Invoke(
                     $"stand feet=({Feet.X:F2},{Feet.Y:F2},{Feet.Z:F2}) entity={s.Entity} body={s.Body} " +
                     $"point=({s.Point.X:F2},{s.Point.Y:F2},{s.Point.Z:F2}) n=({s.Normal.X:F2},{s.Normal.Y:F2},{s.Normal.Z:F2})");
+                // Dump every brush plane near the contact whose normal matches
+                // the stand surface — identifies the exact culprit brush.
+                if (brushWorld is not null)
+                {
+                    foreach (var brush in brushWorld.Brushes)
+                    {
+                        if (brush.Entity != s.Entity) continue;
+                        foreach (var plane in brush.Planes)
+                        {
+                            if (Vector3.Dot(plane.Normal, s.Normal) < 0.995f) continue;
+                            if (MathF.Abs(Vector3.Dot(plane.Normal, s.Point) - plane.Distance) > 0.05f) continue;
+                            PortalNetwork.DiagnosticsSink?.Invoke(
+                                $"culprit-brush planes={brush.Planes.Length} body={brush.Body} dynamic={brush.Dynamic} " +
+                                $"n=({plane.Normal.X:F3},{plane.Normal.Y:F3},{plane.Normal.Z:F3}) d={plane.Distance:F3} " +
+                                $"point=({s.Point.X:F2},{s.Point.Y:F2},{s.Point.Z:F2})");
+                            break;
+                        }
+                    }
+                }
+            }
         }
         if (Grounded)
         {
