@@ -99,17 +99,17 @@ float4 PSMain(PixelInput input) : SV_Target
     float3 rgb;
     if (intensity > 1e-4)
     {
-        // PortalWhite.graph: Power(cg,2) -> Alpha.x ; Clamp(Power(cg,2),0,_Intensity).R -> BaseColor
-        float4 pow2 = pow(circleGlow, 2.0);
-        alpha = saturate(pow2.x);
-        rgb = min(pow2.x, intensity).xxx;
+        // PortalWhite.shadergraph: Power(circleGlow, 2).x -> Alpha ; Clamp(Power(circleGlow, 2), 0, _Intensity).r -> BaseColor
+        float pow2 = pow(max(circleGlow.x, 0.0), 2.0);
+        alpha = saturate(pow2);
+        rgb = min(pow2, intensity).xxx;
         rgb *= alpha; // PortalWhite.shadergraph AlphaMode Premultiply
     }
     else
     {
-        float alphaPower = max(Metallic, 1.0); // PortalBlack.graph Power B = 1.6
-        float glowLuma = dot(circleGlow.rgb, float3(0.299, 0.587, 0.114));
-        alpha = saturate(pow(glowLuma, alphaPower));
+        // PortalBlack.shadergraph: Power(circleGlow, 1.6) -> Vector4-to-Vector1 Alpha takes .x directly.
+        float alphaPower = max(Metallic, 1.0);
+        alpha = saturate(pow(max(circleGlow.x, 0.0), alphaPower));
         rgb = float3(0.0, 0.0, 0.0);
     }
     clip(alpha - AlphaCutoff);

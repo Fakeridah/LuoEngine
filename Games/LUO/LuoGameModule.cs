@@ -1481,19 +1481,18 @@ public sealed partial class LuoGameModule : IGameModule
         context.Camera.Near = player.Portals.Any ? camera.PortalNear : camera.Near;
         context.Camera.Far = camera.Far;
         characterVisuals?.Update();
-        bool aperturesReady = weaponLoadout?.PortalPlacement is { BluePlaced: true, OrangePlaced: true } pp
+        bool aperturesReady = weaponLoadout?.PortalPlacement is { } pp
             ? pp.ArePortalRenderersReady
             : true;
         portalViews?.SyncGhostClones(portalObjectTransport, context.Bodies);
         Dictionary<uint, float>? vfxScales = null;
         if (weaponLoadout?.PortalPlacement is { } placement)
         {
-            vfxScales = new Dictionary<uint, float>();
-            foreach (var passage in player.Portals.Passages)
+            vfxScales = new Dictionary<uint, float>
             {
-                vfxScales[passage.Entry.Id] = placement.VfxScale(passage.Entry.Id);
-                vfxScales[passage.Exit.Id] = placement.VfxScale(passage.Exit.Id);
-            }
+                [PlayerPortalPlacement.BluePortalId] = placement.VfxScale(PlayerPortalPlacement.BluePortalId),
+                [PlayerPortalPlacement.OrangePortalId] = placement.VfxScale(PlayerPortalPlacement.OrangePortalId),
+            };
         }
         portalViews?.Update(context.Camera, aperturesReady, vfxScales);
     }

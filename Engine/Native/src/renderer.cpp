@@ -364,7 +364,7 @@ struct Renderer {
     UINT particleCapacity=0;
     ComPtr<ID3D11RasterizerState> raster[2][2][2], spriteScissorRaster;
     ComPtr<ID3D11DepthStencilState> depthWrite, depthRead, noDepth, depthAlways;
-    ComPtr<ID3D11DepthStencilState> portalMark[2], portalNearCap[2], portalDepthClear[2], portalTest[2], portalDepthRestore[2], portalStencilClear, portalOverlap, portalFringeOutside[2];
+    ComPtr<ID3D11DepthStencilState> portalMark[2], portalNearCap[2], portalDepthClear[2], portalTest[2], portalDepthRestore[2], portalStencilClear, portalOverlap, portalFringeOutside[2], portalFringeInside[2];
     ComPtr<ID3D11RasterizerState> portalMarkRaster;
     ComPtr<ID3D11BlendState> alphaBlend, premultipliedBlend, additiveBlend, noColor;
     ComPtr<ID3D11SamplerState> materialSampler, materialPointSampler, materialBilinearSampler, clampSampler, shadowSampler, skySampler;
@@ -731,6 +731,12 @@ struct Renderer {
             outside.FrontFace.StencilFunc = D3D11_COMPARISON_NOT_EQUAL;
             outside.BackFace.StencilFunc = D3D11_COMPARISON_NOT_EQUAL;
             Check(device->CreateDepthStencilState(&outside, &portalFringeOutside[p]), "Create portal fringe outside state");
+
+            // Fringe inside this portal's ellipse (including stencil=12 overlap) skips depth test
+            // so restored aperture depth never clips the inner ring or overlapping portal fringes.
+            D3D11_DEPTH_STENCIL_DESC inside = test;
+            inside.StencilReadMask = bit;
+            Check(device->CreateDepthStencilState(&inside, &portalFringeInside[p]), "Create portal fringe inside state");
         }
         {
             D3D11_DEPTH_STENCIL_DESC clearBits{};
@@ -1559,7 +1565,7 @@ struct Renderer {
             UINT ref = slot == 0 ? 4u : 8u;
             if (depthTest && frame.target == 0) {
                 drawFringe(d, portalFringeOutside[slot].Get(), ref);
-                drawFringe(d, portalTest[slot].Get(), ref);
+                drawFringe(d, portalFringeInside[slot].Get(), ref);
             } else {
                 drawFringe(d, depthTest ? depthRead.Get() : noDepth.Get(), 0);
             }
