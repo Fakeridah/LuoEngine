@@ -46,7 +46,7 @@ public sealed partial class LuoGameModule : IGameModule
     }
     private readonly List<PendingTeleport> pendingTeleports = [];
     private bool finished, replayTruncated, finishedBeforeReplay;
-    private bool colliderDebug = true;
+    private bool colliderDebug;
     private readonly List<(Vector3 A, Vector3 B)> colliderDebugEdges = [];
     private HashSet<uint> inside = [];
     private readonly List<PlayerLocation> manualCheckpoints = [];
@@ -190,7 +190,6 @@ public sealed partial class LuoGameModule : IGameModule
             weaponLoadout.Prepare();
             Notify(context, "武器：Tab 环菜单选枪 · 传送枪左右键放门");
         }
-        PortalNetwork.DiagnosticsSink = message => context.Log("[PortalX] " + message);
         player.PortalTraversed += passage =>
         {
             context.Camera.RequestTemporalHistoryReset();
@@ -284,7 +283,6 @@ public sealed partial class LuoGameModule : IGameModule
         var carvedHosts = player.SolidWorld?.ApplyPortalCarves(net.Passages, context.Level.Objects)
             ?? (IReadOnlyList<PortalCarvedHost>)[];
         net.AttachCarvedHosts(carvedHosts);
-        net.AttachClampedHoles(PortalNetwork.ComputeClampedHoles(net.Passages, context.Level.Objects));
         portalObjectTransport ??= new PortalObjectTransport();
         portalObjectTransport.Reset();
     }

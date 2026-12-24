@@ -61,7 +61,6 @@ internal sealed class PlayerWindow : IDisposable
     private readonly Win32Window window;
     private readonly IPlayerMouseCapture mouseCapture;
     private readonly ISaveStore? saves;
-    private readonly TextWriter? inputLog;
     private readonly Stopwatch clock = new();
     private readonly ScreenPresentation presentation = new();
     private readonly HashSet<string> held = new(StringComparer.Ordinal);
@@ -87,12 +86,11 @@ internal sealed class PlayerWindow : IDisposable
     private Win32.Point pendingPointerStart;
     internal bool StartupFailed { get; private set; }
 
-    public PlayerWindow(ProjectFile project, string? initialLevel, IPlayerMouseCapture? mouseCapture = null, ISaveStore? saves = null, TextWriter? inputLog = null)
+    public PlayerWindow(ProjectFile project, string? initialLevel, IPlayerMouseCapture? mouseCapture = null, ISaveStore? saves = null)
     {
         this.project = project; this.initialLevel = initialLevel;
         this.mouseCapture = mouseCapture ?? new RawInputMouseCapture(project.Data);
         this.saves = saves;
-        this.inputLog = inputLog;
         window = new Win32Window(project.Data.Name + " | LuoEngine", 1280, 720);
         window.SetMinimumSize(640, 400);
         presentation.ReadClipboardText = () => DesktopClipboard.ReadText(Program.Log);
@@ -444,7 +442,6 @@ internal sealed class PlayerWindow : IDisposable
                 {
                     var tickInput = TakeInput(lookPerStep);
                     game.FixedUpdate(tickInput, (float)step);
-                    inputLog?.WriteLine(InputRecording.FormatTickInput(tickInput, game.Context.Camera.Position));
                     accumulator -= step;
                     if (game.Context.Paused || game.ExitRequested) { accumulator = 0; break; }
                 }

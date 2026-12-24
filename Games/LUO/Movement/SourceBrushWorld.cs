@@ -741,39 +741,9 @@ public sealed class SourceBrushWorld : IHullQuery
         foreach (var (entity, original) in staticBrushesByEntity)
         {
             if (original.Count == 0) continue;
-            // The visible ground in exported levels can be several stacked
-            // surfaces (e.g. a terrain mesh lying on a base slab). A portal
-            // placed through the top surface must cut every static body whose
-            // surface lies at the aperture, or the covering layers hide the
-            // hole and bump the player at the portal edge. But orientation
-            // must match: Unity only ever carves the surface the portal sits
-            // on — handing a FLOOR portal's opening to a VERTICAL wall treats
-            // the wall's height axis as the thickness axis and slices the
-            // whole wall into full-height slots. Gate: the entity must own a
-            // face parallel to the portal plane (±25°, the same 0.9 threshold
-            // TryGetPortalWallAxis uses) lying within the aperture's reach.
-            Vector3 portalNormal = openings[0].Frame.Normal;
-            bool orientationMatches = false;
-            foreach (var brush in original)
-            {
-                foreach (var plane in brush.Planes)
-                {
-                    if (MathF.Abs(Vector3.Dot(plane.Normal, portalNormal)) < 0.9f) continue;
-                    foreach (var opening in openings)
-                    {
-                        if (MathF.Abs(Vector3.Dot(plane.Normal, opening.Frame.Position) - plane.Distance) > 1.2f)
-                            continue;
-                        orientationMatches = true;
-                        break;
-                    }
-                    if (orientationMatches) break;
-                }
-                if (orientationMatches) break;
-            }
-            if (!orientationMatches) continue;
-            var entityOpenings = new List<PortalCarveOpening>(openings.Count);
-            foreach (var opening in openings)
-                entityOpenings.Add(opening with { HostEntityId = entity });
+            // Unity Portal.cs CarveHostWall: each portal carves only its own host entity.
+            var entityOpenings = openings.Where(o => o.HostEntityId == entity).ToList();
+            if (entityOpenings.Count == 0) continue;
             PortalCarveHostContext? hostCtx = null;
             if (objectById.TryGetValue(entity, out var obj) && obj.Collider is { } col)
             {

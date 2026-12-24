@@ -34,14 +34,14 @@ public sealed class SourcePlayer
     private uint SolidMask => DefaultRaycastLayers & (layerTags?.CollisionMasks[playerLayer] ?? uint.MaxValue);
     private PortalNetwork portals;
     private uint recentExitPortalId;
-    private long lastStandLogTick;
+    private uint portalEnvironmentId;
     private Vector3 portalEyeOffsetWorld;
     public PortalNetwork Portals => portals;
     public Vector3 PortalEyeOffsetWorld => portalEyeOffsetWorld;
     public Vector3 RenderEyePosition => EyePosition + portalEyeOffsetWorld;
     // Unity PortablePlayer.PortalEnvironment (m_hPortalEnvironment) used by TryGetPortalViewPose fallback.
-    public uint RecentPortalEnvironmentId => recentExitPortalId;
-    public void ReplacePortals(PortalNetwork network) { portals = network ?? throw new ArgumentNullException(nameof(network)); recentExitPortalId = 0; }
+    public uint RecentPortalEnvironmentId => portalEnvironmentId;
+    public void ReplacePortals(PortalNetwork network) { portals = network ?? throw new ArgumentNullException(nameof(network)); recentExitPortalId = 0; portalEnvironmentId = 0; }
     public void AdvancePortalEyeOffset(float dt)
     {
         if (dt <= 0f) return;
@@ -655,48 +655,19 @@ public sealed class SourcePlayer
         var result = ordinary;
         if (Grounded && ordinary.Blocked && ProjectHorizontal(velocity).LengthSquared() > 1e-8f)
             result = TryStep(Feet, velocity, dt, ordinary);
+        Vector3 previousFeet = Feet;
         if (MoveEnabled) result = TraversePortals(Feet, result, dt);
         AdvancePortalEyeOffset(dt);
         Feet = result.Position;
         RecoverAfterMove();
+        portalEnvironmentId = Portals.Any
+            ? Portals.FindPlayerPortalEnvironment(previousFeet, Feet, Half(Height), Up, portalEnvironmentId)
+            : 0;
         velocity = result.Velocity;
         bool priorGround = Grounded;
         Velocity = velocity;
         Grounded = FindGround(priorGround, out ground);
         GroundBody = Grounded ? ground : 0;
-        // Standing-on diagnostic: names the exact brush surface under the feet
-        // (entity, point, normal) so an invisible prop/rim can be identified
-        // from the log without the collider debug showing it.
-        if (Grounded && Environment.TickCount64 - lastStandLogTick > 500)
-        {
-            lastStandLogTick = Environment.TickCount64;
-            var stand = Trace(Center(Feet, Height), Half(Height), -Up * (2f * UnitPerHu + Skin));
-            if (stand is { } s)
-            {
-                PortalNetwork.DiagnosticsSink?.Invoke(
-                    $"stand feet=({Feet.X:F2},{Feet.Y:F2},{Feet.Z:F2}) entity={s.Entity} body={s.Body} " +
-                    $"point=({s.Point.X:F2},{s.Point.Y:F2},{s.Point.Z:F2}) n=({s.Normal.X:F2},{s.Normal.Y:F2},{s.Normal.Z:F2})");
-                // Dump every brush plane near the contact whose normal matches
-                // the stand surface — identifies the exact culprit brush.
-                if (brushWorld is not null)
-                {
-                    foreach (var brush in brushWorld.Brushes)
-                    {
-                        if (brush.Entity != s.Entity) continue;
-                        foreach (var plane in brush.Planes)
-                        {
-                            if (Vector3.Dot(plane.Normal, s.Normal) < 0.995f) continue;
-                            if (MathF.Abs(Vector3.Dot(plane.Normal, s.Point) - plane.Distance) > 0.05f) continue;
-                            PortalNetwork.DiagnosticsSink?.Invoke(
-                                $"culprit-brush planes={brush.Planes.Length} body={brush.Body} dynamic={brush.Dynamic} " +
-                                $"n=({plane.Normal.X:F3},{plane.Normal.Y:F3},{plane.Normal.Z:F3}) d={plane.Distance:F3} " +
-                                $"point=({s.Point.X:F2},{s.Point.Y:F2},{s.Point.Z:F2})");
-                            break;
-                        }
-                    }
-                }
-            }
-        }
         if (Grounded)
         {
             if (!priorGround) Land();
@@ -1471,7 +1442,7 @@ public sealed class SourcePlayer
             bool exitCrouched = Crouched || forceDuck;
 
             Vector3 transformedCenter = link.MapPoint(currCenter);
-            Vector3 transformedFeet = transformedCenter - Up * half.Y;
+            Vector3 transformedFeet = transformedCenter - Up * exitHalf.Y;
             if (!TryRecoverPortalExit(passage.Exit.Frame, ref transformedFeet, exitHalf, exitCrouched))
             {
                 Vector3 rollback = FindSafePortalEntryRollbackPosition(passage.Entry.Frame, start, half);
@@ -1486,7 +1457,7 @@ public sealed class SourcePlayer
                 result = new SlideResult(rollback, blockedVel, true);
                 break;
             }
-            transformedCenter = transformedFeet + Up * half.Y;
+            transformedCenter = transformedFeet + Up * exitHalf.Y;
 
             var mappedView = link.MapRotation(CameraRotation);
             // Unity Portal.cs / GokzKzTimerMovement.cs NEVER flips gravitySign on portal crossing.
@@ -1532,6 +1503,7 @@ public sealed class SourcePlayer
             Vector3 newEye = transformedFeet + Up * ((64f - 18f * EyeDuckAmount) * UnitPerHu);
             portalEyeOffsetWorld = transformedOldEye - newEye;
             recentExitPortalId = passage.Exit.Id;
+            portalEnvironmentId = passage.Exit.Id;
 
             Grounded = false; GroundBody = 0; haveGroundPose = false;
             OnLadder = false; waterJumpRemaining = 0;
@@ -1568,9 +1540,6 @@ public sealed class SourcePlayer
             exitFrame, center, half, out Vector3 fittedCenter);
         Vector3 fittedFeet = feet + (fittedCenter - center);
         bool fittedClear = IsClear(fittedFeet, gravitySign, crouched, stuckRecovery: true);
-        PortalNetwork.DiagnosticsSink?.Invoke(
-            $"recover fit={fitsAperture} clear={fittedClear} " +
-            $"feet=({feet.X:F2},{feet.Y:F2},{feet.Z:F2}) fitted=({fittedFeet.X:F2},{fittedFeet.Y:F2},{fittedFeet.Z:F2})");
         if (fitsAperture && fittedClear)
         {
             feet = fittedFeet;
@@ -1598,8 +1567,6 @@ public sealed class SourcePlayer
                 continue;
             if (IsClear(candidate, gravitySign, crouched, stuckRecovery: true))
             {
-                PortalNetwork.DiagnosticsSink?.Invoke(
-                    $"recover-search d={distanceHu}HU feet=({candidate.X:F2},{candidate.Y:F2},{candidate.Z:F2})");
                 feet = candidate;
                 return true;
             }
