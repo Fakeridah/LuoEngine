@@ -437,6 +437,59 @@
       }
     },
     {
+      "id": 3100891843,
+      "name": "Cube (7)",
+      "position": {
+        "x": -28.45,
+        "y": 0.5,
+        "z": 11.34
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 13.591816,
+        "z": 4.66
+      },
+      "mesh": "cube",
+      "layer": 8,
+      "tag": "Untagged",
+      "visible": true,
+      "material": {
+        "baseColor": {
+          "x": 0.6038274168968201,
+          "y": 0.13590189814567566,
+          "z": 0.0006114550633355975,
+          "w": 1.0
+        },
+        "smoothness": 0.5
+      },
+      "collider": {
+        "kind": "Box",
+        "motion": "Static",
+        "layer": 8,
+        "sensor": false,
+        "center": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "halfExtents": {
+          "x": 0.5,
+          "y": 0.5,
+          "z": 0.5
+        }
+      },
+      "properties": {
+        "sourceMaterialGuid": "edb8c1304fde72a408b5cf816d478f15",
+        "materialStatus": "sampled-base-color"
+      }
+    },
+    {
       "id": 3091494737,
       "name": "Plane",
       "position": {

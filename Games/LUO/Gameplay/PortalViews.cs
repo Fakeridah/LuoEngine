@@ -24,8 +24,7 @@ public sealed class PortalViews : IDisposable
     private readonly Dictionary<uint, uint> surfaceIds = new();
     private readonly Dictionary<uint, uint> fringeIds = new();
     private const string PortalFringeNoise = "Content/Meshes/PortalNoise4.png";
-    private const float PortalWhiteIntensity = 36.2f; // PortalWrite.mat _Intensity
-    private const float PortalVfxOpenScale = 1.2f; // Portal.cs Renderer.enabled gate
+    private const float PortalWhiteIntensity = 6.31f; // Unity PortalWrite.mat:111 _Intensity
     private readonly Dictionary<uint, int> portalSlots = new();
     private readonly Dictionary<uint, string> fallbackByPortal = new();
 
@@ -231,8 +230,9 @@ public sealed class PortalViews : IDisposable
         if (texture != null) surface.Properties["baseTextureProjection"] = "screen";
         surface.Properties["portalSlot"] = portalSlots.GetValueOrDefault(side.Id).ToString(System.Globalization.CultureInfo.InvariantCulture);
         // Unity PortalApertureRendererFeature.cs:202-205 + RecursivePortalCamera.cs:482:
-        // partial aperture overlap uses the most recently placed portal's accent colour.
-        if (lastPlacedPortalIndex == 1 && side.Id is 90_002 or 12)
+        // partial aperture overlap uses the most recently placed portal's accent colour (tie-break = 1).
+        int latest = lastPlacedPortalIndex is 0 or 1 ? lastPlacedPortalIndex : 1;
+        if (latest == 1)
             surface.Properties["overlapColor"] = "orange";
         return surface;
     }
@@ -368,15 +368,9 @@ public sealed class PortalViews : IDisposable
             node.View.ClipPlane = new(clipNormal, -planeW);
             node.View.Enabled = ShouldUpdatePortalView(node.Passage.Entry.Frame, source, node.RecursionLevel);
             SetVisibility(node.View.Features, node.Surfaces, dest.Position, aperturesReady);
-            // Unity RenderPortalView disables portal surfaces only; portalWhite/portalBlack stay enabled.
+            // Unity RenderPortalView disables portal surfaces only; portalWhite/portalBlack stay enabled while placed.
             for (int fi = 0; fi < mainFringes.Count; fi++)
-            {
-                uint portalId = ExtractPortalId(mainSurfaces[fi].Name);
-                float scale = ResolvePortalVfxScale(portalId, vfxScales);
-                bool show = aperturesReady && (portalId is 11 or 12 || scale >= PortalVfxOpenScale);
-                if (show) node.View.Features.HiddenObjects.Remove(mainFringes[fi].Id);
-                else node.View.Features.HiddenObjects.Add(mainFringes[fi].Id);
-            }
+                node.View.Features.HiddenObjects.Remove(mainFringes[fi].Id);
         }
         foreach (var node in nodes)
         {
@@ -389,14 +383,31 @@ public sealed class PortalViews : IDisposable
                 obj.Material.BaseTexture = texture;
             }
         }
-        SetVisibility(context.Rendering.Main, mainFrames, camera.Position, aperturesReady);
-        SetVisibility(context.Rendering.Main, mainFringeFrames, camera.Position, aperturesReady);
-        ApplyCoincidentMainVisuals(camera, aperturesReady);
+        SetMainApertureVisibility(context.Rendering.Main, camera.Position, aperturesReady);
+        // Unity Portal.cs:374-382: vfx (portalWhite/portalBlack) stays visible from scale 0.01 -> 1.25;
+        // only the aperture Renderer is gated on otherPlaced && vfx > 1.2.
+        SetVisibility(context.Rendering.Main, mainFringeFrames, camera.Position, aperturesReady: true);
+        ApplyCoincidentMainVisuals();
+    }
+
+    private void SetMainApertureVisibility(SceneRenderFeatures features, Vector3 cameraPosition, bool aperturesReady)
+    {
+        for (int i = 0; i < mainFrames.Count; i++)
+        {
+            var (id, frame) = mainFrames[i];
+            uint portalId = ExtractPortalId(mainSurfaces[i].Name);
+            bool isAuthored = portalId is 11 or 12;
+            bool paired = mainSurfaces[i].Properties.ContainsKey("baseTextureProjection");
+            bool ready = isAuthored || (paired && aperturesReady);
+            if (ready && frame.SignedDistance(cameraPosition) > -PortalNearClipUnity)
+                features.HiddenObjects.Remove(id);
+            else
+                features.HiddenObjects.Add(id);
+        }
     }
 
     private void SyncMainPortalVisuals(IReadOnlyDictionary<uint, float>? vfxScales)
     {
-        var features = context.Rendering.Main;
         for (int i = 0; i < mainFrames.Count; i++)
         {
             uint portalId = ExtractPortalId(mainSurfaces[i].Name);
@@ -410,12 +421,6 @@ public sealed class PortalViews : IDisposable
                 mainFringes[i].Position = frame.Position + frame.Normal * .008f;
                 mainFringes[i].Rotation = Quaternion.Normalize(frame.Rotation * PortalFringeMeshFix(portalId));
             }
-            // Portal Lab 11/12: always-on VFX. Gun portals gate on ArePortalRenderersReady via SetVisibility.
-            bool show = portalId is 11 or 12 || scale >= PortalVfxOpenScale;
-            if (i < mainFringes.Count && !show)
-                features.HiddenObjects.Add(mainFringes[i].Id);
-            else if (i < mainFringes.Count)
-                features.HiddenObjects.Remove(mainFringes[i].Id);
         }
     }
 
@@ -425,16 +430,45 @@ public sealed class PortalViews : IDisposable
         return space >= 0 && uint.TryParse(name[(space + 1)..], out uint id) ? id : 0;
     }
 
-    private void ApplyCoincidentMainVisuals(CameraState camera, bool aperturesReady)
+    // Unity RecursivePortalCamera.UpdateCoincidentPortalVisuals (:796-835) + Portal.SetPortalEffectRenderOrder (:468).
+    private void ApplyCoincidentMainVisuals()
     {
-        if (mainFrames.Count < 2 || !aperturesReady) return;
-        if (!AreAperturesCoincident(mainFrames[0].Frame, mainFrames[1].Frame)) return;
+        if (mainFrames.Count < 2) return;
+        PortalFrame frame0 = mainFrames[0].Frame;
+        PortalFrame frame1 = mainFrames[1].Frame;
+        bool fullyCoincident = AreAperturesCoincident(frame0, frame1);
+        bool overlapping = fullyCoincident || ArePortalAperturesOverlappingOnSamePlane(frame0, frame1);
         int front = lastPlacedPortalIndex is 0 or 1 ? lastPlacedPortalIndex : 1;
-        for (int i = 0; i < mainFrames.Count && i < 2; i++)
+        if (fullyCoincident)
         {
-            if (i == front) continue;
-            context.Rendering.Main.HiddenObjects.Add(mainFrames[i].Id);
-            if (i < mainFringes.Count) context.Rendering.Main.HiddenObjects.Add(mainFringes[i].Id);
+            for (int i = 0; i < mainFrames.Count && i < 2; i++)
+            {
+                if (i == front) continue;
+                context.Rendering.Main.HiddenObjects.Add(mainFrames[i].Id);
+                if (i < mainFringes.Count) context.Rendering.Main.HiddenObjects.Add(mainFringes[i].Id);
+            }
+        }
+        if (overlapping && mainFringes.Count >= 2)
+        {
+            // Keep older portal fringe earlier in Level.Objects so later-placed portal renders on top cleanly.
+            int older = 1 - front;
+            EnsureFringeDrawOrder(context.Level.Objects, mainFringes[older], mainFringes[front]);
+            foreach (var node in nodes)
+            {
+                if (node.View.Level is not null)
+                    EnsureFringeDrawOrder(node.View.Level.Objects, mainFringes[older], mainFringes[front]);
+            }
+        }
+    }
+
+    private static void EnsureFringeDrawOrder(List<SceneObject> objects, SceneObject earlier, SceneObject later)
+    {
+        int earlierIndex = objects.IndexOf(earlier);
+        int laterIndex = objects.IndexOf(later);
+        if (earlierIndex >= 0 && laterIndex >= 0 && earlierIndex > laterIndex)
+        {
+            objects[laterIndex] = earlier;
+            objects[earlierIndex] = later;
         }
     }
 
@@ -460,6 +494,58 @@ public sealed class PortalViews : IDisposable
             }
         }
         return matched == 0xF;
+    }
+
+    // Unity RecursivePortalCamera.ArePortalAperturesOverlappingOnSamePlane (:499-568).
+    private static bool ArePortalAperturesOverlappingOnSamePlane(PortalFrame a, PortalFrame b)
+    {
+        Vector3 n0 = Vector3.Normalize(a.Normal);
+        Vector3 n1 = Vector3.Normalize(b.Normal);
+        if (MathF.Abs(Vector3.Dot(n0, n1)) < 0.999f)
+            return false;
+
+        Span<Vector3> corners0 = stackalloc Vector3[4];
+        Span<Vector3> corners1 = stackalloc Vector3[4];
+        FillCorners(a, corners0);
+        FillCorners(b, corners1);
+
+        const float coplanarTolerance = 0.01f;
+        for (int i = 0; i < 4; i++)
+        {
+            float planeDistance = MathF.Abs(Vector3.Dot(n0, corners1[i] - corners0[0]));
+            if (planeDistance > coplanarTolerance)
+                return false;
+        }
+
+        const float minimumOverlap = 0.0001f;
+        Vector3 right0 = Vector3.Transform(Vector3.UnitX, a.Rotation);
+        Vector3 up0 = Vector3.Transform(Vector3.UnitY, a.Rotation);
+        Vector3 right1 = Vector3.Transform(Vector3.UnitX, b.Rotation);
+        Vector3 up1 = Vector3.Transform(Vector3.UnitY, b.Rotation);
+        return HasProjectedApertureOverlap(corners0, corners1, right0, minimumOverlap) &&
+               HasProjectedApertureOverlap(corners0, corners1, up0, minimumOverlap) &&
+               HasProjectedApertureOverlap(corners0, corners1, right1, minimumOverlap) &&
+               HasProjectedApertureOverlap(corners0, corners1, up1, minimumOverlap);
+    }
+
+    private static bool HasProjectedApertureOverlap(
+        ReadOnlySpan<Vector3> corners0, ReadOnlySpan<Vector3> corners1, Vector3 axis, float minimumOverlap)
+    {
+        axis = Vector3.Normalize(axis);
+        Vector3 origin = corners0[0];
+        float min0 = 0f, max0 = 0f;
+        float min1 = Vector3.Dot(corners1[0] - origin, axis);
+        float max1 = min1;
+        for (int i = 1; i < 4; i++)
+        {
+            float p0 = Vector3.Dot(corners0[i] - origin, axis);
+            float p1 = Vector3.Dot(corners1[i] - origin, axis);
+            if (p0 < min0) min0 = p0;
+            if (p0 > max0) max0 = p0;
+            if (p1 < min1) min1 = p1;
+            if (p1 > max1) max1 = p1;
+        }
+        return max0 > min1 + minimumOverlap && max1 > min0 + minimumOverlap;
     }
 
     private static void FillCorners(PortalFrame frame, Span<Vector3> corners)

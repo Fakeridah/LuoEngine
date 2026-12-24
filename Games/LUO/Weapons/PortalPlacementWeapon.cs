@@ -31,11 +31,11 @@ public sealed class PortalPlacementWeapon : WeaponController
     public override void FixedUpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt)
     {
         TickCooldown(dt);
-        if (!LockShoot || player.SolidWorld is not { } world) return;
         bool firePrimary = input.PrimaryFirePressed && !primaryLatch;
         bool fireSecondary = input.SecondaryFirePressed && !secondaryLatch;
         primaryLatch = input.PrimaryFireHeld;
         secondaryLatch = input.SecondaryFireHeld;
+        if (player.SolidWorld is not { } world) return;
         if (firePrimary)
             TryFire(context, player, world, portalIndex: 0);
         else if (fireSecondary)

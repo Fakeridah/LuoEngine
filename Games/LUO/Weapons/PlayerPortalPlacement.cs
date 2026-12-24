@@ -26,6 +26,9 @@ public sealed class PlayerPortalPlacement
     private bool orangePlaceEnabled = true;
     private float blueVfxScale = 1.25f;
     private float orangeVfxScale = 1.25f;
+    private long nextPlacementSequence;
+    private long bluePlacementSequence;
+    private long orangePlacementSequence;
 
     public bool BluePlaced => blue != null;
     public bool OrangePlaced => orange != null;
@@ -34,8 +37,12 @@ public sealed class PlayerPortalPlacement
         BluePlaced && OrangePlaced && blueVfxScale > 1.2f && orangeVfxScale > 1.2f;
     public bool PairActive { get; set; } = true;
     public bool GunActive { get; set; } = true;
-    // Unity Portal.PlacementSequence / RecursivePortalCamera.GetMostRecentlyPlacedPortalColor.
-    public int LastPlacedPortalIndex { get; private set; } = -1;
+    // Unity Portal.PlacementSequence / RecursivePortalCamera.GetCoincidentFrontPortalIndex (tie-break = 1).
+    public int LastPlacedPortalIndex =>
+        bluePlacementSequence != orangePlacementSequence
+            ? (bluePlacementSequence > orangePlacementSequence ? 0 : 1)
+            : 1;
+    public long GetPlacementSequence(int portalIndex) => portalIndex == 0 ? bluePlacementSequence : orangePlacementSequence;
 
     public void TickVfx(float dt)
     {
@@ -109,14 +116,15 @@ public sealed class PlayerPortalPlacement
             blue = frame;
             blueSurface = hit.Entity;
             blueVfxScale = 0.01f; // Unity PortalPlacement.cs:132-133
+            bluePlacementSequence = ++nextPlacementSequence; // Unity Portal.cs:986
         }
         else
         {
             orange = frame;
             orangeSurface = hit.Entity;
             orangeVfxScale = 0.01f; // Unity PortalPlacement.cs:132-133
+            orangePlacementSequence = ++nextPlacementSequence; // Unity Portal.cs:986
         }
-        LastPlacedPortalIndex = portalIndex;
         error = null;
         return true;
     }
