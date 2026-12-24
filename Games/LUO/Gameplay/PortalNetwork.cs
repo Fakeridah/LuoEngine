@@ -31,6 +31,21 @@ public sealed class PortalNetwork
         foreach (var host in hosts) carvedHostEntities.Add(host.HostEntityId);
     }
 
+    // Temporary crossing diagnostics: GameContext.Log writes into the player
+    // log, so a repro leaves the exact gate decision trail behind.
+    public static Action<string>? DiagnosticsSink;
+    private static long diagLastTick;
+
+    private static void Diag(string message)
+    {
+        if (DiagnosticsSink is null) return;
+        bool committed = message.StartsWith("CROSS!");
+        long now = Environment.TickCount64;
+        if (!committed && now - diagLastTick < 200) return;
+        diagLastTick = now;
+        DiagnosticsSink(message);
+    }
+
     public PortalNetwork(IEnumerable<SceneObject> objects, IReadOnlyList<PortalPassage>? additionalPassages = null)
     {
         var all = objects.ToDictionary(o => o.Id);
@@ -232,7 +247,11 @@ public sealed class PortalNetwork
             // support contacts and lets side caps be crossed as if they were air.
             if (carvedHostEntities.Contains(hit.Entity))
             {
-                if (IsRecessBackCapHit(hit, frame, half) && frame.SignedDistance(center) > 0f) return true;
+                if (IsRecessBackCapHit(hit, frame, half) && frame.SignedDistance(center) > 0f)
+                {
+                    Diag($"ignore-cap entity={hit.Entity} point=({hit.Point.X:F2},{hit.Point.Y:F2},{hit.Point.Z:F2}) n=({hit.Normal.X:F2},{hit.Normal.Y:F2},{hit.Normal.Z:F2})");
+                    return true;
+                }
                 continue;
             }
 
@@ -243,7 +262,10 @@ public sealed class PortalNetwork
 
             if (FitsPortalWallPassage(frame, center, testHalf, Quaternion.Identity, delta,
                     allowApertureEdgeOverlap: false, requireWholeHull: true))
+            {
+                Diag($"ignore-thinwall entity={hit.Entity} id={passage.Entry.Id} centre=({center.X:F2},{center.Y:F2},{center.Z:F2})");
                 return true;
+            }
         }
         return false;
     }
@@ -520,18 +542,32 @@ public sealed class PortalNetwork
                 recentExitPortalId = 0;
             }
 
-            float startDistance = Vector3.Dot(previousCenter - frame.Position, normal) - crossRelief;
-            float endDistance = Vector3.Dot(currentCenter - frame.Position, normal) - crossRelief;
+            float startUnshifted = Vector3.Dot(previousCenter - frame.Position, normal);
+            float endUnshifted = Vector3.Dot(currentCenter - frame.Position, normal);
+            float startDistance = startUnshifted - crossRelief;
+            float endDistance = endUnshifted - crossRelief;
             float distanceTravelled = startDistance - endDistance;
             float normalExtent = Vector3.Dot(Vector3.Abs(normal), half);
-            bool settledBehindPlane = startDistance < 0f && distanceTravelled > -0.0001f;
+            // Source portal_gamemovement.cpp:2270 requires the previous centre
+            // to be in front of the EXACT portal plane. Unity's cross relief
+            // only shifts the sweep plane for a genuine front-to-back motion;
+            // the "already behind the plane" recovery paths must use the
+            // physical (unshifted) distance, otherwise a hull merely standing
+            // on equal/lower ground beside a floor portal (centre above the
+            // plane but below plane+relief) reads as inside the recess and
+            // teleports without ever entering the aperture.
+            bool settledBehindPlane = startUnshifted < 0f && distanceTravelled > -0.0001f;
 
             if (startDistance < -normalExtent - PlayerCutoutTolerance - crossRelief ||
                 endDistance >= -1e-6f ||
                 (distanceTravelled <= 1e-6f && !settledBehindPlane))
+            {
+                Diag($"gate id={candidate.Entry.Id} start={startDistance:F3} end={endDistance:F3} " +
+                     $"physStart={startUnshifted:F3} relief={crossRelief:F3} travel={distanceTravelled:F3}");
                 continue;
+            }
 
-            bool recoveringFromWallOverlap = startDistance < 0f;
+            bool recoveringFromWallOverlap = startUnshifted < 0f;
             float fraction = recoveringFromWallOverlap ? 0f : startDistance / distanceTravelled;
             if (fraction < 0f || fraction > 1f || fraction >= nearestCrossing)
                 continue;
@@ -553,16 +589,28 @@ public sealed class PortalNetwork
             Vector3 frameRight = Vector3.Transform(Vector3.UnitX, frame.Rotation);
             Vector3 frameUp = Vector3.Transform(Vector3.UnitY, frame.Rotation);
             float quadMargin = SourcePortalQuadMarginWorld;
-            if (MathF.Abs(Vector3.Dot(planeOffset, frameRight)) > frame.HalfSize.X + quadMargin ||
-                MathF.Abs(Vector3.Dot(planeOffset, frameUp)) > frame.HalfSize.Y + quadMargin)
+            float offR = Vector3.Dot(planeOffset, frameRight);
+            float offU = Vector3.Dot(planeOffset, frameUp);
+            if (MathF.Abs(offR) > frame.HalfSize.X + quadMargin ||
+                MathF.Abs(offU) > frame.HalfSize.Y + quadMargin)
+            {
+                Diag($"quad id={candidate.Entry.Id} offR={offR:F3} offU={offU:F3} " +
+                     $"half=({frame.HalfSize.X:F3},{frame.HalfSize.Y:F3}) centre=({currentCenter.X:F2},{currentCenter.Y:F2},{currentCenter.Z:F2})");
                 continue;
+            }
 
             if (!IntersectsPortalOpening(frame, centerAtPlane, half, PlayerCutoutTolerance, bottomCarve))
+            {
+                Diag($"aperture id={candidate.Entry.Id} offR={offR:F3} offU={offU:F3}");
                 continue;
+            }
 
             nearestCrossing = fraction;
             passage = candidate;
             crossingFraction = fraction;
+            Diag($"CROSS! id={candidate.Entry.Id}->{candidate.Exit.Id} frac={fraction:F3} " +
+                 $"physStart={startUnshifted:F3} end={endDistance:F3} relief={crossRelief:F3} " +
+                 $"offR={offR:F3} offU={offU:F3} centre=({currentCenter.X:F2},{currentCenter.Y:F2},{currentCenter.Z:F2})");
         }
         return passage != null;
     }

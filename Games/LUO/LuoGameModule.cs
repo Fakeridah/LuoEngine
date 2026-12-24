@@ -46,6 +46,8 @@ public sealed partial class LuoGameModule : IGameModule
     }
     private readonly List<PendingTeleport> pendingTeleports = [];
     private bool finished, replayTruncated, finishedBeforeReplay;
+    private bool colliderDebug = true;
+    private readonly List<(Vector3 A, Vector3 B)> colliderDebugEdges = [];
     private HashSet<uint> inside = [];
     private readonly List<PlayerLocation> manualCheckpoints = [];
     private int manualIndex = -1;
@@ -188,6 +190,7 @@ public sealed partial class LuoGameModule : IGameModule
             weaponLoadout.Prepare();
             Notify(context, "武器：Tab 环菜单选枪 · 传送枪左右键放门");
         }
+        PortalNetwork.DiagnosticsSink = message => context.Log("[PortalX] " + message);
         player.PortalTraversed += passage =>
         {
             context.Camera.RequestTemporalHistoryReset();
@@ -258,6 +261,7 @@ public sealed partial class LuoGameModule : IGameModule
 
     public void PausedInput(GameContext context, InputState input)
     {
+        ToggleColliderDebug(context, input.Pressed);
         if (context.Paused) HandleScreenshotInput(context, input);
         if (context.Paused && screen == Screen.Pause &&
             PlayerControlBindings.Pressed(input.Pressed, settings.ControlKeys, PlayerControlAction.Pause))
@@ -277,13 +281,16 @@ public sealed partial class LuoGameModule : IGameModule
             ? new PortalViews(context, net, unpairedSides: unpaired,
                 lastPlacedPortalIndex: weaponLoadout.PortalPlacement.LastPlacedPortalIndex)
             : null;
-        player.SolidWorld?.ApplyPortalCarves(net.Passages, context.Level.Objects);
+        var carvedHosts = player.SolidWorld?.ApplyPortalCarves(net.Passages, context.Level.Objects)
+            ?? (IReadOnlyList<PortalCarvedHost>)[];
+        net.AttachCarvedHosts(carvedHosts);
         portalObjectTransport ??= new PortalObjectTransport();
         portalObjectTransport.Reset();
     }
 
     public void FixedUpdate(GameContext context, InputState input, float dt)
     {
+        ToggleColliderDebug(context, input.Pressed);
         if (context.Paused || screen != Screen.Play || player == null || finished) return;
         HandleScreenshotInput(context, input);
         if (PlayerControlBindings.Pressed(input.Pressed, settings.ControlKeys, PlayerControlAction.Pause))
@@ -1437,8 +1444,28 @@ public sealed partial class LuoGameModule : IGameModule
         screen = Screen.Play; SetPaused(context, false); context.Overlay.Clear();
     }
 
+    private void ToggleColliderDebug(GameContext context, IReadOnlySet<string>? pressed)
+    {
+        if (pressed == null || !pressed.Contains("F3") || player == null || screen != Screen.Play) return;
+        if (Enum.GetValues<ShortcutAction>().Any(action => ShortcutBindings.KeyFor(settings.ShortcutKeys, action) == "F3"))
+            return;
+        colliderDebug = !colliderDebug;
+        Notify(context, colliderDebug ? "碰撞轮廓开" : "碰撞轮廓关");
+    }
+
+    private void PublishColliderDebug(GameContext context)
+    {
+        context.Rendering.Main.DebugLines.Clear();
+        if (!colliderDebug || player?.SolidWorld is not { } world) return;
+        colliderDebugEdges.Clear();
+        world.CollectBrushEdges(colliderDebugEdges);
+        foreach (var (a, b) in colliderDebugEdges)
+            context.Rendering.Main.DebugLines.Add(new SceneDebugLine(a, b));
+    }
+
     private void UpdateCamera(GameContext context)
     {
+        PublishColliderDebug(context);
         if (player == null) return;
         // Unity RecursivePortalCamera.ApplyMainCameraPortalPose (838-885): during the frames
         // where the eye is past the entry plane but the body is not, map the main camera to the
@@ -1459,7 +1486,17 @@ public sealed partial class LuoGameModule : IGameModule
             ? pp.ArePortalRenderersReady
             : true;
         portalViews?.SyncGhostClones(portalObjectTransport, context.Bodies);
-        portalViews?.Update(context.Camera, aperturesReady);
+        Dictionary<uint, float>? vfxScales = null;
+        if (weaponLoadout?.PortalPlacement is { } placement)
+        {
+            vfxScales = new Dictionary<uint, float>();
+            foreach (var passage in player.Portals.Passages)
+            {
+                vfxScales[passage.Entry.Id] = placement.VfxScale(passage.Entry.Id);
+                vfxScales[passage.Exit.Id] = placement.VfxScale(passage.Exit.Id);
+            }
+        }
+        portalViews?.Update(context.Camera, aperturesReady, vfxScales);
     }
 
     private void UpdateHud(GameContext context)
@@ -1472,6 +1509,7 @@ public sealed partial class LuoGameModule : IGameModule
         if (current != null) HudLine(context, CatalogLabel(current));
         if (fpsDisplay > 0) SupplementalHudLine(context, $"FPS {fpsDisplay:0}", false);
         if (current?.Id == PortalLabLevel) SupplementalHudLine(context, "穿过墙面开口，转身可返回");
+        if (colliderDebug) SupplementalHudLine(context, "F3 碰撞轮廓 · 绿线为当前实体碰撞（含传送门开洞）", false);
         if (settings.ShowCenterPanel && current != null && LevelSessionPolicy.Timer(current, activeSession, settings))
         {
             var timer = HudTimerSettings.FirstLevel;
