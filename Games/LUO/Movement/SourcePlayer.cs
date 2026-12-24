@@ -34,6 +34,7 @@ public sealed class SourcePlayer
     private uint SolidMask => DefaultRaycastLayers & (layerTags?.CollisionMasks[playerLayer] ?? uint.MaxValue);
     private PortalNetwork portals;
     private uint recentExitPortalId;
+    private long lastStandLogTick;
     private Vector3 portalEyeOffsetWorld;
     public PortalNetwork Portals => portals;
     public Vector3 PortalEyeOffsetWorld => portalEyeOffsetWorld;
@@ -663,6 +664,18 @@ public sealed class SourcePlayer
         Velocity = velocity;
         Grounded = FindGround(priorGround, out ground);
         GroundBody = Grounded ? ground : 0;
+        // Standing-on diagnostic: names the exact brush surface under the feet
+        // (entity, point, normal) so an invisible prop/rim can be identified
+        // from the log without the collider debug showing it.
+        if (Grounded && Environment.TickCount64 - lastStandLogTick > 500)
+        {
+            lastStandLogTick = Environment.TickCount64;
+            var stand = Trace(Center(Feet, Height), Half(Height), -Up * (2f * UnitPerHu + Skin));
+            if (stand is { } s)
+                PortalNetwork.DiagnosticsSink?.Invoke(
+                    $"stand feet=({Feet.X:F2},{Feet.Y:F2},{Feet.Z:F2}) entity={s.Entity} body={s.Body} " +
+                    $"point=({s.Point.X:F2},{s.Point.Y:F2},{s.Point.Z:F2}) n=({s.Normal.X:F2},{s.Normal.Y:F2},{s.Normal.Z:F2})");
+        }
         if (Grounded)
         {
             if (!priorGround) Land();
