@@ -32,9 +32,13 @@ internal static class Program
         {
             try
             {
-                string? local = UserDataPaths.LocalApplicationData();
-                if (local == null) return;
-                string dir = Path.Combine(local, "LuoEngine", "Logs");
+                // Portable log location: a Logs folder next to the executable.
+                // Never writes into the user profile (C:) — a portable install
+                // must stay writable-free outside its own directory.
+                if (Environment.ProcessPath is not { } exePath) return;
+                string? dir = Path.GetDirectoryName(exePath);
+                if (dir is null) return;
+                dir = Path.Combine(dir, "Logs");
                 Directory.CreateDirectory(dir);
                 File.AppendAllText(Path.Combine(dir, "player-" + DateTime.Now.ToString("yyyyMMdd") + ".log"), line + Environment.NewLine);
             }

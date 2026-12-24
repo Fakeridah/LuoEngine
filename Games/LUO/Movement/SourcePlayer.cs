@@ -1524,12 +1524,20 @@ public sealed class SourcePlayer
 
         // Unity first fits the mapped hull into the exit aperture before checking
         // collision. Keep the mapped depth; only correct the in-plane offset.
+        // NOTE: there is deliberately NO "room side" gate here. A floor exit's
+        // mapped pose starts BELOW the exit plane (the pair mapping flips the
+        // plane axis — the pop-out springboard); Unity GokzKzTimerMovement.cs
+        // 4462-4477 accepts it as long as nothing is penetrated and lets the
+        // minimum exit velocity carry the hull up through the hole.
         Vector3 center = feet + Up * half.Y;
         bool fitsAperture = PortalNetwork.TryClampHullCenterIntoOpening(
             exitFrame, center, half, out Vector3 fittedCenter);
         Vector3 fittedFeet = feet + (fittedCenter - center);
-        bool onRoomSide = Vector3.Dot(fittedCenter - exitFrame.Position, normal) >= 0f;
-        if (fitsAperture && onRoomSide && IsClear(fittedFeet, gravitySign, crouched, stuckRecovery: true))
+        bool fittedClear = IsClear(fittedFeet, gravitySign, crouched, stuckRecovery: true);
+        PortalNetwork.DiagnosticsSink?.Invoke(
+            $"recover fit={fitsAperture} clear={fittedClear} " +
+            $"feet=({feet.X:F2},{feet.Y:F2},{feet.Z:F2}) fitted=({fittedFeet.X:F2},{fittedFeet.Y:F2},{fittedFeet.Z:F2})");
+        if (fitsAperture && fittedClear)
         {
             feet = fittedFeet;
             return true;
@@ -1541,8 +1549,7 @@ public sealed class SourcePlayer
         Vector3 lateralOffset = fromPortal - Vector3.Dot(fromPortal, normal) * normal;
         Vector3 centeredFeet = fittedFeet - lateralOffset;
         Vector3 centeredCenter = centeredFeet + Up * half.Y;
-        if (Vector3.Dot(centeredCenter - exitFrame.Position, normal) >= 0f &&
-            IsClear(centeredFeet, gravitySign, crouched, stuckRecovery: true))
+        if (IsClear(centeredFeet, gravitySign, crouched, stuckRecovery: true))
         {
             feet = centeredFeet;
             return true;
@@ -1557,6 +1564,8 @@ public sealed class SourcePlayer
                 continue;
             if (IsClear(candidate, gravitySign, crouched, stuckRecovery: true))
             {
+                PortalNetwork.DiagnosticsSink?.Invoke(
+                    $"recover-search d={distanceHu}HU feet=({candidate.X:F2},{candidate.Y:F2},{candidate.Z:F2})");
                 feet = candidate;
                 return true;
             }
