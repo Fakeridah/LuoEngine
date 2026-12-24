@@ -46,7 +46,7 @@ public sealed partial class LuoGameModule : IGameModule
     }
     private readonly List<PendingTeleport> pendingTeleports = [];
     private bool finished, replayTruncated, finishedBeforeReplay;
-    private bool colliderDebug;
+    private bool colliderDebug = true;
     private readonly List<(Vector3 A, Vector3 B)> colliderDebugEdges = [];
     private HashSet<uint> inside = [];
     private readonly List<PlayerLocation> manualCheckpoints = [];

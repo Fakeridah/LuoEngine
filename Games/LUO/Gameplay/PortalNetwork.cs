@@ -615,20 +615,22 @@ public sealed class PortalNetwork
                     recentExitPortalId = 0;
             }
 
-            float startUnshifted = Vector3.Dot(previousCenter - frame.Position, normal);
-            float endUnshifted = Vector3.Dot(currentCenter - frame.Position, normal);
-            float startDistance = startUnshifted - crossRelief;
-            float endDistance = endUnshifted - crossRelief;
+            float startDistance = Vector3.Dot(previousCenter - frame.Position, normal) - crossRelief;
+            float endDistance = Vector3.Dot(currentCenter - frame.Position, normal) - crossRelief;
             float distanceTravelled = startDistance - endDistance;
             float normalExtent = Vector3.Dot(Vector3.Abs(normal), half);
-            bool settledBehindPlane = startUnshifted < 0f && distanceTravelled > -0.0001f;
+            // Unity Portal.cs:4554-4584: settledBehindPlane & recoveringFromWallOverlap MUST
+            // use startDistance (shifted by crossRelief), otherwise a hull sinking into a
+            // floor portal between plane and plane+crossRelief gets negative fraction and
+            // falls straight through the floor without teleporting.
+            bool settledBehindPlane = startDistance < 0f && distanceTravelled > -0.0001f;
 
             if (startDistance < -normalExtent - PlayerCutoutTolerance - crossRelief ||
                 endDistance >= -1e-6f ||
                 (distanceTravelled <= 1e-6f && !settledBehindPlane))
                 continue;
 
-            bool recoveringFromWallOverlap = startUnshifted < 0f;
+            bool recoveringFromWallOverlap = startDistance < 0f;
             float fraction = recoveringFromWallOverlap ? 0f : startDistance / distanceTravelled;
             if (fraction < 0f || fraction > 1f || fraction >= nearestCrossing)
                 continue;
@@ -637,21 +639,26 @@ public sealed class PortalNetwork
                 ? currentCenter - normal * endDistance
                 : Vector3.Lerp(previousCenter, currentCenter, fraction);
 
-            // Source CPortalGameMovement::HandlePortalling: require the hull center's
-            // projection on the portal plane to lie within the portal aperture quad
-            // (half-size + 1 HU margin, with bottomCarve on the lower edge). Prevents
-            // false teleports when walking past the free edge of a finite wall.
-            Vector3 planeOffset = centerAtPlane - frame.Position;
-            planeOffset -= normal * Vector3.Dot(planeOffset, normal);
-            Vector3 frameRight = Vector3.Transform(Vector3.UnitX, frame.Rotation);
-            Vector3 frameUp = Vector3.Transform(Vector3.UnitY, frame.Rotation);
-            float quadMargin = SourcePortalQuadMarginWorld;
-            float offR = Vector3.Dot(planeOffset, frameRight);
-            float offU = Vector3.Dot(planeOffset, frameUp);
-            if (MathF.Abs(offR) > frame.HalfSize.X + quadMargin ||
-                offU > frame.HalfSize.Y + quadMargin ||
-                offU < -frame.HalfSize.Y - quadMargin - bottomCarve)
-                continue;
+            // For wall portals (non-through), require the center's projection to lie
+            // over the portal quad so walking around the free edge of a finite wall
+            // never teleports. For floor/ceiling portals (|normal.Y| > 0.7, through-hole),
+            // Unity Portal.cs:4585-4595 deliberately relies on IntersectsPortalOpening so
+            // a hull sinking near the carved rim never falls through into the void.
+            bool isHorizontalThrough = MathF.Abs(normal.Y) > 0.7f;
+            if (!isHorizontalThrough)
+            {
+                Vector3 planeOffset = centerAtPlane - frame.Position;
+                planeOffset -= normal * Vector3.Dot(planeOffset, normal);
+                Vector3 frameRight = Vector3.Transform(Vector3.UnitX, frame.Rotation);
+                Vector3 frameUp = Vector3.Transform(Vector3.UnitY, frame.Rotation);
+                float quadMargin = SourcePortalQuadMarginWorld;
+                float offR = Vector3.Dot(planeOffset, frameRight);
+                float offU = Vector3.Dot(planeOffset, frameUp);
+                if (MathF.Abs(offR) > frame.HalfSize.X + quadMargin ||
+                    offU > frame.HalfSize.Y + quadMargin ||
+                    offU < -frame.HalfSize.Y - quadMargin - bottomCarve)
+                    continue;
+            }
 
             if (!IntersectsPortalOpening(frame, centerAtPlane, half, PlayerCutoutTolerance, bottomCarve))
                 continue;
