@@ -35,12 +35,78 @@ internal static class PortalRepro
         }
     }
 
-    public static int Run(ProjectFile project, string? level)
+    public static int Run(ProjectFile project, string? level, bool wallScenario, string? replayFile)
     {
         using var window = new RenderCheckWindow();
         using var game = new GameSession(project, level, new Program.MemorySaves(), Console.WriteLine);
         var driver = new Driver(game, 1f / project.Data.TickRate);
+        if (replayFile is not null)
+        {
+            ReplayInputs(game, driver, replayFile);
+            Console.WriteLine("[Repro] done");
+            return 0;
+        }
+        if (wallScenario)
+        {
+            RunWall(game, driver);
+            Console.WriteLine("[Repro] done");
+            return 0;
+        }
+        RunFloor(game, driver);
+        Console.WriteLine("[Repro] done");
+        return 0;
+    }
 
+    // Feeds a recorded session's inputs through a fresh simulation so the
+    // player's exact repro runs under the [PortalX] diagnostics.
+    private static void ReplayInputs(GameSession game, Driver driver, string replayFile)
+    {
+        foreach (var line in File.ReadLines(replayFile))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed[0] != '{') continue;
+            var json = System.Text.Json.JsonDocument.Parse(trimmed).RootElement;
+            driver.Look = new Vector2(
+                (float)json.GetProperty("look")[0].GetDouble(),
+                (float)json.GetProperty("look")[1].GetDouble());
+            driver.Move = new Vector2(
+                (float)json.GetProperty("move")[0].GetDouble(),
+                (float)json.GetProperty("move")[1].GetDouble());
+            driver.Primary = json.GetProperty("pf").GetInt32() != 0;
+            driver.Secondary = json.GetProperty("sf").GetInt32() != 0;
+            driver.Forward = json.GetProperty("fw").GetInt32() != 0;
+            driver.Apply(game);
+        }
+        LogEye(game, "replay-end");
+    }
+
+    // Original complaint #2: WALL portals — place a pair on a wall slab's
+    // face, then walk along the wall past the apertures and around the slab
+    // end. Any crossing while the hull never touches the wall plane is the
+    // beside-teleport bug.
+    private static void RunWall(GameSession game, Driver driver)
+    {
+        for (int i = 0; i < 30; i++) driver.Apply(game);
+        Goto(game, driver, new Vector3(-25.4f, 0f, 17.3f), 900);
+        driver.Primary = true; // facing the wall from the goto above
+        driver.Apply(game);
+        for (int i = 0; i < 6; i++) driver.Apply(game);
+        driver.Look = new Vector2(0.6f, 0f);
+        driver.Apply(game);
+        driver.Secondary = true;
+        driver.Apply(game);
+        for (int i = 0; i < 10; i++) driver.Apply(game);
+        LogEye(game, "after-wall-place");
+
+        Goto(game, driver, new Vector3(-27.4f, 0f, 13.0f), 600);
+        Goto(game, driver, new Vector3(-28.6f, 0f, 14.0f), 600);
+        Goto(game, driver, new Vector3(-28.6f, 0f, 20.0f), 600);
+        Goto(game, driver, new Vector3(-27.4f, 0f, 19.0f), 600);
+        Goto(game, driver, new Vector3(-27.4f, 0f, 13.5f), 600);
+    }
+
+    private static void RunFloor(GameSession game, Driver driver)
+    {
         // Phase A: settle, then aim down-forward and place both portals on the
         // ground ahead (yaw turns between shots separate the two apertures).
         for (int i = 0; i < 30; i++) driver.Apply(game);
@@ -63,7 +129,7 @@ internal static class PortalRepro
         if (portals.Count < 2)
         {
             Console.WriteLine("[Repro] FAILED to place a portal pair");
-            return 1;
+            return;
         }
         Console.WriteLine($"[Repro] portals: {portals[0]:F2} {portals[1]:F2}");
         LogEye(game, "after-place");
@@ -86,9 +152,6 @@ internal static class PortalRepro
         Goto(game, driver, start);
         Goto(game, driver, end);
         Goto(game, driver, start);
-
-        Console.WriteLine("[Repro] done");
-        return 0;
     }
 
     private static void LogEye(GameSession game, string tag)
@@ -98,11 +161,11 @@ internal static class PortalRepro
     }
 
     // Turn-toward + walk-forward controller. Crossings stream via [PortalX].
-    private static void Goto(GameSession game, Driver driver, Vector3 target)
+    private static void Goto(GameSession game, Driver driver, Vector3 target, int maxTicks = 240)
     {
         var eye = game.Context.Camera.Position;
         int tick = 0;
-        while (tick < 240)
+        while (tick < maxTicks)
         {
             eye = game.Context.Camera.Position;
             Vector2 toTarget = new(target.X - eye.X, target.Z - eye.Z);
