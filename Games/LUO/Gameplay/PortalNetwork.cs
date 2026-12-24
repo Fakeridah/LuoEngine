@@ -16,6 +16,12 @@ public sealed record PortalPassage(PortalSide Entry, PortalSide Exit, PortalLink
 // Portals are paired, scene-authored apertures on static collision surfaces.
 public sealed class PortalNetwork
 {
+    public const uint WeaponBlueId = 90_001;
+    public const uint WeaponOrangeId = 90_002;
+
+    public static bool IsWeaponPortal(uint portalId) =>
+        portalId is WeaponBlueId or WeaponOrangeId;
+
     private readonly List<PortalPassage> passages = [];
     private readonly List<PortalCarvedHost> carvedHosts = [];
     private readonly HashSet<uint> carvedHostEntities = [];
@@ -78,6 +84,92 @@ public sealed class PortalNetwork
         }
         if (additionalPassages is { Count: > 0 })
             passages.AddRange(additionalPassages);
+    }
+
+    /// <summary>Unity keeps level portals and mutates gun pair passages in place (no full scene re-scan).</summary>
+    public void ReplaceWeaponPassages(IReadOnlyList<PortalPassage> weaponPassages)
+    {
+        passages.RemoveAll(p => IsWeaponPortal(p.Entry.Id) || IsWeaponPortal(p.Exit.Id));
+        if (weaponPassages is { Count: > 0 })
+            passages.AddRange(weaponPassages);
+    }
+
+    public bool HasWeaponPassages()
+    {
+        foreach (var passage in passages)
+            if (IsWeaponPortal(passage.Entry.Id) || IsWeaponPortal(passage.Exit.Id))
+                return true;
+        return false;
+    }
+
+    /// <summary>Unity RecursivePortalCamera: portal RTs render only when both gun portals are placed.</summary>
+    public bool WeaponGunPairReady()
+    {
+        bool hasBlue = false, hasOrange = false;
+        foreach (var passage in passages)
+        {
+            if (passage.Entry.Id == WeaponBlueId) hasBlue = true;
+            if (passage.Exit.Id == WeaponBlueId) hasBlue = true;
+            if (passage.Entry.Id == WeaponOrangeId) hasOrange = true;
+            if (passage.Exit.Id == WeaponOrangeId) hasOrange = true;
+        }
+        return hasBlue && hasOrange;
+    }
+
+    /// <summary>Blue/orange reciprocal weapon passages (Unity RecursivePortalPair), independent of level portals.</summary>
+    public bool TryGetWeaponReciprocalPassages(
+        out PortalPassage blueEntry,
+        out PortalPassage orangeEntry)
+    {
+        var weapon = passages.Where(p => IsWeaponPortal(p.Entry.Id)).ToList();
+        if (!TryGetReciprocalPair(weapon, out blueEntry, out orangeEntry)) return false;
+        return blueEntry.Entry.Id == WeaponBlueId && orangeEntry.Entry.Id == WeaponOrangeId;
+    }
+
+    /// <summary>Two passages whose entries are each other's exits (Unity fixed pair / RecursivePortalPair).</summary>
+    public static bool TryGetReciprocalPair(
+        IReadOnlyList<PortalPassage> subset,
+        out PortalPassage passageA,
+        out PortalPassage passageB)
+    {
+        passageA = null!;
+        passageB = null!;
+        foreach (var a in subset)
+        {
+            foreach (var b in subset)
+            {
+                if (a.Entry.Id == b.Exit.Id && b.Entry.Id == a.Exit.Id && a.Entry.Id != b.Entry.Id)
+                {
+                    passageA = a;
+                    passageB = b;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Unity: one RecursivePortalCamera per reciprocal pair — not a multi-portal passage graph.</summary>
+    public static List<(PortalPassage Slot0Entry, PortalPassage Slot1Entry)> EnumerateReciprocalPairs(
+        IReadOnlyList<PortalPassage> subset)
+    {
+        var pairs = new List<(PortalPassage, PortalPassage)>();
+        var consumed = new HashSet<uint>();
+        foreach (var a in subset)
+        {
+            if (consumed.Contains(a.Entry.Id)) continue;
+            foreach (var b in subset)
+            {
+                if (a.Entry.Id == b.Exit.Id && b.Entry.Id == a.Exit.Id && a.Entry.Id != b.Entry.Id)
+                {
+                    consumed.Add(a.Entry.Id);
+                    consumed.Add(b.Entry.Id);
+                    pairs.Add(a.Entry.Id < b.Entry.Id ? (a, b) : (b, a));
+                    break;
+                }
+            }
+        }
+        return pairs;
     }
 
     private static (Vector3 Half, Quaternion Rotation) MapHull(PortalLink link, Vector3 half)

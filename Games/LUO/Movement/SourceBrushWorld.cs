@@ -73,7 +73,13 @@ public sealed class SourceBrushWorld : IHullQuery
     private readonly Dictionary<uint, List<SourceBrush>> staticBrushesByEntity = [];
     private readonly Dictionary<uint, List<StaticSupplementalCollider>> staticSupplementalByEntity = [];
     private readonly HashSet<uint> portalCarvedEntityIds = [];
+    private readonly Dictionary<uint, EntityCarveSnapshot> portalCarveSnapshots = [];
     private sealed record StaticSupplementalCollider(List<SourceBrush> Brushes, PortalCarveHostContext Host);
+    private sealed class EntityCarveSnapshot(List<(uint PortalId, PortalFrame Frame)> openings, List<SourceBrush> brushes)
+    {
+        public List<(uint PortalId, PortalFrame Frame)> Openings { get; } = openings;
+        public List<SourceBrush> Brushes { get; } = brushes;
+    }
     private sealed record DynamicSpec(SceneObject Object, ColliderSpec Spec, uint Body, Vector3 Scale);
 
     private SourceBrushWorld() { }
@@ -711,9 +717,22 @@ public sealed class SourceBrushWorld : IHullQuery
 
     /// <summary>Replace static host brushes with arbitrary-angle 3D plane-clipped carve (Unity <c>CarveHostWall</c>).</summary>
     public IReadOnlyList<PortalCarvedHost> ApplyPortalCarves(IReadOnlyList<PortalPassage> passages,
-        IReadOnlyList<SceneObject> objects)
+        IReadOnlyList<SceneObject> objects, IReadOnlySet<uint>? touchEntitiesOnly = null) =>
+        ApplyPortalCarvesCore(passages, objects, touchEntitiesOnly);
+
+    private IReadOnlyList<PortalCarvedHost> ApplyPortalCarvesCore(IReadOnlyList<PortalPassage> passages,
+        IReadOnlyList<SceneObject> objects, IReadOnlySet<uint>? touchEntitiesOnly)
     {
         var carvedHosts = new List<PortalCarvedHost>();
+        if (touchEntitiesOnly is { Count: > 0 })
+        {
+            foreach (var (entity, cached) in portalCarveSnapshots)
+            {
+                if (touchEntitiesOnly.Contains(entity)) continue;
+                foreach (var (portalId, frame) in cached.Openings)
+                    carvedHosts.Add(new PortalCarvedHost(portalId, entity, frame));
+            }
+        }
 
         var openings = new List<PortalCarveOpening>();
         var seenPortalIds = new HashSet<uint>();
@@ -728,22 +747,49 @@ public sealed class SourceBrushWorld : IHullQuery
             AddOpening(passage.Exit);
         }
 
-        var entitiesToRestore = new HashSet<uint>(portalCarvedEntityIds);
-        foreach (var opening in openings)
-            entitiesToRestore.Add(opening.HostEntityId);
-        foreach (uint entity in entitiesToRestore)
-            RestoreStaticEntityBrushes(entity);
-
         portalCarvedEntityIds.Clear();
-        if (openings.Count == 0) return carvedHosts;
+        if (openings.Count == 0)
+        {
+            if (touchEntitiesOnly is null)
+                portalCarveSnapshots.Clear();
+            else
+            {
+                foreach (uint entity in touchEntitiesOnly)
+                {
+                    if (!portalCarveSnapshots.Remove(entity)) continue;
+                    RestoreStaticEntityBrushes(entity);
+                }
+            }
+            return carvedHosts;
+        }
+
+        var openingsByEntity = openings.GroupBy(o => o.HostEntityId).ToDictionary(g => g.Key, g => g.ToList());
+        IEnumerable<uint> carveEntities = portalCarveSnapshots.Keys.Concat(openingsByEntity.Keys);
+        if (touchEntitiesOnly is not null)
+            carveEntities = carveEntities.Where(touchEntitiesOnly.Contains);
+        foreach (uint entity in carveEntities.ToHashSet())
+        {
+            openingsByEntity.TryGetValue(entity, out var entityOpenings);
+            entityOpenings ??= [];
+            if (!EntityCarveChanged(entity, entityOpenings)) continue;
+            RestoreStaticEntityBrushes(entity);
+        }
 
         var objectById = objects.ToDictionary(o => o.Id);
         foreach (var (entity, original) in staticBrushesByEntity)
         {
             if (original.Count == 0) continue;
+            if (touchEntitiesOnly is not null && !touchEntitiesOnly.Contains(entity)) continue;
             // Unity Portal.cs CarveHostWall: each portal carves only its own host entity.
-            var entityOpenings = openings.Where(o => o.HostEntityId == entity).ToList();
-            if (entityOpenings.Count == 0) continue;
+            if (!openingsByEntity.TryGetValue(entity, out var entityOpenings)) continue;
+            if (portalCarveSnapshots.TryGetValue(entity, out var cached) &&
+                !EntityCarveChanged(entity, entityOpenings, cached))
+            {
+                portalCarvedEntityIds.Add(entity);
+                foreach (var opening in entityOpenings)
+                    carvedHosts.Add(new PortalCarvedHost(opening.PortalId, entity, opening.Frame));
+                continue;
+            }
             PortalCarveHostContext? hostCtx = null;
             if (objectById.TryGetValue(entity, out var obj) && obj.Collider is { } col)
             {
@@ -785,8 +831,44 @@ public sealed class SourceBrushWorld : IHullQuery
             brushes.RemoveAll(b => b.Entity == entity && !b.Dynamic);
             brushes.AddRange(replacement);
             portalCarvedEntityIds.Add(entity);
+            portalCarveSnapshots[entity] = new EntityCarveSnapshot(
+                SnapshotOpenings(entityOpenings), new List<SourceBrush>(replacement));
+        }
+        if (touchEntitiesOnly is not null)
+        {
+            portalCarvedEntityIds.Clear();
+            foreach (uint entity in portalCarveSnapshots.Keys)
+                portalCarvedEntityIds.Add(entity);
         }
         return carvedHosts;
+    }
+
+    private static List<(uint PortalId, PortalFrame Frame)> SnapshotOpenings(IReadOnlyList<PortalCarveOpening> openings)
+    {
+        var list = new List<(uint, PortalFrame)>(openings.Count);
+        foreach (var o in openings.OrderBy(x => x.PortalId))
+            list.Add((o.PortalId, o.Frame));
+        return list;
+    }
+
+    private bool EntityCarveChanged(uint entity, IReadOnlyList<PortalCarveOpening> openings) =>
+        !portalCarveSnapshots.TryGetValue(entity, out var cached) || EntityCarveChanged(entity, openings, cached);
+
+    private static bool EntityCarveChanged(uint entity, IReadOnlyList<PortalCarveOpening> openings, EntityCarveSnapshot cached)
+    {
+        if (openings.Count == 0) return cached.Openings.Count > 0;
+        var snap = SnapshotOpenings(openings);
+        if (snap.Count != cached.Openings.Count) return true;
+        const float posEps = 1e-4f;
+        for (int i = 0; i < snap.Count; i++)
+        {
+            if (snap[i].PortalId != cached.Openings[i].PortalId) return true;
+            if (Vector3.DistanceSquared(snap[i].Frame.Position, cached.Openings[i].Frame.Position) > posEps)
+                return true;
+            if (MathF.Abs(Quaternion.Dot(snap[i].Frame.Rotation, cached.Openings[i].Frame.Rotation)) < 0.99999f)
+                return true;
+        }
+        return false;
     }
 
     private void RestoreStaticEntityBrushes(uint entity)

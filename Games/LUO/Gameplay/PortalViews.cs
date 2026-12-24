@@ -1,20 +1,17 @@
+using System.Globalization;
 using System.Numerics;
 using Luo.Engine;
 
 namespace LUO.Game.Gameplay;
 
-// Builds a finite, deepest-first render plan for scene-authored portal pairs.
-// Portal surfaces request screen-space base texture sampling from the renderer.
+// Unity RecursivePortalCamera: one reciprocal pair → 2×recursionDepth RTs; main apertures sample d0.
 public sealed class PortalViews : IDisposable
 {
-    private sealed record Node(Node? Parent, PortalPassage Passage, SceneRenderView View,
-        List<(uint Id, PortalFrame Frame)> Surfaces, List<SceneObject> SurfaceObjects,
-        int RecursionLevel, string FallbackTarget, bool Terminal);
     private readonly GameContext context;
     private readonly PortalNetwork network;
-    private readonly int lastPlacedPortalIndex;
+    private int lastPlacedPortalIndex;
     private readonly List<uint> ghostCloneIds = [];
-    private readonly List<Node> nodes = [];
+    private string ghostCloneSignature = "";
     private readonly List<SceneObject> mainSurfaces = [];
     private readonly List<SceneObject> mainFringes = [];
     private readonly List<(uint Id, PortalFrame Frame)> mainFringeFrames = [];
@@ -26,13 +23,20 @@ public sealed class PortalViews : IDisposable
     private const string PortalFringeNoise = "Content/Meshes/PortalNoise4.png";
     private const float PortalWhiteIntensity = 6.31f; // Unity PortalWrite.mat:111 _Intensity
     private readonly Dictionary<uint, int> portalSlots = new();
-    private readonly Dictionary<uint, string> fallbackByPortal = new();
     private readonly List<(List<SceneObject> List, (int Index, SceneObject Obj)[] Slots)> fringeOrderBaselines = [];
 
     private readonly List<string> targetNames = [];
     private const float PortalTextureScale = 0.75f; // Unity RecursivePortalCamera.cs:60
     private int width, height;
     private bool disposed;
+    private UnityGunPortalRenderer? unityGunRts;
+    private readonly List<UnityGunPortalRenderer> levelReciprocalCameras = [];
+    private readonly bool weaponGunPipeline;
+    internal const float FrustumEpsilon = 0.0001905f;
+
+    private static bool IsReciprocalRtTarget(string target) =>
+        target.StartsWith("luo.portal.gun.", StringComparison.Ordinal) ||
+        target.StartsWith("luo.portal.level.", StringComparison.Ordinal);
 
     public PortalViews(GameContext context, PortalNetwork network, int depth = 2,
         int width = 0, int height = 0, int maxViews = 24,
@@ -50,13 +54,18 @@ public sealed class PortalViews : IDisposable
         markers = passages.Select(p => p.Entry.Id).ToArray();
         worldObjects = context.Level.Objects.Where(o => !markers.Contains(o.Id)).ToArray();
         if (passages.Count == 0 && unpaired.Count == 0) return;
-        if (passages.Count > maxViews) throw new InvalidDataException("Portal view budget exceeded.");
-        long total = passages.Count;
-        int actualDepth = 1;
-        long row = passages.Count;
-        while (passages.Count > 0 && actualDepth < depth && row <= maxViews / passages.Count &&
-            total + row * passages.Count <= maxViews)
-        { row *= passages.Count; total += row; actualDepth++; }
+
+        weaponGunPipeline = network.TryGetWeaponReciprocalPassages(out var bluePassage, out var orangePassage);
+        var gunPassages = weaponGunPipeline
+            ? new[] { bluePassage, orangePassage }
+            : Array.Empty<PortalPassage>();
+        var levelOnly = passages.Where(p => !PortalNetwork.IsWeaponPortal(p.Entry.Id)).ToList();
+        var levelPairs = PortalNetwork.EnumerateReciprocalPairs(levelOnly);
+
+        const int reciprocalRtViewBudget = 4;
+        int reciprocalPairCount = (weaponGunPipeline ? 1 : 0) + levelPairs.Count;
+        if (reciprocalPairCount * reciprocalRtViewBudget > maxViews)
+            throw new InvalidDataException("Portal view budget exceeded.");
 
         var used = context.Level.Objects.Select(o => o.Id).ToHashSet();
         uint next = uint.MaxValue;
@@ -72,83 +81,94 @@ public sealed class PortalViews : IDisposable
             fringeIds.Add(portalId, next);
             used.Add(next--);
         }
-        int slot = 0;
+        int levelSlot = 0;
         foreach (var passage in passages)
         {
             AllocateIds(passage.Entry.Id);
-            if (!portalSlots.ContainsKey(passage.Entry.Id))
-                portalSlots[passage.Entry.Id] = passage.Entry.Id is 90_002 or 12 ? 1 : slot++ == 0 ? 0 : 1;
+            if (portalSlots.ContainsKey(passage.Entry.Id)) continue;
+            if (passage.Entry.Id == PortalNetwork.WeaponBlueId) portalSlots[passage.Entry.Id] = 0;
+            else if (passage.Entry.Id == PortalNetwork.WeaponOrangeId) portalSlots[passage.Entry.Id] = 1;
+            else portalSlots[passage.Entry.Id] = levelSlot++ == 0 ? 0 : 1;
         }
         foreach (var side in unpaired)
         {
             AllocateIds(side.Id);
             if (!portalSlots.ContainsKey(side.Id))
-                portalSlots[side.Id] = side.Id is 90_002 or 12 ? 1 : 0;
+                portalSlots[side.Id] = side.Id is PortalNetwork.WeaponOrangeId or 12 ? 1 : 0;
         }
 
-        foreach (var passage in passages)
+        if (weaponGunPipeline)
         {
-            string fallback = "luo.portal.fallback." + passage.Entry.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            fallbackByPortal[passage.Entry.Id] = fallback;
-            targetNames.Add(fallback);
-            context.Rendering.Targets.Add(new(fallback, width, height));
+            unityGunRts = new UnityGunPortalRenderer(context, network, worldObjects, surfaceIds, fringeIds,
+                portalSlots, targetNames, mainSurfaces, mainFringes, mainFrames, mainFringeFrames, width, height, depth);
+            unityGunRts.Build(gunPassages);
         }
 
-        string BuildView(Node? parent, PortalPassage passage, string path, int remaining, int recursionLevel)
+        for (int pi = 0; pi < levelPairs.Count; pi++)
         {
-            string target = "luo.portal." + path;
-            string fallback = fallbackByPortal[passage.Entry.Id];
-            bool terminal = remaining <= 1;
-            var view = new SceneRenderView
-            {
-                Target = target, Camera = new CameraState(), MatchMainViewportAspect = true,
-                SnapshotTarget = terminal ? fallback : null
-            };
-            SceneLighting.Apply(worldObjects, view.Features);
-            var frames = new List<(uint, PortalFrame)>();
-            var surfaceObjects = new List<SceneObject>();
-            var node = new Node(parent, passage, view, frames, surfaceObjects, recursionLevel, fallback, terminal);
-            nodes.Add(node);
-            var objects = new List<SceneObject>(worldObjects);
-            foreach (var child in passages)
-            {
-                // Match Unity RecursivePortalCamera: never render the exit portal's own surface in its own view.
-                if (child.Entry.Id == passage.Exit.Id) continue;
-                string? texture = remaining > 1
-                    ? BuildView(node, child, path + "." + child.Entry.Id, remaining - 1, recursionLevel + 1)
-                    : fallbackByPortal[child.Entry.Id];
-                var surface = MakeSurface(child.Entry, texture);
-                objects.Add(surface); frames.Add((surface.Id, child.Entry.Frame));
-                surfaceObjects.Add(surface);
-                view.Features.UnlitObjects.Add(surface.Id);
-                view.Features.NonShadowCasters.Add(surface.Id);
-            }
-            view.Level = CopyLevel(context.Level, objects);
-            Vector3 n = passage.Exit.Frame.Normal;
-            view.ClipPlane = new(n, -Vector3.Dot(n, passage.Exit.Frame.Position) - .0015f);
-            targetNames.Add(target);
-            context.Rendering.Targets.Add(new(target, width, height));
-            // Children are submitted first so their textures are ready for this view.
-            context.Rendering.Views.Add(view);
-            return target;
+            var (slot0, slot1) = levelPairs[pi];
+            var levelCam = new UnityGunPortalRenderer(context, network, worldObjects, surfaceIds, fringeIds,
+                portalSlots, targetNames, mainSurfaces, mainFringes, mainFrames, mainFringeFrames, width, height, depth,
+                rtNamespace: "level." + pi.ToString(CultureInfo.InvariantCulture),
+                entryIdSlot0: slot0.Entry.Id, entryIdSlot1: slot1.Entry.Id,
+                rtSurfaceIdBase: 0xB000_0000u + (uint)pi * 0x10_000u);
+            levelCam.Build([slot0, slot1]);
+            levelReciprocalCameras.Add(levelCam);
         }
 
-        foreach (var passage in passages)
+        BuildUnpairedMainSides(unpaired, vfxScales);
+
+        foreach (uint marker in markers) context.Rendering.Main.HiddenObjects.Add(marker);
+        AttachFringesToPortalViews();
+        RecordFringeOrderBaselines();
+        Update(context.Camera, aperturesReady: true, vfxScales);
+    }
+
+    /// <summary>
+    /// Unity moves existing portal roots; it does not tear down recursive camera RTs per click.
+    /// Re-place with unchanged pair/unpaired topology only patches frames and passage links.
+    /// </summary>
+    public bool TrySyncPlacement(PortalNetwork net, IReadOnlyList<PortalSide> unpairedSides, int lastPlacedIndex,
+        IReadOnlyDictionary<uint, float>? vfxScales)
+    {
+        if (disposed) return false;
+        var sidesById = new Dictionary<uint, PortalSide>();
+        foreach (var passage in net.Passages)
         {
-            string target = BuildView(null, passage, passage.Entry.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), actualDepth, 0);
-            // Unity Player.prefab: Outline children inactive; portalWhite/portalBlack (portal 2) + RecursivePortalMask only.
-            var fringe = MakePortalFringe(passage.Entry, fringeIds[passage.Entry.Id], portalSlots.GetValueOrDefault(passage.Entry.Id));
-            mainFringes.Add(fringe);
-            mainFringeFrames.Add((fringe.Id, passage.Entry.Frame));
-            context.Level.Objects.Add(fringe);
-            context.Rendering.Main.UnlitObjects.Add(fringe.Id);
-            context.Rendering.Main.NonShadowCasters.Add(fringe.Id);
-            var surface = MakeSurface(passage.Entry, target);
-            mainSurfaces.Add(surface); mainFrames.Add((surface.Id, passage.Entry.Frame));
-            context.Level.Objects.Add(surface);
-            context.Rendering.Main.UnlitObjects.Add(surface.Id);
-            context.Rendering.Main.NonShadowCasters.Add(surface.Id);
+            sidesById[passage.Entry.Id] = passage.Entry;
+            sidesById[passage.Exit.Id] = passage.Exit;
         }
+        foreach (var side in unpairedSides)
+            sidesById[side.Id] = side;
+        if (sidesById.Count == 0) return false;
+
+        lastPlacedPortalIndex = lastPlacedIndex;
+        bool patchedAny = false;
+        for (int i = 0; i < mainFrames.Count; i++)
+        {
+            uint portalId = ExtractPortalId(mainSurfaces[i].Name);
+            if (!sidesById.TryGetValue(portalId, out var side)) continue;
+            mainFrames[i] = (mainFrames[i].Id, side.Frame);
+            ApplyApertureTransform(mainSurfaces[i], side.Frame);
+            patchedAny = true;
+        }
+        for (int i = 0; i < mainFringeFrames.Count; i++)
+        {
+            uint portalId = ExtractPortalId(mainFringes[i].Name);
+            if (!sidesById.TryGetValue(portalId, out var side)) continue;
+            mainFringeFrames[i] = (mainFringeFrames[i].Id, side.Frame);
+            patchedAny = true;
+        }
+
+        if (!patchedAny) return false;
+        unityGunRts?.SyncFrames(vfxScales);
+        foreach (var levelCam in levelReciprocalCameras)
+            levelCam.SyncFrames(vfxScales);
+        return true;
+    }
+
+    private void BuildUnpairedMainSides(IReadOnlyList<PortalSide> unpaired, IReadOnlyDictionary<uint, float>? vfxScales)
+    {
         foreach (var side in unpaired)
         {
             var fringe = MakePortalFringe(side, fringeIds[side.Id], portalSlots.GetValueOrDefault(side.Id));
@@ -158,24 +178,28 @@ public sealed class PortalViews : IDisposable
             context.Rendering.Main.UnlitObjects.Add(fringe.Id);
             context.Rendering.Main.NonShadowCasters.Add(fringe.Id);
             var surface = MakeSurface(side, null);
-            mainSurfaces.Add(surface); mainFrames.Add((surface.Id, side.Frame));
+            mainSurfaces.Add(surface);
+            mainFrames.Add((surface.Id, side.Frame));
             context.Level.Objects.Add(surface);
             context.Rendering.Main.UnlitObjects.Add(surface.Id);
             context.Rendering.Main.NonShadowCasters.Add(surface.Id);
         }
-        foreach (uint marker in markers) context.Rendering.Main.HiddenObjects.Add(marker);
-        AttachFringesToPortalViews();
-        RecordFringeOrderBaselines();
-        // A freshly placed portal must show its VFX at 0.01 immediately, not at the
-        // authored 1.25 scale (PortalViews rebuilds on every placement).
-        Update(context.Camera, aperturesReady: true, vfxScales);
+        SyncMainPortalVisuals(vfxScales);
+    }
+
+    private static void ApplyApertureTransform(SceneObject surface, PortalFrame frame)
+    {
+        surface.Position = frame.Position + frame.Normal * .001f;
+        surface.Rotation = frame.Rotation;
+        surface.Scale = PortalMeshScale(frame, 1f);
     }
 
     private void RecordFringeOrderBaselines()
     {
         var lists = new List<List<SceneObject>> { context.Level.Objects };
-        foreach (var node in nodes)
-            if (node.View.Level is not null) lists.Add(node.View.Level.Objects);
+        foreach (var view in context.Rendering.Views)
+            if (IsReciprocalRtTarget(view.Target) && view.Level is not null)
+                lists.Add(view.Level.Objects);
         foreach (var list in lists)
         {
             var slots = new List<(int, SceneObject)>();
@@ -189,16 +213,21 @@ public sealed class PortalViews : IDisposable
     // must be in that view so looking through white shows black VFX and vice versa.
     private void AttachFringesToPortalViews()
     {
-        foreach (var node in nodes)
+        void Attach(SceneRenderView view)
         {
-            if (node.View.Level is null) continue;
+            if (view.Level is null) return;
             foreach (var fringe in mainFringes)
             {
-                if (!node.View.Level.Objects.Contains(fringe))
-                    node.View.Level.Objects.Add(fringe);
-                node.View.Features.UnlitObjects.Add(fringe.Id);
-                node.View.Features.NonShadowCasters.Add(fringe.Id);
+                if (!view.Level.Objects.Contains(fringe))
+                    view.Level.Objects.Add(fringe);
+                view.Features.UnlitObjects.Add(fringe.Id);
+                view.Features.NonShadowCasters.Add(fringe.Id);
             }
+        }
+        foreach (var view in context.Rendering.Views)
+        {
+            if (IsReciprocalRtTarget(view.Target))
+                Attach(view);
         }
     }
 
@@ -211,17 +240,17 @@ public sealed class PortalViews : IDisposable
     private static bool IsBlackPortalFringe(uint portalId) => portalId is 90_002 or 12;
 
     // portal.fbx bounds extents (1, 2): half-width 1, half-height 2.
-    private static Vector3 PortalMeshScale(PortalFrame frame, float pad) =>
+    internal static Vector3 PortalMeshScale(PortalFrame frame, float pad) =>
         new(frame.HalfSize.X * pad, frame.HalfSize.Y * .5f * pad, 1f);
 
     // portal 2.fbx (YZ disk): Player.prefab portalWhite and portalBlack are the same +90°Y.
     // White stores q and -q, (y,w)=(-0.707,-0.707), which is the same rotation as black (0.707,0.707).
-    private static Quaternion PortalFringeMeshFix(uint portalId) =>
+    internal static Quaternion PortalFringeMeshFix(uint portalId) =>
         Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI * .5f);
 
     // portal 2 mesh is YZ: half-height 2, half-width 1. After +90°Y, Z maps to portal right.
     // Unity vfx child uniform 1.25 under the portal root; Luo bakes aperture size into object scale.
-    private static Vector3 PortalFringeMeshScale(PortalFrame frame, float vfxScale) =>
+    internal static Vector3 PortalFringeMeshScale(PortalFrame frame, float vfxScale) =>
         // Mesh X is the 1 cm shell. Do not scale it by the aperture width, or the
         // back cap sinks behind the restored ellipse and the inner ring disappears.
         new(.15f, frame.HalfSize.Y * .5f * vfxScale, frame.HalfSize.X * vfxScale);
@@ -247,6 +276,8 @@ public sealed class PortalViews : IDisposable
             }
         };
         if (texture != null) surface.Properties["baseTextureProjection"] = "screen";
+        if (texture != null && PortalNetwork.IsWeaponPortal(side.Id))
+            surface.Properties["portalCompositeBatch"] = "0";
         surface.Properties["portalSlot"] = portalSlots.GetValueOrDefault(side.Id).ToString(System.Globalization.CultureInfo.InvariantCulture);
         return surface;
     }
@@ -338,22 +369,68 @@ public sealed class PortalViews : IDisposable
     public void SyncGhostClones(PortalObjectTransport? transport,
         IReadOnlyDictionary<uint, uint> entityToBody)
     {
-        foreach (uint id in ghostCloneIds)
+        if (transport is null || entityToBody.Count == 0)
         {
-            context.Level.Objects.RemoveAll(o => o.Id == id);
-            context.Rendering.Main.HiddenObjects.Remove(id);
-            foreach (var node in nodes) node.View.Level?.Objects.RemoveAll(o => o.Id == id);
+            if (ghostCloneIds.Count == 0 && ghostCloneSignature.Length == 0) return;
+            ClearGhostClones();
+            ghostCloneSignature = "";
+            return;
         }
-        ghostCloneIds.Clear();
-        if (transport is null || entityToBody.Count == 0) return;
         var clones = transport.BuildGhostClones(context.Physics, network, context.Level.Objects, entityToBody);
+        string signature = BuildGhostCloneSignature(clones);
+        if (signature == ghostCloneSignature) return;
+        ClearGhostClones();
+        ghostCloneSignature = signature;
         foreach (var clone in clones)
         {
             context.Level.Objects.Add(clone.Visual);
             context.Rendering.Main.HiddenObjects.Add(clone.Id);
-            foreach (var node in nodes) node.View.Level?.Objects.Add(clone.Visual);
+            AddCloneToOffscreenViews(clone.Visual);
             ghostCloneIds.Add(clone.Id);
         }
+    }
+
+    private void ClearGhostClones()
+    {
+        foreach (uint id in ghostCloneIds)
+        {
+            context.Level.Objects.RemoveAll(o => o.Id == id);
+            context.Rendering.Main.HiddenObjects.Remove(id);
+            RemoveCloneFromOffscreenViews(id);
+        }
+        ghostCloneIds.Clear();
+    }
+
+    private void AddCloneToOffscreenViews(SceneObject clone)
+    {
+        foreach (var view in context.Rendering.Views)
+        {
+            if (IsReciprocalRtTarget(view.Target))
+                view.Level?.Objects.Add(clone);
+        }
+    }
+
+    private void RemoveCloneFromOffscreenViews(uint id)
+    {
+        foreach (var view in context.Rendering.Views)
+        {
+            if (IsReciprocalRtTarget(view.Target))
+                view.Level?.Objects.RemoveAll(o => o.Id == id);
+        }
+    }
+
+    private static string BuildGhostCloneSignature(IReadOnlyList<PortalObjectTransport.GhostClone> clones)
+    {
+        if (clones.Count == 0) return "";
+        var parts = new string[clones.Count];
+        for (int i = 0; i < clones.Count; i++)
+        {
+            var v = clones[i].Visual;
+            parts[i] = $"{clones[i].Id}:{v.Position.X:F3},{v.Position.Y:F3},{v.Position.Z:F3}:" +
+                       $"{v.Rotation.X:F4},{v.Rotation.Y:F4},{v.Rotation.Z:F4},{v.Rotation.W:F4}";
+        }
+        Array.Sort(parts, StringComparer.Ordinal);
+        return string.Join("|", parts);
     }
 
     public void Update(CameraState camera, bool aperturesReady = true,
@@ -361,49 +438,72 @@ public sealed class PortalViews : IDisposable
     {
         if (disposed) return;
         SyncTargetResolution();
+        if (unityGunRts is { } gun)
+        {
+            gun.SyncFrames(vfxScales);
+            gun.Update(camera, WeaponGunRtsEnabled(), FrustumAspect());
+        }
+        foreach (var levelCam in levelReciprocalCameras)
+        {
+            levelCam.SyncFrames(vfxScales);
+            levelCam.Update(camera, renderRts: true, FrustumAspect());
+        }
         SyncMainPortalVisuals(vfxScales);
-        var post = context.Rendering.PostProcess;
-        // Nodes are created in parent-first order, independently of submission order.
-        foreach (var node in nodes)
-        {
-            var source = node.Parent?.View.Camera ?? camera;
-            var dest = node.View.Camera;
-            dest.Position = node.Passage.Link.MapPoint(source.Position);
-            dest.Rotation = node.Passage.Link.MapRotation(source.Rotation);
-            dest.VerticalFov = source.VerticalFov;
-            dest.Near = MathF.Max(source.Near, PortalNearClipUnity);
-            dest.Far = source.Far;
-            dest.OrthographicSize = source.OrthographicSize;
-            node.View.PostProcess = post;
-            // Match Unity RecursivePortalCamera.cs:1072-1083 exit clip plane + camera clearance + frustum epsilon.
-            Vector3 clipNormal = node.Passage.Exit.Frame.Normal;
-            float planeW = Vector3.Dot(clipNormal, node.Passage.Exit.Frame.Position) - ExitClipOffsetUnity;
-            float camDist = Vector3.Dot(clipNormal, dest.Position) - planeW;
-            if (camDist > -ClipCameraClearanceUnity + FrustumEpsilonUnity)
-                planeW += camDist + ClipCameraClearanceUnity;
-            node.View.ClipPlane = new(clipNormal, -planeW);
-            node.View.Enabled = ShouldUpdatePortalView(node.Passage.Entry.Frame, source, node.RecursionLevel);
-            SetVisibility(node.View.Features, node.Surfaces, dest.Position, aperturesReady);
-            // Unity RenderPortalView disables portal surfaces only; portalWhite/portalBlack stay enabled while placed.
-            for (int fi = 0; fi < mainFringes.Count; fi++)
-                node.View.Features.HiddenObjects.Remove(mainFringes[fi].Id);
-        }
-        foreach (var node in nodes)
-        {
-            if (node.Parent is null) continue;
-            bool childVisible = node.View.Enabled && (node.Parent.View.Enabled || node.RecursionLevel == 0);
-            foreach (var obj in node.Parent.SurfaceObjects)
-            {
-                if (obj.Name != "Portal surface " + node.Passage.Entry.Id) continue;
-                string texture = childVisible ? node.View.Target : node.FallbackTarget;
-                obj.Material.BaseTexture = texture;
-            }
-        }
         SetMainApertureVisibility(context.Rendering.Main, camera.Position, aperturesReady);
-        // Unity Portal.cs:374-382: vfx (portalWhite/portalBlack) stays visible from scale 0.01 -> 1.25;
-        // only the aperture Renderer is gated on otherPlaced && vfx > 1.2.
         SetVisibility(context.Rendering.Main, mainFringeFrames, camera.Position, aperturesReady: true);
         ApplyCoincidentMainVisuals();
+        SyncOffscreenMainApertureHides();
+        ReorderOffscreenPortalViews();
+    }
+
+    private void SyncOffscreenMainApertureHides()
+    {
+        if (mainSurfaces.Count == 0) return;
+        var ids = mainSurfaces.Select(static s => s.Id).ToArray();
+        unityGunRts?.SyncOffscreenMainApertureHides(ids);
+        foreach (var levelCam in levelReciprocalCameras)
+            levelCam.SyncOffscreenMainApertureHides(ids);
+    }
+
+    /// <summary>Unity RecursivePortalCamera: deepest RT layers submitted before shallower ones.</summary>
+    private void ReorderOffscreenPortalViews()
+    {
+        var views = context.Rendering.Views;
+        if (views.Count < 2) return;
+        var reciprocal = new List<SceneRenderView>();
+        foreach (var view in views)
+        {
+            if (IsReciprocalRtTarget(view.Target))
+                reciprocal.Add(view);
+        }
+        if (reciprocal.Count < 2) return;
+        foreach (var view in reciprocal) views.Remove(view);
+        var gun = reciprocal;
+        gun.Sort(static (a, b) =>
+        {
+            static bool TryParse(string target, out int slot, out int depth)
+            {
+                slot = depth = 0;
+                if (!IsReciprocalRtTarget(target))
+                    return false;
+                int dot = target.LastIndexOf('.');
+                if (dot < 0 || dot + 2 >= target.Length || target[dot + 1] != 'd') return false;
+                int sep = target.LastIndexOf('.', dot - 1);
+                if (sep < 0 || sep + 1 >= dot) return false;
+                return int.TryParse(target.AsSpan(sep + 1, dot - sep - 1),
+                           System.Globalization.NumberStyles.None,
+                           System.Globalization.CultureInfo.InvariantCulture, out slot)
+                       && int.TryParse(target.AsSpan(dot + 2),
+                           System.Globalization.NumberStyles.None,
+                           System.Globalization.CultureInfo.InvariantCulture, out depth);
+            }
+            TryParse(a.Target, out int sa, out int da);
+            TryParse(b.Target, out int sb, out int db);
+            if (da != db) return db.CompareTo(da);
+            return sa.CompareTo(sb);
+        });
+        int at = 0;
+        foreach (var view in gun) views.Insert(at++, view);
     }
 
     private void SetMainApertureVisibility(SceneRenderFeatures features, Vector3 cameraPosition, bool aperturesReady)
@@ -413,8 +513,9 @@ public sealed class PortalViews : IDisposable
             var (id, frame) = mainFrames[i];
             uint portalId = ExtractPortalId(mainSurfaces[i].Name);
             bool isAuthored = portalId is 11 or 12;
+            bool weaponGun = PortalNetwork.IsWeaponPortal(portalId);
             bool paired = mainSurfaces[i].Properties.ContainsKey("baseTextureProjection");
-            bool ready = isAuthored || (paired && aperturesReady);
+            bool ready = isAuthored || (paired && (!weaponGun || aperturesReady));
             if (ready && frame.SignedDistance(cameraPosition) > -PortalNearClipUnity)
                 features.HiddenObjects.Remove(id);
             else
@@ -428,14 +529,15 @@ public sealed class PortalViews : IDisposable
         {
             uint portalId = ExtractPortalId(mainSurfaces[i].Name);
             var frame = mainFrames[i].Frame;
-            float scale = ResolvePortalVfxScale(portalId, vfxScales);
-            // Unity RecursivePortalMask on portal root: full aperture when Renderer enables; only vfx child scales.
             mainSurfaces[i].Scale = PortalMeshScale(frame, 1f);
-            if (i < mainFringes.Count)
+            float scale = ResolvePortalVfxScale(portalId, vfxScales);
+            foreach (var fringe in mainFringes)
             {
-                mainFringes[i].Scale = PortalFringeMeshScale(frame, scale);
-                mainFringes[i].Position = frame.Position + frame.Normal * .008f;
-                mainFringes[i].Rotation = Quaternion.Normalize(frame.Rotation * PortalFringeMeshFix(portalId));
+                if (ExtractPortalId(fringe.Name) != portalId) continue;
+                fringe.Scale = PortalFringeMeshScale(frame, scale);
+                fringe.Position = frame.Position + frame.Normal * .008f;
+                fringe.Rotation = Quaternion.Normalize(frame.Rotation * PortalFringeMeshFix(portalId));
+                break;
             }
         }
     }
@@ -449,60 +551,78 @@ public sealed class PortalViews : IDisposable
     // Unity RecursivePortalCamera.UpdateCoincidentPortalVisuals (:796-835),
     // Portal.SetCoincidentOverlapVisualsSuppressed (:433) / SetPortalEffectRenderOrder (:468),
     // PortalApertureRendererFeature.cs:189-205 (_OverlapColor + coincident composite mask).
+    private void ForEachOffscreenView(Action<SceneRenderView> action)
+    {
+        foreach (var view in context.Rendering.Views)
+        {
+            if (IsReciprocalRtTarget(view.Target))
+                action(view);
+        }
+    }
+
+    private bool TryGetWeaponGunFrames(out PortalFrame blueFrame, out PortalFrame orangeFrame,
+        out SceneObject? blueFringe, out SceneObject? orangeFringe)
+    {
+        blueFrame = orangeFrame = default;
+        blueFringe = orangeFringe = null;
+        if (!weaponGunPipeline) return false;
+        for (int i = 0; i < mainSurfaces.Count; i++)
+        {
+            uint id = ExtractPortalId(mainSurfaces[i].Name);
+            if (id == PortalNetwork.WeaponBlueId) blueFrame = mainFrames[i].Frame;
+            else if (id == PortalNetwork.WeaponOrangeId) orangeFrame = mainFrames[i].Frame;
+        }
+        for (int i = 0; i < mainFringes.Count; i++)
+        {
+            uint id = ExtractPortalId(mainFringes[i].Name);
+            if (id == PortalNetwork.WeaponBlueId) blueFringe = mainFringes[i];
+            else if (id == PortalNetwork.WeaponOrangeId) orangeFringe = mainFringes[i];
+        }
+        return blueFringe is not null && orangeFringe is not null;
+    }
+
     private void ApplyCoincidentMainVisuals()
     {
         bool fullyCoincident = false;
         bool overlapping = false;
         int front = lastPlacedPortalIndex is 0 or 1 ? lastPlacedPortalIndex : 1;
-        if (mainFrames.Count >= 2)
+        SceneObject? gunFringeA = null, gunFringeB = null;
+        if (weaponGunPipeline && TryGetWeaponGunFrames(out var blueFrame, out var orangeFrame,
+                out var blueFringe, out var orangeFringe))
         {
-            PortalFrame frame0 = mainFrames[0].Frame;
-            PortalFrame frame1 = mainFrames[1].Frame;
-            fullyCoincident = AreAperturesCoincident(frame0, frame1);
-            overlapping = fullyCoincident || ArePortalAperturesOverlappingOnSamePlane(frame0, frame1);
+            fullyCoincident = AreAperturesCoincident(blueFrame, orangeFrame);
+            overlapping = fullyCoincident ||
+                ArePortalAperturesOverlappingOnSamePlane(blueFrame, orangeFrame);
+            gunFringeA = blueFringe;
+            gunFringeB = orangeFringe;
+            front = lastPlacedPortalIndex == 1 ? 1 : 0;
         }
 
-        // Unity SetCoincidentOverlapVisualsSuppressed: suppress the older portal's outline + VFX
-        // renderers only when fully coincident; restore their authored enabled state otherwise.
-        // Unity disables the Renderer itself, so the suppression applies to the main camera AND
-        // every recursive portal view (the same scene objects), not just the main pass.
-        for (int i = 0; i < mainFringes.Count && i < 2; i++)
+        if (gunFringeA is not null && gunFringeB is not null)
         {
-            bool suppressed = fullyCoincident && i != front;
-            uint id = mainFringes[i].Id;
-            if (suppressed) context.Rendering.Main.HiddenObjects.Add(id);
-            else context.Rendering.Main.HiddenObjects.Remove(id);
-            foreach (var node in nodes)
+            var frontFringe = front == 0 ? gunFringeA : gunFringeB;
+            var backFringe = front == 0 ? gunFringeB : gunFringeA;
+            bool suppressBack = fullyCoincident;
+            uint backId = backFringe.Id;
+            if (suppressBack) context.Rendering.Main.HiddenObjects.Add(backId);
+            else context.Rendering.Main.HiddenObjects.Remove(backId);
+            ForEachOffscreenView(view =>
             {
-                if (node.View.Level is null) continue;
-                if (suppressed) node.View.Features.HiddenObjects.Add(id);
-                else node.View.Features.HiddenObjects.Remove(id);
-            }
+                if (view.Level is null) return;
+                if (suppressBack) view.Features.HiddenObjects.Add(backId);
+                else view.Features.HiddenObjects.Remove(backId);
+            });
         }
 
-        // Unity RecursivePortalCamera.RenderPortalView (:1004-1007): when apertures are
-        // coincident, both portal surfaces are disabled while rendering offscreen views.
-        foreach (var node in nodes)
-            foreach (var surface in mainSurfaces)
-            {
-                if (fullyCoincident) node.View.Features.HiddenObjects.Add(surface.Id);
-                else node.View.Features.HiddenObjects.Remove(surface.Id);
-            }
-
-        // Unity SetPortalEffectRenderOrder: while overlapping, give the later-placed portal's
-        // effect a stable tie-break so the two alpha-cutout effects cannot swap draw order.
-        if (overlapping && mainFringes.Count >= 2)
+        if (overlapping && gunFringeA is not null && gunFringeB is not null)
         {
-            int older = 1 - front;
+            var frontFringe = front == 0 ? gunFringeA : gunFringeB;
+            var olderFringe = front == 0 ? gunFringeB : gunFringeA;
             foreach (var baseline in fringeOrderBaselines)
-                EnsureFringeDrawOrder(baseline.List, mainFringes[older], mainFringes[front]);
+                EnsureFringeDrawOrder(baseline.List, olderFringe, frontFringe);
         }
         else RestoreFringeOrder();
 
-        // Unity GetMostRecentlyPlacedPortalColor: RecursivePortalPair.prefab portals[0] =
-        // 9210734398064362102 (portalWhite, portalColour = white), portals[1] =
-        // 9210734397624516433 (portalBlack, portalColour = black). Applied only where
-        // stencil=12 (partial overlap) or as NaN fallback; fallback is (0, 0.58431375, 1, 1).
         Vector4 overlapColor = lastPlacedPortalIndex switch
         {
             0 => Vector4.One,
@@ -512,12 +632,15 @@ public sealed class PortalViews : IDisposable
         uint flags = fullyCoincident ? (1u | ((uint)front << 1)) : 0u;
         context.Level.PortalOverlapColor = overlapColor;
         context.Level.PortalOverlapFlags = flags;
-        foreach (var node in nodes)
+        ForEachOffscreenView(view =>
         {
-            if (node.View.Level is null) continue;
-            node.View.Level.PortalOverlapColor = overlapColor;
-            node.View.Level.PortalOverlapFlags = flags;
-        }
+            if (view.Level is null) return;
+            view.Level.PortalOverlapColor = overlapColor;
+            view.Level.PortalOverlapFlags = flags;
+        });
+        unityGunRts?.ApplyOffscreenCoincident(fullyCoincident);
+        foreach (var levelCam in levelReciprocalCameras)
+            levelCam.ApplyOffscreenCoincident(fullyCoincident);
     }
 
     private void RestoreFringeOrder()
@@ -632,7 +755,21 @@ public sealed class PortalViews : IDisposable
     }
 
     // Unity RecursivePortalCamera.ShouldUpdatePortalView
-    private static bool ShouldUpdatePortalView(PortalFrame portal, CameraState viewCamera, int recursionLevel)
+    internal static uint PortalIdFromName(string name) => ExtractPortalId(name);
+
+    internal static void ApplyFringeVisual(SceneObject fringe, PortalFrame frame, uint portalId,
+        IReadOnlyDictionary<uint, float>? vfxScales)
+    {
+        float scale = vfxScales is not null && vfxScales.TryGetValue(portalId, out float s) ? s : 1.25f;
+        fringe.Scale = PortalFringeMeshScale(frame, scale);
+        fringe.Position = frame.Position + frame.Normal * .008f;
+        fringe.Rotation = Quaternion.Normalize(frame.Rotation * PortalFringeMeshFix(portalId));
+    }
+
+    internal static bool FrustumVisible(PortalFrame portal, CameraState viewCamera, int recursionLevel, float aspect) =>
+        ShouldUpdatePortalViewCore(portal, viewCamera, recursionLevel, aspect);
+
+    private static bool ShouldUpdatePortalViewCore(PortalFrame portal, CameraState viewCamera, int recursionLevel, float aspect)
     {
         float halfHeight = portal.HalfSize.Y;
         if (recursionLevel == 0 &&
@@ -648,7 +785,7 @@ public sealed class PortalViews : IDisposable
             portal.ToWorld(new Vector3(portal.HalfSize.X, portal.HalfSize.Y, 0)),
             portal.ToWorld(new Vector3(portal.HalfSize.X, -portal.HalfSize.Y, 0))
         };
-        var planes = BuildFrustumPlanes(viewCamera, 16f / 9f);
+        var planes = BuildFrustumPlanes(viewCamera, aspect);
         var scratch = new List<Vector3>(8);
         for (int planeIndex = 0; planeIndex < planes.Length; planeIndex++)
         {
@@ -667,6 +804,8 @@ public sealed class PortalViews : IDisposable
             return host.Width / (float)host.Height;
         return 16f / 9f;
     }
+
+    private bool WeaponGunRtsEnabled() => network.WeaponGunPairReady();
 
     private static (Vector3 Normal, float Distance)[] BuildFrustumPlanes(CameraState camera, float aspect)
     {
@@ -733,13 +872,11 @@ public sealed class PortalViews : IDisposable
     {
         if (disposed) return;
         disposed = true;
-        foreach (var node in nodes)
-        {
-            context.Rendering.Views.Remove(node.View);
-            context.Rendering.Targets.RemoveAll(t => t.Name == node.View.Target);
-        }
-        foreach (string fallback in fallbackByPortal.Values)
-            context.Rendering.Targets.RemoveAll(t => t.Name == fallback);
+        unityGunRts?.Dispose();
+        unityGunRts = null;
+        foreach (var levelCam in levelReciprocalCameras)
+            levelCam.Dispose();
+        levelReciprocalCameras.Clear();
         foreach (var fringe in mainFringes)
         {
             context.Level.Objects.Remove(fringe);

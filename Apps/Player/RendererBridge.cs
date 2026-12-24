@@ -236,6 +236,7 @@ internal sealed class RendererBridge : IDisposable
             Id = level.Id, Name = level.Name, SpawnPosition = level.SpawnPosition, SpawnRotation = level.SpawnRotation,
             Ambient = suppressAmbient ? System.Numerics.Vector3.Zero : level.Ambient, LightDirection = level.LightDirection, LightColor = level.LightColor,
             LightIntensity = level.LightIntensity, ClearColor = level.ClearColor,
+            PortalOverlapColor = level.PortalOverlapColor, PortalOverlapFlags = level.PortalOverlapFlags,
             Objects = level.Objects.Where(o => !features.HiddenObjects.Contains(o.Id)).ToList()
         };
     }

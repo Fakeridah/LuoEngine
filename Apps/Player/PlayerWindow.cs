@@ -435,6 +435,8 @@ internal sealed class PlayerWindow : IDisposable
         {
             accumulator += elapsed;
             int steps = (int)(accumulator / step);
+            bool renderPrimaryFire = !menuInputActive && (pressed.Contains("MouseLeft") || pressed.Contains("GamepadSouth"));
+            bool renderSecondaryFire = !menuInputActive && (pressed.Contains("MouseRight") || pressed.Contains("GamepadEast"));
             if (steps > 0)
             {
                 Vector2 lookPerStep = mouseLook / steps;
@@ -447,6 +449,25 @@ internal sealed class PlayerWindow : IDisposable
                 }
                 mouseLook = Vector2.Zero;
             }
+            else if (renderPrimaryFire || renderSecondaryFire)
+            {
+                if (renderPrimaryFire)
+                {
+                    pressed.Remove("MouseLeft");
+                    pressed.Remove("GamepadSouth");
+                }
+                if (renderSecondaryFire)
+                {
+                    pressed.Remove("MouseRight");
+                    pressed.Remove("GamepadEast");
+                }
+            }
+            game.Context.RenderFrameWeaponInput = new InputState
+            {
+                PrimaryFirePressed = renderPrimaryFire,
+                SecondaryFirePressed = renderSecondaryFire,
+                Look = menuInputActive ? Vector2.Zero : mouseLook,
+            };
         }
         var (cw, ch) = window.ClientSize;
         presentation.Reset();
@@ -454,6 +475,8 @@ internal sealed class PlayerWindow : IDisposable
         presentation.Height = Math.Max(1, ch);
         game.Context.Presentation = presentation;
         game.Update((float)elapsed);
+        if (!game.Context.Paused && game.Context.RenderFrameWeaponInput.Look != Vector2.Zero)
+            mouseLook = Vector2.Zero;
         CancelPointerIfInactive();
         if (game.ApplyPendingLevel())
         {

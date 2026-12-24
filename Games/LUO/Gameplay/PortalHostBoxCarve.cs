@@ -240,18 +240,30 @@ internal static class PortalHostBoxCarve
             solid[ix, iy, iz] = !insideHole;
         }
 
-        for (int ix = 0; ix < nx; ix++)
+        // Merge solid X-runs so two nearby holes do not emit hundreds of 1-cell brushes
+        // (each extra brush slows every subsequent OverlapBox / re-carve on this entity).
         for (int iy = 0; iy < ny; iy++)
         for (int iz = 0; iz < nz; iz++)
         {
-            if (!solid[ix, iy, iz]) continue;
-            Vector3 cmin = new(cuts[0][ix], cuts[1][iy], cuts[2][iz]);
-            Vector3 cmax = new(cuts[0][ix + 1], cuts[1][iy + 1], cuts[2][iz + 1]);
-            Vector3 localCenter = (cmin + cmax) * 0.5f;
-            Vector3 localHalf = (cmax - cmin) * 0.5f;
-            Vector3 worldOrigin = host.Position + Vector3.Transform(localCenter, host.Rotation);
-            brushes.Add(SourceBrushWorld.CreateBoxBrush(host.Body, host.EntityId, host.Layer,
-                worldOrigin, host.Rotation, localHalf));
+            int ix = 0;
+            while (ix < nx)
+            {
+                if (!solid[ix, iy, iz])
+                {
+                    ix++;
+                    continue;
+                }
+                int run = 1;
+                while (ix + run < nx && solid[ix + run, iy, iz]) run++;
+                Vector3 cmin = new(cuts[0][ix], cuts[1][iy], cuts[2][iz]);
+                Vector3 cmax = new(cuts[0][ix + run], cuts[1][iy + 1], cuts[2][iz + 1]);
+                Vector3 localCenter = (cmin + cmax) * 0.5f;
+                Vector3 localHalf = (cmax - cmin) * 0.5f;
+                Vector3 worldOrigin = host.Position + Vector3.Transform(localCenter, host.Rotation);
+                brushes.Add(SourceBrushWorld.CreateBoxBrush(host.Body, host.EntityId, host.Layer,
+                    worldOrigin, host.Rotation, localHalf));
+                ix += run;
+            }
         }
 
         return brushes.Count > 0;

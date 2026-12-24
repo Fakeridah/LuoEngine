@@ -73,8 +73,12 @@ public sealed class WeaponLoadout
     /// <summary>Per-frame Update (mirrors Unity Portal.Update VFX lerp + placement gate).</summary>
     public void Update(GameContext context, SourcePlayer player, float dt)
     {
+        PortalPlacement.UpdateAttachmentPoses(context.Level.Objects);
         PortalPlacement.UpdatePlacementGates(player);
         PortalPlacement.TickVfx(dt);
+        SyncLockShoot();
+        if (ActiveKind == WeaponKind.PortalGun && !Ring.IsOpen && !WeaponInput.IsConsoleBlocked(context))
+            weapons[active].UpdateWeapon(context, player, context.RenderFrameWeaponInput, dt);
         PresentViewModel(context);
     }
 
@@ -140,8 +144,6 @@ public sealed class WeaponLoadout
     {
         context.WeaponRingMenuOpen = Ring.IsOpen;
         bool inputBlocked = WeaponInput.IsConsoleBlocked(context);
-        PortalPlacement.UpdatePlacementGates(player);
-
         if (PressedKey(input, "D1", "Digit1")) { Select(0); Ring.Close(); }
         if (PressedKey(input, "D2", "Digit2")) { Select(1); Ring.Close(); }
         if (PressedKey(input, "D3", "Digit3")) { Select(2); Ring.Close(); }

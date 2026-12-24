@@ -1,0 +1,440 @@
+using System.Numerics;
+using Luo.Engine;
+
+namespace LUO.Game.Gameplay;
+
+/// <summary>Unity <c>RecursivePortalCamera</c>: 2 portals × recursionDepth RTs, deepest-first submission.</summary>
+internal sealed class UnityGunPortalRenderer
+{
+    private const int PortalCount = 2;
+    private const float PortalNearClipUnity = 0.01905f;
+    private const float ExitClipOffsetUnity = 0.0381f;
+    private const float ClipCameraClearanceUnity = 0.01905f;
+    private const string PortalFringeNoise = "Content/Meshes/PortalNoise4.png";
+    private const float PortalWhiteIntensity = 6.31f;
+
+    private sealed record RtLayer(int PortalSlot, int Depth, SceneRenderView View, SceneObject EntrySurfaceClone);
+
+    private readonly GameContext context;
+    private readonly PortalNetwork network;
+    private readonly SceneObject[] worldObjects;
+    private readonly Dictionary<uint, uint> surfaceIds;
+    private readonly Dictionary<uint, uint> fringeIds;
+    private readonly Dictionary<uint, int> portalSlots;
+    private readonly List<string> targetNames;
+    private readonly List<SceneObject> mainSurfaces;
+    private readonly List<SceneObject> mainFringes;
+    private readonly List<(uint Id, PortalFrame Frame)> mainFrames;
+    private readonly List<(uint Id, PortalFrame Frame)> mainFringeFrames;
+    private readonly List<RtLayer> layers = [];
+    private readonly List<SceneRenderView> views = [];
+    private readonly HashSet<uint> pairMainSurfaceIds = [];
+    private readonly string rtNamespace;
+    private readonly uint entryIdSlot0;
+    private readonly uint entryIdSlot1;
+    private int width, height;
+    private readonly int recursionDepth;
+    private uint nextRtSurfaceId;
+
+    public UnityGunPortalRenderer(
+        GameContext context,
+        PortalNetwork network,
+        SceneObject[] worldObjects,
+        Dictionary<uint, uint> surfaceIds,
+        Dictionary<uint, uint> fringeIds,
+        Dictionary<uint, int> portalSlots,
+        List<string> targetNames,
+        List<SceneObject> mainSurfaces,
+        List<SceneObject> mainFringes,
+        List<(uint Id, PortalFrame Frame)> mainFrames,
+        List<(uint Id, PortalFrame Frame)> mainFringeFrames,
+        int width,
+        int height,
+        int recursionDepth,
+        string rtNamespace = "gun",
+        uint entryIdSlot0 = PortalNetwork.WeaponBlueId,
+        uint entryIdSlot1 = PortalNetwork.WeaponOrangeId,
+        uint rtSurfaceIdBase = 0xA000_0000u)
+    {
+        this.context = context;
+        this.network = network;
+        this.worldObjects = worldObjects;
+        this.surfaceIds = surfaceIds;
+        this.fringeIds = fringeIds;
+        this.portalSlots = portalSlots;
+        this.targetNames = targetNames;
+        this.mainSurfaces = mainSurfaces;
+        this.mainFringes = mainFringes;
+        this.mainFrames = mainFrames;
+        this.mainFringeFrames = mainFringeFrames;
+        this.width = width;
+        this.height = height;
+        this.recursionDepth = recursionDepth;
+        this.rtNamespace = rtNamespace;
+        this.entryIdSlot0 = entryIdSlot0;
+        this.entryIdSlot1 = entryIdSlot1;
+        nextRtSurfaceId = rtSurfaceIdBase;
+    }
+
+    public void Build(IReadOnlyList<PortalPassage> passages)
+    {
+        foreach (var passage in passages)
+        {
+            int slot = SlotForPortal(passage.Entry.Id);
+            var fringe = MakePortalFringe(passage.Entry, fringeIds[passage.Entry.Id], slot);
+            mainFringes.Add(fringe);
+            mainFringeFrames.Add((fringe.Id, passage.Entry.Frame));
+            context.Level.Objects.Add(fringe);
+            context.Rendering.Main.UnlitObjects.Add(fringe.Id);
+            context.Rendering.Main.NonShadowCasters.Add(fringe.Id);
+            var surface = MakeSurface(passage.Entry, RtTarget(slot, 0), surfaceIds[passage.Entry.Id], slot);
+            mainSurfaces.Add(surface);
+            mainFrames.Add((surface.Id, passage.Entry.Frame));
+            pairMainSurfaceIds.Add(surface.Id);
+            context.Level.Objects.Add(surface);
+            context.Rendering.Main.UnlitObjects.Add(surface.Id);
+            context.Rendering.Main.NonShadowCasters.Add(surface.Id);
+        }
+
+        for (int slot = 0; slot < PortalCount; slot++)
+        {
+            AddTarget(FallbackTarget(slot));
+            for (int d = 0; d < recursionDepth; d++)
+                AddTarget(RtTarget(slot, d));
+        }
+
+        for (int slot = 0; slot < PortalCount; slot++)
+        {
+            uint entryId = EntryPortalId(slot);
+            var passage = passages.FirstOrDefault(p => p.Entry.Id == entryId);
+            if (passage is null) continue;
+            for (int d = recursionDepth - 1; d >= 0; d--)
+                BuildRtLayer(slot, d, passage);
+        }
+    }
+
+    private void BuildRtLayer(int slot, int depth, PortalPassage passage)
+    {
+        string target = RtTarget(slot, depth);
+        string childTex = depth + 1 < recursionDepth ? RtTarget(slot, depth + 1) : FallbackTarget(slot);
+        var view = new SceneRenderView
+        {
+            Target = target,
+            Camera = new CameraState(),
+            MatchMainViewportAspect = true,
+            SnapshotTarget = depth + 1 >= recursionDepth ? FallbackTarget(slot) : null
+        };
+        SceneLighting.Apply(worldObjects, view.Features);
+        var objects = new List<SceneObject>(worldObjects.Length);
+        foreach (var obj in worldObjects)
+        {
+            if (pairMainSurfaceIds.Contains(obj.Id)) continue;
+            objects.Add(obj);
+        }
+        uint exitId = passage.Exit.Id;
+        var entryClone = MakeSurface(passage.Entry, childTex, AllocateRtSurfaceId(), slot);
+        objects.Add(entryClone);
+        view.Features.UnlitObjects.Add(entryClone.Id);
+        view.Features.NonShadowCasters.Add(entryClone.Id);
+        foreach (uint hideId in pairMainSurfaceIds)
+            view.Features.HiddenObjects.Add(hideId);
+        view.Features.HiddenObjects.Add(surfaceIds[exitId]);
+        view.Level = CopyLevel(context.Level, objects);
+        context.Rendering.Views.Add(view);
+        views.Add(view);
+        layers.Add(new RtLayer(slot, depth, view, entryClone));
+    }
+
+    /// <summary>Unity offscreen pass: main-camera aperture meshes stay off RT worlds; only entry clones sample child RTs.</summary>
+    public void SyncOffscreenMainApertureHides(IReadOnlyCollection<uint> mainApertureIds)
+    {
+        foreach (var layer in layers)
+        {
+            foreach (uint id in mainApertureIds)
+                layer.View.Features.HiddenObjects.Add(id);
+            layer.View.Features.HiddenObjects.Remove(layer.EntrySurfaceClone.Id);
+        }
+    }
+
+    public void Update(CameraState mainCamera, bool renderRts, float frustumAspect)
+    {
+        foreach (var layer in layers)
+            layer.View.PostProcess = context.Rendering.PostProcess;
+
+        if (!renderRts)
+        {
+            foreach (var layer in layers) layer.View.Enabled = false;
+            for (int slot = 0; slot < PortalCount; slot++)
+            {
+                if (TryMainSurface(slot, out var mainSurface))
+                    mainSurface.Material.BaseTexture = "";
+            }
+            return;
+        }
+
+        for (int slot = 0; slot < PortalCount; slot++)
+        {
+            if (!TryPassage(slot, out var passage)) continue;
+            var poses = BuildCameraChain(passage, mainCamera, frustumAspect);
+            foreach (var layer in layers.Where(l => l.PortalSlot == slot))
+            {
+                if (layer.Depth >= poses.Count)
+                {
+                    layer.View.Enabled = false;
+                    continue;
+                }
+                var (pos, rot) = poses[layer.Depth];
+                var cam = layer.View.Camera;
+                cam.Position = pos;
+                cam.Rotation = rot;
+                cam.VerticalFov = mainCamera.VerticalFov;
+                cam.Near = MathF.Max(mainCamera.Near, PortalNearClipUnity);
+                cam.Far = mainCamera.Far;
+                cam.OrthographicSize = mainCamera.OrthographicSize;
+                Vector3 clipNormal = passage.Exit.Frame.Normal;
+                float planeW = Vector3.Dot(clipNormal, passage.Exit.Frame.Position) - ExitClipOffsetUnity;
+                float camDist = Vector3.Dot(clipNormal, pos) - planeW;
+                if (camDist > -ClipCameraClearanceUnity + PortalViews.FrustumEpsilon)
+                    planeW += camDist + ClipCameraClearanceUnity;
+                layer.View.ClipPlane = new(clipNormal, -planeW);
+                bool childRendered = layer.Depth + 1 < poses.Count;
+                layer.EntrySurfaceClone.Material.BaseTexture = childRendered
+                    ? RtTarget(slot, layer.Depth + 1)
+                    : FallbackTarget(slot);
+                ApplySurfaceTransform(layer.EntrySurfaceClone, passage.Entry.Frame);
+                CameraState sourceCam = layer.Depth == 0
+                    ? mainCamera
+                    : CameraAt(poses[layer.Depth - 1].Pos, poses[layer.Depth - 1].Rot, mainCamera);
+                layer.View.Enabled = PortalViews.FrustumVisible(passage.Entry.Frame, sourceCam, layer.Depth, frustumAspect);
+            }
+
+            if (TryMainSurface(slot, out var mainSurface))
+                mainSurface.Material.BaseTexture = RtTarget(slot, 0);
+        }
+    }
+
+    /// <summary>Unity RenderPortalView (:1004-1007): hide entry aperture clones while coincident offscreen.</summary>
+    public void ApplyOffscreenCoincident(bool fullyCoincident)
+    {
+        foreach (var layer in layers)
+        {
+            if (fullyCoincident) layer.View.Features.HiddenObjects.Add(layer.EntrySurfaceClone.Id);
+            else layer.View.Features.HiddenObjects.Remove(layer.EntrySurfaceClone.Id);
+        }
+    }
+
+    public void SyncFrames(IReadOnlyDictionary<uint, float>? vfxScales)
+    {
+        for (int i = 0; i < mainFrames.Count; i++)
+        {
+            uint portalId = PortalViews.PortalIdFromName(mainSurfaces[i].Name);
+            if (portalId != entryIdSlot0 && portalId != entryIdSlot1) continue;
+            if (!TrySide(portalId, out var side)) continue;
+            mainFrames[i] = (mainFrames[i].Id, side.Frame);
+            ApplySurfaceTransform(mainSurfaces[i], side.Frame);
+            foreach (var fringe in mainFringes)
+            {
+                if (PortalViews.PortalIdFromName(fringe.Name) != portalId) continue;
+                int fi = mainFringeFrames.FindIndex(f => f.Id == fringe.Id);
+                if (fi >= 0) mainFringeFrames[fi] = (fringe.Id, side.Frame);
+                PortalViews.ApplyFringeVisual(fringe, side.Frame, portalId, vfxScales);
+                break;
+            }
+        }
+        foreach (var layer in layers)
+        {
+            if (!TryPassage(layer.PortalSlot, out var passage)) continue;
+            ApplySurfaceTransform(layer.EntrySurfaceClone, passage.Entry.Frame);
+        }
+    }
+
+    public void SyncResolution(int w, int h)
+    {
+        if (w == width && h == height) return;
+        width = w;
+        height = h;
+        for (int i = 0; i < context.Rendering.Targets.Count; i++)
+        {
+            var t = context.Rendering.Targets[i];
+            if (targetNames.Contains(t.Name))
+                context.Rendering.Targets[i] = new(t.Name, width, height);
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (var view in views)
+        {
+            context.Rendering.Views.Remove(view);
+            context.Rendering.Targets.RemoveAll(t => t.Name == view.Target);
+        }
+        for (int slot = 0; slot < PortalCount; slot++)
+            context.Rendering.Targets.RemoveAll(t => t.Name == FallbackTarget(slot));
+        layers.Clear();
+        views.Clear();
+    }
+
+    private List<(Vector3 Pos, Quaternion Rot)> BuildCameraChain(PortalPassage passage, CameraState main, float aspect)
+    {
+        var list = new List<(Vector3, Quaternion)>(recursionDepth);
+        Vector3 pos = main.Position;
+        Quaternion rot = main.Rotation;
+        var link = passage.Link;
+        for (int d = 0; d < recursionDepth; d++)
+        {
+            list.Add((pos, rot));
+            if (d + 1 >= recursionDepth) break;
+            var probe = CameraAt(pos, rot, main);
+            if (!PortalViews.FrustumVisible(passage.Entry.Frame, probe, d + 1, aspect)) break;
+            pos = link.MapPoint(pos);
+            rot = link.MapRotation(rot);
+        }
+        return list;
+    }
+
+    private static CameraState CameraAt(Vector3 pos, Quaternion rot, CameraState template)
+    {
+        var c = new CameraState();
+        c.Position = pos;
+        c.Rotation = rot;
+        c.VerticalFov = template.VerticalFov;
+        c.Near = template.Near;
+        c.Far = template.Far;
+        c.OrthographicSize = template.OrthographicSize;
+        return c;
+    }
+
+    private bool TryPassage(int slot, out PortalPassage passage)
+    {
+        uint entryId = EntryPortalId(slot);
+        foreach (var p in network.Passages)
+        {
+            if (p.Entry.Id != entryId) continue;
+            passage = new PortalPassage(p.Entry, p.Exit, new PortalLink(p.Entry.Frame, p.Exit.Frame));
+            return true;
+        }
+        passage = default!;
+        return false;
+    }
+
+    private bool TrySide(uint portalId, out PortalSide side)
+    {
+        foreach (var p in network.Passages)
+        {
+            if (p.Entry.Id == portalId) { side = p.Entry; return true; }
+            if (p.Exit.Id == portalId) { side = p.Exit; return true; }
+        }
+        side = default!;
+        return false;
+    }
+
+    private bool TryMainSurface(int slot, out SceneObject surface)
+    {
+        uint id = EntryPortalId(slot);
+        foreach (var s in mainSurfaces)
+        {
+            if (PortalViews.PortalIdFromName(s.Name) == id)
+            {
+                surface = s;
+                return true;
+            }
+        }
+        surface = null!;
+        return false;
+    }
+
+    private uint EntryPortalId(int slot) => slot == 0 ? entryIdSlot0 : entryIdSlot1;
+
+    private int SlotForPortal(uint portalId) =>
+        portalSlots.GetValueOrDefault(portalId, portalId == PortalNetwork.WeaponOrangeId ? 1 : 0);
+
+    private string RtTarget(int slot, int depth) =>
+        $"luo.portal.{rtNamespace}.{slot}.d{depth.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
+    private string FallbackTarget(int slot) => $"luo.portal.{rtNamespace}.{slot}.fallback";
+
+    // Batch 0 = gun RecursivePortalPair; level.N uses N+1 (native stencil composite per pair).
+    private uint CompositeBatchId()
+    {
+        if (rtNamespace == "gun") return 0;
+        if (rtNamespace.StartsWith("level.", StringComparison.Ordinal) &&
+            uint.TryParse(rtNamespace.AsSpan(6), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out uint index))
+            return index + 1;
+        return 1;
+    }
+
+    private void AddTarget(string name)
+    {
+        targetNames.Add(name);
+        context.Rendering.Targets.Add(new(name, width, height));
+    }
+
+    private uint AllocateRtSurfaceId() => nextRtSurfaceId++;
+
+    private static LevelData CopyLevel(LevelData source, List<SceneObject> objects) => new()
+    {
+        Id = source.Id, Name = source.Name, SpawnPosition = source.SpawnPosition,
+        SpawnRotation = source.SpawnRotation, Ambient = source.Ambient,
+        LightDirection = source.LightDirection, LightColor = source.LightColor,
+        LightIntensity = source.LightIntensity, ClearColor = source.ClearColor,
+        PortalOverlapColor = source.PortalOverlapColor, PortalOverlapFlags = source.PortalOverlapFlags,
+        Objects = objects
+    };
+
+    private static void ApplySurfaceTransform(SceneObject surface, PortalFrame frame)
+    {
+        surface.Position = frame.Position + frame.Normal * .001f;
+        surface.Rotation = frame.Rotation;
+        surface.Scale = PortalViews.PortalMeshScale(frame, 1f);
+    }
+
+    private SceneObject MakeSurface(PortalSide side, string? texture, uint id, int slot)
+    {
+        var frame = side.Frame;
+        var surface = new SceneObject
+        {
+            Id = id, Name = "Portal surface " + side.Id,
+            Position = frame.Position + frame.Normal * .001f,
+            Rotation = frame.Rotation,
+            Scale = PortalViews.PortalMeshScale(frame, 1f),
+            Mesh = "Content/Meshes/portal.obj", Visible = true,
+            Material = new LitMaterial
+            {
+                BaseColor = texture != null ? Vector4.One : new(.035f, .038f, .042f, 1f),
+                BaseTexture = texture ?? "", DoubleSided = true,
+                Smoothness = texture != null ? .15f : .35f
+            }
+        };
+        if (texture != null) surface.Properties["baseTextureProjection"] = "screen";
+        surface.Properties["portalSlot"] = slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (texture != null)
+            surface.Properties["portalCompositeBatch"] = CompositeBatchId().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return surface;
+    }
+
+    private SceneObject MakePortalFringe(PortalSide side, uint id, int slot)
+    {
+        var frame = side.Frame;
+        bool white = side.Id == entryIdSlot0 || side.Id is 11;
+        var fringe = new SceneObject
+        {
+            Id = id, Name = (white ? "portalWhite" : "portalBlack") + " " + side.Id,
+            Position = frame.Position + frame.Normal * .008f,
+            Rotation = Quaternion.Normalize(frame.Rotation * PortalViews.PortalFringeMeshFix(side.Id)),
+            Scale = PortalViews.PortalFringeMeshScale(frame, 1.25f),
+            Mesh = "Content/Meshes/portal-fringe.obj", Visible = true,
+            Material = new LitMaterial
+            {
+                BaseColor = Vector4.One,
+                BaseTexture = PortalFringeNoise,
+                Emission = white ? new(PortalWhiteIntensity) : Vector3.Zero,
+                AlphaClip = true, AlphaCutoff = .01f, Smoothness = 1f,
+                Metallic = white ? 0f : 1.6f, Transparent = true, DoubleSided = true
+            }
+        };
+        fringe.Properties["portalFringe"] = "1";
+        fringe.Properties["portalSlot"] = slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return fringe;
+    }
+}
