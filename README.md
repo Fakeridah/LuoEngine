@@ -1,33 +1,31 @@
 # LuoEngine
 
 LuoEngine 是一个自研的游戏引擎 + 玩法工程，当前主要目标是让 LUO（KZ 跑酷）游戏完全脱离 Unity 运行：
-桌面端用 .NET 8 + WinForms 启动器 + 自研 C++/D3D11 渲染与物理原生库，后续再提供 Three.js 网页版。
+桌面端为 **NativeAOT** 原生 `LuoPlayer.exe` + 自研 C++/D3D11 渲染与物理原生库（**玩家机不需要安装 .NET**），后续再提供 Three.js 网页版。
 
 ## 马上玩（Windows x64）
 
-- 下载最新精简包：https://github.com/Fakeridah/LuoEngine/releases/tag/d33-preview-20261223
-  附件 `LuoEngine-D33-Preview-20261223-01-win-x64.zip`（约 18 MB，解压后 23 MB）。
-- 或直接运行本机已有预览包：`Out\D33-Preview-20261223-01\LuoPlayer.exe`。
-- 环境要求：Windows 10/11 x64、Direct3D 11、**.NET 8 Desktop Runtime (x64)**（framework-dependent 发布，不自带运行时）。
+- 下载当前可玩包：https://github.com/Fakeridah/LuoEngine/releases/tag/luo-preview-20261224
+  附件 `LuoEngine-LUO-Preview-20261224-win-x64.zip`（约 21 MB 压缩）。
+- 或本机预览目录：仓库根目录 `EXE\LuoPlayer.exe`（`dotnet publish` 输出）。
+- 环境要求：Windows 10/11 x64、Direct3D 11（系统自带 D3D11，**无需 .NET Runtime**）。
 - 双击 `LuoPlayer.exe` 会自动打开 LUO 工程；主菜单选“第一关”，或选“传送门实验场”体验固定门对。
 - 基本操作：WASD/方向键移动、鼠标视角、Space 跳、Ctrl 或 C 蹲、Shift 加速、Esc 暂停/返回、Tab 切换焦点。
 
 ## 从源码构建
 
-完整打包步骤（含 `Luo.Game.dll`、字体裁剪、清单）见 `MASTER_PLAN.md` §5“桌面预览打包”，摘要：
+开发机需要 **.NET SDK**（仓库工程目标 `net8.0`，SDK 9 也可编）。打包步骤见 `MASTER_PLAN.md` §5；当前桌面播放器为 NativeAOT，摘要：
 
 ```powershell
 # 1) 原生库（改过 C++ 时才需要；本机 VS2022 CMake）
-& "D:\WeGameApps\VisualStudio\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -S . -B Out/native -G "Visual Studio 17 2022" -A x64
-& "D:\WeGameApps\VisualStudio\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" --build Out/native --config Release --target LuoNative
+cmake -S . -B build-native -G "Visual Studio 17 2022" -A x64
+cmake --build build-native --config Release --target LuoNative
 
-# 2) 托管播放器 + 游戏程序集
-dotnet publish Apps\Player\LuoPlayer.csproj -c Release -r win-x64 --self-contained false -p:DebugType=none -o <新目录>
-dotnet build Games\LUO\LUO.Game.csproj -c Release
+# 2) NativeAOT 播放器（游戏逻辑已静态编进 exe，不再需要旁挂 LUO.Game.dll）
+dotnet publish Apps\Player\LuoPlayer.csproj -c Release -r win-x64 --self-contained -o EXE
 ```
 
-然后把 `Out/native/Release/LuoNative.dll`、`Games/LUO/bin/Release/net8.0/LUO.Game.dll`、
-`Engine/Shaders`、`Games/LUO/{LUO.luoproject,PortalLab.luoproject,Levels,Audio,Content}` 放进输出目录即可运行。
+把 `build-native/Release/LuoNative.dll`、`Engine/Shaders` 复制到 `EXE\`，并带上 `Games/LUO/{LUO.luoproject,PortalLab.luoproject,Levels,Audio,Content}`（`dotnet publish` 脚本或手工复制）即可运行。
 `Out/` 是构建产物目录（已被 `.gitignore` 忽略），仓库只跟踪源码与素材。
 
 ## 文档（按用途读）
