@@ -178,6 +178,8 @@ LUO_API int32_t LUO_CALL LuoPhysicsSetPose(void* world, uint32_t body, LuoVec3 p
 LUO_API int32_t LUO_CALL LuoPhysicsGetPose(void* world, uint32_t body, LuoVec3* position, LuoQuat* rotation);
 LUO_API int32_t LUO_CALL LuoPhysicsSetVelocity(void* world, uint32_t body, LuoVec3 velocity);
 LUO_API int32_t LUO_CALL LuoPhysicsGetVelocity(void* world, uint32_t body, LuoVec3* velocity);
+LUO_API int32_t LUO_CALL LuoPhysicsSetAngularVelocity(void* world, uint32_t body, LuoVec3 velocity);
+LUO_API int32_t LUO_CALL LuoPhysicsGetAngularVelocity(void* world, uint32_t body, LuoVec3* velocity);
 LUO_API void LUO_CALL LuoPhysicsSetGravity(void* world, LuoVec3 gravity);
 LUO_API int32_t LUO_CALL LuoPhysicsStep(void* world, float dt);
 LUO_API int32_t LUO_CALL LuoPhysicsRay(void* world, LuoVec3 origin, LuoVec3 displacement, uint32_t mask, uint32_t ignore, int32_t sensors, LuoHit* hit);

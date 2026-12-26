@@ -80,6 +80,13 @@ public sealed class NativePhysicsWorld : IPhysicsWorld
         Check(Native.LuoPhysicsGetVelocity(World, body, out var velocity));
         return velocity;
     }
+    public void SetAngularVelocity(uint body, Vector3 velocity) =>
+        Check(Native.LuoPhysicsSetAngularVelocity(World, body, velocity));
+    public Vector3 GetAngularVelocity(uint body)
+    {
+        Check(Native.LuoPhysicsGetAngularVelocity(World, body, out var velocity));
+        return velocity;
+    }
     public void SetGravity(Vector3 gravity) => Native.LuoPhysicsSetGravity(World, gravity);
     public void Step(float dt) => Check(Native.LuoPhysicsStep(World, dt));
     public PhysicsHit? Raycast(Vector3 origin, Vector3 displacement, uint mask = uint.MaxValue, uint ignore = 0, bool sensors = false)

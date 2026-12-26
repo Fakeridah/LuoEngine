@@ -228,6 +228,7 @@ public sealed class PortalObjectTransport
 
         // Unity PortalableObject.cs:311-351: gravity split only for dynamic gravity bodies.
         Vector3 velocity = physics.GetVelocity(body);
+        Vector3 angularVelocity = physics.GetAngularVelocity(body);
         Vector3 mappedVelocity;
         if (dynamicBody)
         {
@@ -249,7 +250,8 @@ public sealed class PortalObjectTransport
         }
 
         physics.SetPose(body, transformedPos, transformedRot);
-        if (dynamicBody) physics.SetVelocity(body, mappedVelocity);
+        physics.SetVelocity(body, mappedVelocity);
+        physics.SetAngularVelocity(body, link.MapDirection(angularVelocity));
         recentExit[body] = chosen.Exit.Id;
         return true;
     }

@@ -128,6 +128,8 @@ public interface IPhysicsWorld : IHullQuery, IDisposable
     BodyPose GetPose(uint body);
     void SetVelocity(uint body, Vector3 velocity);
     Vector3 GetVelocity(uint body);
+    void SetAngularVelocity(uint body, Vector3 velocity);
+    Vector3 GetAngularVelocity(uint body);
     void SetGravity(Vector3 gravity);
     void Step(float dt);
     PhysicsHit? SweepBox(Vector3 center, Vector3 half, Quaternion rotation, Vector3 displacement,

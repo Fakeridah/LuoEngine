@@ -41,6 +41,8 @@ internal static class Native
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int LuoPhysicsGetPose(IntPtr world, uint body, out Vector3 p, out Quaternion q);
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int LuoPhysicsSetVelocity(IntPtr world, uint body, Vector3 velocity);
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int LuoPhysicsGetVelocity(IntPtr world, uint body, out Vector3 velocity);
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int LuoPhysicsSetAngularVelocity(IntPtr world, uint body, Vector3 velocity);
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int LuoPhysicsGetAngularVelocity(IntPtr world, uint body, out Vector3 velocity);
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern void LuoPhysicsSetGravity(IntPtr world, Vector3 gravity);
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int LuoPhysicsStep(IntPtr world, float dt);
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int LuoPhysicsRay(IntPtr world, Vector3 origin, Vector3 delta, uint mask, uint ignore, int sensors, out NativeHit hit);

@@ -6,7 +6,7 @@ namespace Luo.Physics;
 /// <summary>Pure C# physics stub for browser-wasm until W3 Jolt WASM lands.</summary>
 public class InMemoryPhysicsWorld : IPhysicsWorld
 {
-    private sealed record BodyState(ColliderSpec Spec, BodyPose Pose, Vector3 Velocity, uint Entity);
+    private sealed record BodyState(ColliderSpec Spec, BodyPose Pose, Vector3 Velocity, Vector3 AngularVelocity, uint Entity);
     private readonly Dictionary<uint, BodyState> bodies = new();
     private uint nextBody = 1;
     private Vector3 gravity;
@@ -17,7 +17,7 @@ public class InMemoryPhysicsWorld : IPhysicsWorld
     {
         var center = position + Vector3.Transform(spec.Center * scale, rotation);
         uint id = nextBody++;
-        bodies[id] = new BodyState(spec, new BodyPose(center, rotation), Vector3.Zero, entity);
+        bodies[id] = new BodyState(spec, new BodyPose(center, rotation), Vector3.Zero, Vector3.Zero, entity);
         return id;
     }
 
@@ -27,6 +27,8 @@ public class InMemoryPhysicsWorld : IPhysicsWorld
     public BodyPose GetPose(uint body) => bodies[body].Pose;
     public void SetVelocity(uint body, Vector3 velocity) => bodies[body] = bodies[body] with { Velocity = velocity };
     public Vector3 GetVelocity(uint body) => bodies[body].Velocity;
+    public void SetAngularVelocity(uint body, Vector3 velocity) => bodies[body] = bodies[body] with { AngularVelocity = velocity };
+    public Vector3 GetAngularVelocity(uint body) => bodies[body].AngularVelocity;
     public void SetGravity(Vector3 gravityValue) => gravity = gravityValue;
     public void Step(float dt)
     {

@@ -333,8 +333,8 @@ public sealed class PortalViews : IDisposable
     private static (int Width, int Height) ComputeScaledResolution(GameContext context)
     {
         if (context.Presentation is { Width: > 0, Height: > 0 } host)
-            return (Math.Max(64, (int)MathF.Round(host.Width * PortalTextureScale)),
-                    Math.Max(64, (int)MathF.Round(host.Height * PortalTextureScale)));
+            return (Math.Max(1, (int)MathF.Round(host.Width * PortalTextureScale)),
+                    Math.Max(1, (int)MathF.Round(host.Height * PortalTextureScale)));
         return (960, 540);
     }
 

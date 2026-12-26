@@ -208,6 +208,7 @@ Engine/Managed/Luo.Engine/ProcMeshTypes.cs
 | **M7** | P3 SDF 节点 + Surface Nets | 写：`Generators/Sdf/*`；读：`ProcMeshTypes.cs`、现有预算 | 节点集：`sdBox/sdRoundBox/sdSphere/sdCylinder/sdPlane`，运算 `union/subtract/intersect/smoothUnion/smoothSubtract`，变换平移/旋转/缩放；Surface Nets 输出闭合索引、法线由场梯度或面法线统一（单位长）；默认 32–64，>96 需显式且受预算；**只做视觉；碰撞必须另给代理**；计算在加载期，不在 tick | M5 |
 | **M8** | 程序化材质预设：`lit.checker`/`lit.noise`/`lit.brick` | 写：材质预设定义（`ProcMesh` 或 `Luo.Rendering` 材质接入点）+ HLSL/参数桥接；读：`LitMaterial` 定义、`Renderer` 材质创建、`UnityPrimitiveGeometry` UV 约定 | 默认纯色路径完全不变；预设只依赖 UV/颜色/尺度参数，参数可被网页 `MaterialMap.js` 复用（同一份参数语义）；无贴图文件依赖；不破坏既有材质/贴图路径 | M2 |
 | **M9**（可选） | 旧关转换工具 `Tools/ConvertLegacyMeshes` | 写：`Tools/ConvertLegacyMeshes*` | 只改 `mesh` 旧名→`proc:*`（按需是否写 `proc`），不动 position/rotation/scale/collider；可重复运行幂等；错误不覆盖原文件 | M2，用户点名才做 |
+| **M13** | P0 Unity portal parity tranche 1: recursive RT size and ordinary portalable object angular velocity | Write: Games/LUO/Gameplay/PortalViews.cs, PortalObjectTransport.cs, Luo.Engine/Contracts.cs, Luo.Physics/*, Engine/Native/include/luo_api.h, Engine/Native/src/physics.cpp; read: Unity RecursivePortalCamera.cs, PortalableObject.cs, PortalTransformMath.cs | RT scale 0.75, rounded with minimum 1; dynamic and kinematic object linear and angular velocities use the same portal rotation; dynamic gravity split is preserved; native and managed APIs match; Release build, publish, and both requested render-checks | User requested
 
 ---
 
@@ -265,6 +266,8 @@ Tools/PublishWeb.ps1
 
 - P0 第一版含武器链：对照只读 `D:\Unity\LUO\Assets\Ridah\RidahWeapons`（`WeaponController`、`PortalPlacement`、`MagnetGun`、`LaserWeapon`、`RingMenu` 等），桌面 `Games/LUO` 实现可玩放门与切换；`lane:procmesh` → 已并入 T-M10/T-M11/T-M12
 - P1 可见性剔除：不止粒子，场景里会提交绘制的东西都要能被裁掉；规划未定，先按下面「剔除规划草案」补全，确认后再拆任务。`lane:procmesh`
+
+- P0 LuoEngine portal subsystem parity against Unity: align placement, visuals, recursion, player and ordinary object transit, carving, feedback, and input boundaries; brush/Jolt/D3D11/particle implementations may differ while results stay aligned. Current tranche covers recursive RT dimensions and dynamic and kinematic object angular velocity; remaining items stay pending. lane:procmesh
 
 ### 剔除规划草案（2026-12-23；待用户确认后再拆任务）
 

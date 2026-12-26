@@ -281,6 +281,16 @@ extern "C" int32_t LUO_CALL LuoPhysicsGetVelocity(void* p, uint32_t h, LuoVec3* 
     if (!w || !w->Has(h) || !v) return int32_t(Fail("Invalid body handle"));
     *v = Out(w->system.GetBodyInterface().GetLinearVelocity(BodyID(h - 1))); return 1;
 }
+extern "C" int32_t LUO_CALL LuoPhysicsSetAngularVelocity(void* p, uint32_t h, LuoVec3 v) {
+    auto* w = static_cast<World*>(p);
+    if (!w || !w->Has(h) || w->bodies.at(h) == 0 || !Valid(v)) return int32_t(Fail("Invalid angular velocity"));
+    w->system.GetBodyInterface().SetAngularVelocity(BodyID(h - 1), V(v)); return 1;
+}
+extern "C" int32_t LUO_CALL LuoPhysicsGetAngularVelocity(void* p, uint32_t h, LuoVec3* v) {
+    auto* w = static_cast<World*>(p);
+    if (!w || !w->Has(h) || !v) return int32_t(Fail("Invalid body handle"));
+    *v = Out(w->system.GetBodyInterface().GetAngularVelocity(BodyID(h - 1))); return 1;
+}
 extern "C" void LUO_CALL LuoPhysicsSetGravity(void* p, LuoVec3 v) {
     auto* w = static_cast<World*>(p);
     if (w && Valid(v)) w->system.SetGravity(V(v));
