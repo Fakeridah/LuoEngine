@@ -9,6 +9,22 @@ namespace Luo.Rendering;
 public readonly record struct BillboardParticle(Vector3 Position,Vector2 Size,Vector4 Color,
     float Rotation=0,Vector4? Uv=null);
 public enum ParticleBlend { Alpha=0, Additive=1 }
+// One GPU birth request. Count is expanded on the GPU; Color is linear straight-alpha HDR.
+[StructLayout(LayoutKind.Sequential)]
+public readonly struct GpuParticleEmitRequest
+{
+    public readonly Vector3 Position;
+    public readonly float Size;
+    public readonly Vector3 Velocity;
+    public readonly float Lifetime;
+    public readonly Vector4 Color;
+    public readonly float Rotation, AngularSpeed;
+    public readonly uint Seed, Count;
+    public GpuParticleEmitRequest(Vector3 position,float size,Vector3 velocity,float lifetime,
+        Vector4 color,uint count,uint seed=1,float rotation=0,float angularSpeed=0)
+    { Position=position; Size=size; Velocity=velocity; Lifetime=lifetime; Color=color;
+      Count=count; Seed=seed; Rotation=rotation; AngularSpeed=angularSpeed; }
+}
 // UV uses a top-left origin. A null UV selects the entire texture.
 public sealed record ParticleBatch(IReadOnlyList<BillboardParticle> Particles,string? Texture=null,
     ParticleBlend Blend=ParticleBlend.Alpha);
@@ -26,6 +42,21 @@ internal static unsafe class ParticleNative
     [DllImport("LuoNative",CallingConvention=CallingConvention.Cdecl,ExactSpelling=true)]
     internal static extern int LuoRendererDrawParticles(nint renderer,ParticleData* particles,int count,
         uint texture,Vector3 right,Vector3 up,int blend);
+    [DllImport("LuoNative",CallingConvention=CallingConvention.Cdecl,ExactSpelling=true)]
+    internal static extern int LuoRendererEmitGpuParticles(nint renderer,GpuParticleEmitRequest* requests,int count);
+    [DllImport("LuoNative",CallingConvention=CallingConvention.Cdecl,ExactSpelling=true)]
+    internal static extern int LuoRendererGpuParticleStep(nint renderer,float deltaTime,Vector3 gravity,float drag);
+    [DllImport("LuoNative",CallingConvention=CallingConvention.Cdecl,ExactSpelling=true)]
+    internal static extern int LuoRendererDrawGpuParticles(nint renderer,GpuParticleDrawData* draw);
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct GpuParticleDrawData
+{
+    public Vector3 Right,Up;
+    public float SortDepth;
+    public uint Texture;
+    public int Blend;
 }
 
 public sealed partial class Renderer
@@ -34,6 +65,34 @@ public sealed partial class Renderer
     private static bool ParticleFinite(Vector2 v) => float.IsFinite(v.X) && float.IsFinite(v.Y);
     private static bool ParticleFinite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
     private static bool ParticleFinite(Vector4 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) && float.IsFinite(v.W);
+
+    public unsafe void EmitGpuParticles(ReadOnlySpan<GpuParticleEmitRequest> requests)
+    {
+        if (Marshal.SizeOf<GpuParticleEmitRequest>()!=64)
+            throw new TypeLoadException("GPU particle request ABI layout mismatch.");
+        fixed (GpuParticleEmitRequest* data=requests)
+            Check(ParticleNative.LuoRendererEmitGpuParticles(handle,data,requests.Length));
+    }
+
+    // Call once per fixed simulation tick before Begin; every view then draws the same pool.
+    public void StepGpuParticles(float deltaTime,Vector3 gravity,float drag)
+    {
+        if (!float.IsFinite(deltaTime) || !ParticleFinite(gravity) || !float.IsFinite(drag))
+            throw new ArgumentOutOfRangeException(nameof(deltaTime));
+        Check(ParticleNative.LuoRendererGpuParticleStep(handle,deltaTime,gravity,drag));
+    }
+
+    public unsafe void DrawGpuParticles(string? texture,string contentRoot,Vector3 right,Vector3 up,
+        float sortDepth,ParticleBlend blend=ParticleBlend.Alpha)
+    {
+        if (!ParticleFinite(right) || !ParticleFinite(up) || !float.IsFinite(sortDepth) || !Enum.IsDefined(blend))
+            throw new ArgumentException("Invalid GPU particle draw parameters.");
+        uint textureId=Texture(texture,contentRoot,true);
+        var draw=new GpuParticleDrawData { Right=right,Up=up,SortDepth=sortDepth,Texture=textureId,Blend=(int)blend };
+        if (Marshal.SizeOf<GpuParticleDrawData>()!=36)
+            throw new TypeLoadException("GPU particle draw ABI layout mismatch.");
+        Check(ParticleNative.LuoRendererDrawGpuParticles(handle,&draw));
+    }
 
     private List<(ParticleData[] Data,uint Texture,ParticleBlend Blend)> PrepareParticles(
         IReadOnlyList<ParticleBatch>? batches,string root)
