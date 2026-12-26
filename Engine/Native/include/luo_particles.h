@@ -20,11 +20,13 @@ typedef struct {
     LuoVec3 velocity; float lifetime;
     LuoVec4 color;
     float rotation, angularSpeed; uint32_t seed, count;
+    uint32_t emitterId, pad[3];
 } LuoGpuParticleEmitRequest;
-/* One view-specific draw descriptor; sortDepth is NDC depth, with larger values drawn first. */
+/* One view-specific emitter/material descriptor. Adjacent descriptors with the same
+   texture/blend are GPU-culled into one indirect batch. sortDepth is NDC depth. */
 typedef struct {
     LuoVec3 right, up; float sortDepth;
-    uint32_t texture; int32_t blend;
+    uint32_t texture; int32_t blend; uint32_t emitterId;
 } LuoGpuParticleDraw;
 /* Queue within Begin/End. The array is copied during the call. right/up are
    orthonormal world-space camera axes. Texture 0 is white. */

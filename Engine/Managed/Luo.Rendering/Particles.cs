@@ -20,10 +20,12 @@ public readonly struct GpuParticleEmitRequest
     public readonly Vector4 Color;
     public readonly float Rotation, AngularSpeed;
     public readonly uint Seed, Count;
+    public readonly uint EmitterId, Pad0, Pad1, Pad2;
     public GpuParticleEmitRequest(Vector3 position,float size,Vector3 velocity,float lifetime,
-        Vector4 color,uint count,uint seed=1,float rotation=0,float angularSpeed=0)
+        Vector4 color,uint count,uint emitterId,uint seed=1,float rotation=0,float angularSpeed=0)
     { Position=position; Size=size; Velocity=velocity; Lifetime=lifetime; Color=color;
-      Count=count; Seed=seed; Rotation=rotation; AngularSpeed=angularSpeed; }
+      Count=count; EmitterId=emitterId; Seed=seed; Rotation=rotation; AngularSpeed=angularSpeed;
+      Pad0=Pad1=Pad2=0; }
 }
 // UV uses a top-left origin. A null UV selects the entire texture.
 public sealed record ParticleBatch(IReadOnlyList<BillboardParticle> Particles,string? Texture=null,
@@ -57,6 +59,7 @@ internal struct GpuParticleDrawData
     public float SortDepth;
     public uint Texture;
     public int Blend;
+    public uint EmitterId;
 }
 
 public sealed partial class Renderer
@@ -68,7 +71,7 @@ public sealed partial class Renderer
 
     public unsafe void EmitGpuParticles(ReadOnlySpan<GpuParticleEmitRequest> requests)
     {
-        if (Marshal.SizeOf<GpuParticleEmitRequest>()!=64)
+        if (Marshal.SizeOf<GpuParticleEmitRequest>()!=80)
             throw new TypeLoadException("GPU particle request ABI layout mismatch.");
         fixed (GpuParticleEmitRequest* data=requests)
             Check(ParticleNative.LuoRendererEmitGpuParticles(handle,data,requests.Length));
@@ -82,14 +85,14 @@ public sealed partial class Renderer
         Check(ParticleNative.LuoRendererGpuParticleStep(handle,deltaTime,gravity,drag));
     }
 
-    public unsafe void DrawGpuParticles(string? texture,string contentRoot,Vector3 right,Vector3 up,
+    public unsafe void DrawGpuParticles(uint emitterId,string? texture,string contentRoot,Vector3 right,Vector3 up,
         float sortDepth,ParticleBlend blend=ParticleBlend.Alpha)
     {
         if (!ParticleFinite(right) || !ParticleFinite(up) || !float.IsFinite(sortDepth) || !Enum.IsDefined(blend))
             throw new ArgumentException("Invalid GPU particle draw parameters.");
         uint textureId=Texture(texture,contentRoot,true);
-        var draw=new GpuParticleDrawData { Right=right,Up=up,SortDepth=sortDepth,Texture=textureId,Blend=(int)blend };
-        if (Marshal.SizeOf<GpuParticleDrawData>()!=36)
+        var draw=new GpuParticleDrawData { Right=right,Up=up,SortDepth=sortDepth,Texture=textureId,Blend=(int)blend,EmitterId=emitterId };
+        if (Marshal.SizeOf<GpuParticleDrawData>()!=40)
             throw new TypeLoadException("GPU particle draw ABI layout mismatch.");
         Check(ParticleNative.LuoRendererDrawGpuParticles(handle,&draw));
     }

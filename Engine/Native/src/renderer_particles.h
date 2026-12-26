@@ -18,20 +18,23 @@ struct alignas(16) GpuParticle {
     float position[3]; float size;
     float velocity[3]; float rotation;
     float age, lifetime, angularSpeed; uint32_t seed;
-    float color[4];
-    uint32_t emitterId, flags, pad[2];
+    uint32_t colorRG, colorBA, emitterId, flags;
 };
 struct alignas(16) ParticleSimGpu {
     float deltaTime, drag; uint32_t requestCount, currentCountIndex;
-    uint32_t nextCountIndex, capacity; float simPad[2];
-    float gravity[3], gravityPad;
+    uint32_t nextCountIndex, capacity, hizWidth, hizHeight;
+    uint32_t hizMipCount, emitterFilterCount, simPad[2];
+    float depthBias; float gravity[3];
 };
 static_assert(sizeof(LuoParticle)==64 && offsetof(LuoParticle,color)==32 && offsetof(LuoParticle,uv)==48);
 static_assert(sizeof(ParticleGpu)==112);
-static_assert(sizeof(GpuParticle)==64 && offsetof(GpuParticle,color)==48);
-static_assert(sizeof(LuoGpuParticleEmitRequest)==64 && offsetof(LuoGpuParticleEmitRequest,color)==32
-    && offsetof(LuoGpuParticleEmitRequest,rotation)==48 && sizeof(ParticleSimGpu)==48);
-static_assert(sizeof(LuoGpuParticleDraw)==36);
+static_assert(sizeof(GpuParticle)==64 && offsetof(GpuParticle,colorRG)==48
+    && offsetof(GpuParticle,emitterId)==56 && offsetof(GpuParticle,flags)==60);
+static_assert(sizeof(LuoGpuParticleEmitRequest)==80 && offsetof(LuoGpuParticleEmitRequest,color)==32
+    && offsetof(LuoGpuParticleEmitRequest,rotation)==48 && offsetof(LuoGpuParticleEmitRequest,emitterId)==64
+    && sizeof(ParticleSimGpu)==64 && offsetof(ParticleSimGpu,depthBias)==48
+    && offsetof(ParticleSimGpu,gravity)==52);
+static_assert(sizeof(LuoGpuParticleDraw)==40 && offsetof(LuoGpuParticleDraw,emitterId)==36);
 inline bool SameParticleAxes(LuoVec3 a,LuoVec3 b) {
     return a.x==b.x && a.y==b.y && a.z==b.z;
 }

@@ -6,8 +6,7 @@ struct GpuParticle
     float3 position; float size;
     float3 velocity; float rotation;
     float age; float lifetime; float angularSpeed; uint seed;
-    float4 color;
-    uint emitterId; uint flags; uint2 pad;
+    uint colorRG; uint colorBA; uint emitterId; uint flags;
 };
 struct EmitRequest
 {
@@ -15,12 +14,14 @@ struct EmitRequest
     float3 velocity; float lifetime;
     float4 color;
     float rotation; float angularSpeed; uint seed; uint count;
+    uint emitterId; uint3 pad;
 };
 cbuffer ParticleSim : register(b0)
 {
     float DeltaTime; float Drag; uint RequestCount; uint CurrentCountIndex;
-    uint NextCountIndex; uint Capacity; float2 SimPad;
-    float3 Gravity; float GravityPad;
+    uint NextCountIndex; uint Capacity; uint HiZWidth; uint HiZHeight;
+    uint HiZMipCount; uint EmitterFilterCount; uint SimPad0; uint SimPad1;
+    float DepthBias; float3 Gravity;
 };
 cbuffer ParticleFrame : register(b7)
 {
@@ -39,6 +40,9 @@ StructuredBuffer<EmitRequest> Requests : register(t0);
 StructuredBuffer<uint> ActiveIn : register(t1);
 StructuredBuffer<uint> DrawActive : register(t0);
 StructuredBuffer<GpuParticle> DrawPool : register(t1);
+StructuredBuffer<GpuParticle> CullPool : register(t2);
+Texture2D<float> HiZ : register(t3);
+StructuredBuffer<uint> EmitterFilter : register(t4);
 Texture2D ParticleImage : register(t0);
 SamplerState LinearClamp : register(s0);
 
@@ -77,7 +81,10 @@ void CS_Emit(uint3 id : SV_DispatchThreadID)
         GpuParticle p;
         p.position=r.position; p.size=r.size; p.velocity=r.velocity; p.rotation=r.rotation;
         p.age=0; p.lifetime=max(r.lifetime,1e-4); p.angularSpeed=r.angularSpeed;
-        p.seed=Hash(r.seed+n); p.color=r.color; p.emitterId=0; p.flags=0; p.pad=0;
+        p.seed=Hash(r.seed+n);
+        p.colorRG=f32tof16(r.color.x)|(f32tof16(r.color.y)<<16);
+        p.colorBA=f32tof16(r.color.z)|(f32tof16(r.color.w)<<16);
+        p.emitterId=r.emitterId; p.flags=0;
         Pool[slot]=p;
         uint activeIndex; InterlockedAdd(Counts[CurrentCountIndex],1,activeIndex);
         if (activeIndex < Capacity) ActiveOut[activeIndex]=slot;
@@ -122,6 +129,77 @@ void CS_BuildDrawArgs(uint3 id : SV_DispatchThreadID)
     IndirectArgs.Store(8,0); IndirectArgs.Store(12,0);
 }
 
+[numthreads(1,1,1)]
+void CS_ResetViewCount(uint3 id : SV_DispatchThreadID)
+{
+    Counts[3]=0;
+}
+
+bool ParticleOccluded(GpuParticle p)
+{
+    float radius=p.size*.70710678118+.02;
+    float3 lo=p.position-radius, hi=p.position+radius;
+    float minU=1, minV=1, maxU=0, maxV=0, minZ=1, maxZ=0;
+    float minX=1, minY=1, maxX=-1, maxY=-1;
+    [unroll] for(int i=0;i<8;++i)
+    {
+        float3 point=float3((i&1)?hi.x:lo.x,(i&2)?hi.y:lo.y,(i&4)?hi.z:lo.z);
+        float4 clip=mul(float4(point,1),ViewProjection);
+        if(clip.w<=1e-5) return false;
+        float3 ndc=clip.xyz/clip.w;
+        float2 uv=ndc.xy*float2(.5,-.5)+.5;
+        minU=min(minU,uv.x); minV=min(minV,uv.y); maxU=max(maxU,uv.x); maxV=max(maxV,uv.y);
+        minX=min(minX,ndc.x); maxX=max(maxX,ndc.x); minY=min(minY,ndc.y); maxY=max(maxY,ndc.y);
+        minZ=min(minZ,ndc.z); maxZ=max(maxZ,ndc.z);
+    }
+    if(maxX < -1 || minX > 1 || maxY < -1 || minY > 1 || maxZ < 0 || minZ > 1) return true;
+    if(minZ<=0) return false;
+    minU=saturate(minU); minV=saturate(minV); maxU=saturate(maxU); maxV=saturate(maxV);
+    uint mip=0, mipW=HiZWidth, mipH=HiZHeight, levels=0;
+    uint x0=0,y0=0,x1=0,y1=0;
+    [loop] for(;;)
+    {
+        HiZ.GetDimensions(mip,mipW,mipH,levels);
+        x0=min(mipW-1,uint(minU*mipW)); y0=min(mipH-1,uint(minV*mipH));
+        x1=min(mipW-1,uint(max(0,ceil(maxU*mipW)-1)));
+        y1=min(mipH-1,uint(max(0,ceil(maxV*mipH)-1)));
+        if((x1-x0)<=1 && (y1-y0)<=1) break;
+        if(mip+1>=HiZMipCount) break;
+        ++mip;
+    }
+    float furthest=0;
+    [loop] for(uint y=y0;y<=y1;++y)
+        [loop] for(uint x=x0;x<=x1;++x)
+            furthest=max(furthest,HiZ.Load(int3(x,y,mip)));
+    return minZ>furthest+DepthBias;
+}
+
+[numthreads(64,1,1)]
+void CS_CullParticles(uint3 id : SV_DispatchThreadID)
+{
+    uint count=Counts[CurrentCountIndex];
+    if(id.x>=count) return;
+    uint slot=ActiveIn[id.x];
+    GpuParticle p=CullPool[slot];
+    uint emitterId=p.emitterId;
+    bool selected=false;
+    [loop] for(uint i=0;i<EmitterFilterCount;++i)
+        if(EmitterFilter[i]==emitterId) { selected=true; break; }
+    if(!selected) return;
+    float radius=p.size*.70710678118+.02;
+    if(dot(float4(p.position,1),ClipPlane)+radius*length(ClipPlane.xyz)<0) return;
+    if(ParticleOccluded(p)) return;
+    uint visibleIndex; InterlockedAdd(Counts[3],1,visibleIndex);
+    if(visibleIndex<Capacity) ActiveOut[visibleIndex]=slot;
+}
+
+[numthreads(1,1,1)]
+void CS_BuildViewDrawArgs(uint3 id : SV_DispatchThreadID)
+{
+    IndirectArgs.Store(0,6); IndirectArgs.Store(4,Counts[3]);
+    IndirectArgs.Store(8,0); IndirectArgs.Store(12,0);
+}
+
 struct Vertex {
     float4 position : SV_Position;
     float2 uv : TEXCOORD0;
@@ -137,14 +215,16 @@ Vertex VSGpuParticle(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceI
     float s,c; sincos(p.rotation,s,c); q=float2(q.x*c-q.y*s,q.x*s+q.y*c);
     float3 world=p.position+CameraRight*q.x+CameraUp*q.y;
     float4 center=mul(float4(p.position,1),ViewProjection);
-    float radius=p.size*.70710678118;
+    float radius=p.size*.70710678118+.02;
     float3 extent=abs(mul(float4(CameraRight*radius,0),ViewProjection).xyz)
         +abs(mul(float4(CameraUp*radius,0),ViewProjection).xyz);
     bool outside=center.w<=0 || center.x+extent.x < -center.w || center.x-extent.x > center.w
         || center.y+extent.y < -center.w || center.y-extent.y > center.w
         || center.z+extent.z < 0 || center.z-extent.z > center.w;
     Vertex o; o.position=mul(float4(world,1),ViewProjection); o.uv=corner;
-    o.color=p.color; o.clip=dot(float4(world,1),ClipPlane); o.cull=outside ? -1 : 1; return o;
+    float4 color=float4(f16tof32(p.colorRG&0xffffu),f16tof32(p.colorRG>>16),
+        f16tof32(p.colorBA&0xffffu),f16tof32(p.colorBA>>16));
+    o.color=color; o.clip=dot(float4(world,1),ClipPlane); o.cull=outside ? -1 : 1; return o;
 }
 float4 PSGpuParticle(Vertex input) : SV_Target
 {
