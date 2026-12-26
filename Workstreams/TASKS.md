@@ -19,7 +19,7 @@
 - [x] T-M10 P0 武器骨架与开火输入
 - [x] T-M11 PortalPlacement 玩家放门（动态 PortalNetwork 对）
 - [x] T-M12 MagnetGun / LaserWeapon 最小切换（1/2/3、滚轮；磁/镭射 stub）
-- [x] 8a3e64a T-M13 Unity portal parity tranche 1: recursive RT size + dynamic and kinematic object angular velocity
+- [x] b2482a4 T-M13 Unity portal parity tranche 1: recursive RT size + dynamic and kinematic object angular velocity
 - [ ] T-M6 P2 构造：extrude/lathe/array
 - [ ] T-M7 P3 SDF 节点 + Surface Nets
 - [ ] T-M8 程序化材质预设 lit.checker/noise/brick
