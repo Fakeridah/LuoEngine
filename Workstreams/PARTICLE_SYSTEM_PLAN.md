@@ -1,0 +1,176 @@
+# 通用 GPU 粒子系统方案（PARTICLE_SYSTEM_PLAN）
+
+> 状态：**代码与资产已落地**。P4 已提取 13 份 Unity 序列化契约并生成 13 个 JSON 运行资产；下表逐项标注尚未移植的图材质、纹理或输出差异。`Luo.Rendering` Release 构建通过；`LUO.Game` 构建被现有 Portal/SourcePlayer 编译错误挡住。没有 Unity 编辑器，暂不能做像素级验收。
+> 来源权威：`D:\Unity\LUO`（只读）> Source > `MASTER_PLAN.md`。冲突优先级见 `AGENTS.md`。
+
+## 0. 给 Codex 的开工指引
+
+```text
+读 D:\Unity\LuoEngine\AGENTS.md、MASTER_PLAN.md §0/§9/§13、Workstreams\PARTICLE_SYSTEM_PLAN.md。
+我是 particles 窗口，按 Workstreams\TASKS.md §particles 第一条 [ ] 做一条后停下。
+```
+
+- 一条任务 = 一个对话；逐条实现步骤/写读路径/审查清单见 `MASTER_PLAN.md` §13 同名 ID（P0..P4）。
+- 默认 V0 静态审查，不编译、不运行（除非用户点名）。共享文件改动前在 TASKS 顶部 `令牌:` 行登记。
+- **本方案六条硬约束（§1）是验收红线，每条任务的自审清单都必须逐条核对。**
+
+## 1. 六条设计铁律（不可妥协，逐条可静态审查）
+
+| # | 铁律 | 可量化、可审查的落地规则 |
+|---|---|---|
+| **R1 观感一致** | 对齐 Unity `D:\Unity\LUO` 13 个 `.vfx` 的实际画面 | 参数/曲线/渐变/HDR/贴图/时序/混合/软粒子/拖尾/Mesh 从 `.vfx` 契约逐项提取按原值复刻；每效果出对照表 `契约项\|Unity\|桌面\|一致?`；HDR 超亮值（如 `Sparks` `r=1087.6`）原样保留；像素级一致需同时移植相关 ShaderGraph 材质与后处理参数（§9） |
+| **R2 最优性能** | CPU 与 GPU 都不做无谓工作 | 模拟常驻 GPU compute，**CPU 每帧复杂度 O(发射器数) 而非 O(粒子数)**；`DrawInstancedIndirect` 绘制；**每帧只 step 一次**（不挂在 `LuoRendererBegin`）；主视图与所有传送门视图**共享同一粒子池**，不为每视图重复 emit/step/打包；入队即做视锥 + clip plane + Hi-Z 剔除；按 texture/blend 合批，最小状态切换；池上限封顶 |
+| **R3 最小内存** | 固定预算、零运行时膨胀 | 单粒子紧凑结构 ≤64B（对齐现有 `LuoParticle` ABI）；固定容量池 `LUO_MAX_GPU_PARTICLES=262144`（≤16 MB），free-list 槽位回收复用，**零逐帧托管分配（0 GC alloc/frame）**，无 `List`/数组每帧重建；曲线/渐变烘焙为小 LUT（≤64 采样）进常量缓冲或 1D 纹理，不在 GPU 逐粒子跑分支；贴图优先复用/图集化，不重复驻留 |
+| **R4 程序化实现** | 效果由代码与参数生成，不依赖第三方或大量预烘焙资产 | 形状采样、初速度分布、噪声/Turbulence、力场、曲线/渐变全部解析式或确定性 hash（PCG/Wang）程序化计算；不引入 Effekseer/bgfx 等第三方；贴图仅保留 Unity 原图最小集（`Sparkle`/`Shockwave` 等）或程序化生成；特效以参数化资产表达 |
+| **R5 可复用可扩展** | 一套引擎能力，服务所有现在和将来的粒子 | 任何特效 = `ParticleEffectAsset` 资产 + 参数，新增特效不改引擎代码；模拟/渲染模块按参数自由组合，**无任何针对具体特效的分支或硬编码常量**；P2 完成即删除 `WeaponParticleSystems.cs` 硬编码 |
+| **R6 完全兼容引擎** | 融入现有 D3D11 渲染管线，零破坏 | 延续现有 64B `LuoParticle` ABI、`ParticleGpu` 常量布局、`clipPlane`、`alphaBlend`/`additiveBlend`、`R16G16B16A16_FLOAT` HDR RT + URP 风格 Bloom、`Execute()` 透明排序、Hi-Z 遮挡剔除、固定步 dt、传送门多视图；**现有 CPU `LuoRendererDrawParticles` 路径零行为变化**；不破坏 `ParticleBatches` 每帧清理规则 |
+
+## 2. 现状盘点
+
+### 2.1 已有底座（`Engine/`）——直接复用
+
+| 层 | 文件 | 已有能力 |
+|---|---|---|
+| 原生渲染 | `Engine/Native/src/renderer.cpp`（2886 行）、`Engine/Shaders/Particles.hlsl`、`Engine/Native/include/luo_particles.h`、`Engine/Native/src/renderer_particles.h` | 实例化 billboard（64B `LuoParticle` ABI）、Alpha/Additive、视锥 `ParticleInView`、传送门 clip plane、Hi-Z `CullOccludedParticles`、透明深度排序；`R16G16B16A16_FLOAT` HDR RT + URP Bloom + tonemap（含 `urpBloomDown/Up` 6 级，`bloomFilter==1`） |
+| compute 基础设施 | `renderer.cpp:518-520` `ComputeShader()`、`Occlusion.hlsl`、`renderer.cpp:1275-1340` `TestOcclusion()` | `cs_5_0` + `D3DCompileFromFile` + StructuredBuffer SRV + UAV + `Dispatch` 全链路已跑通 |
+| 托管渲染 | `Engine/Managed/Luo.Rendering/Particles.cs` | `ParticleBatch`/`BillboardParticle`、64B ABI 校验、相机 right/up 轴 |
+| CPU 发射器 | `Engine/Managed/Luo.Engine/SceneParticles.cs`（305 行） | 寿命/速率/Burst/循环/延迟、Point·Box·Sphere·Cone 形状、Size 曲线、Color 渐变、重力、World/Local 空间、图集、移动发射器位姿插值；曲线/渐变数据结构可复用并放开 HDR |
+
+### 2.2 游戏层现状（`Games/LUO`）——待替换
+
+- 仅 `WeaponParticleSystems.cs` 硬编码 3 效果（激光束 8 段 quad、撞击火花、磁力波）+ 2 张贴图（`Content/Vfx/Sparkle.png`、`Shockwave.png`）。
+- 参数为照 Unity 文档取的**近似值，与 `.vfx` 契约不符**（例：`Sparks.vfx` 真实 burst `10~320`、lifetime `0.5~2.0`、size `0.01~0.04`、gravity `(0,-9.81,0)`、drag `0.1`、turbulence `0.02`、velocity divergence `1.5`、sparkle width `0.2`、ColorOverLife HDR 到 `r=1087.6`；硬编码为 burst `10`、lifetime `0.2~0.5`、size `0.03`）。违反 R1/R5，P2 迁移为资产后删除。
+- `LuoGameModule.Update` 每帧开头清空 `ParticleBatches`（历史泄漏修复，见 `FIXES.md`），须保持。
+
+### 2.3 Unity 权威（`D:\Unity\LUO`，只读）
+
+- 13 个 VFX Graph `.vfx`（约 1.2 MB YAML），参数以 `m_SerializableObject` 的 JSON 字符串结构化存储，可精确解析提取。
+- 玩法相关约 7 个：`Sparks`、`Trails`、`WhiteGlow`、`BlackGlow`、`MagnetWave`（含 `MagnetWave 1`）、`Portal`、`PointerDance`；菜单氛围 6 个：`Cloud`/`BiggerCloud`/`MainCloud`/`Galaxy`/`CyberLine` 等。
+- 图结构简单，绝大多数为 `VFXBasicSpawner → VFXBasicInitialize → VFXBasicUpdate → VFXQuadOutput`（+ `SetAttribute`/`Orient`/`ColorOverLife`）；`PointerDance` 为 `VFXStaticMeshOutput`+`VFXDataMesh`；实际启用软粒子 `useSoftParticle: 1`（5 处）、`softParticleFadeDistance`（4 处）；`Trails.vfx` 有 Trail head/body/gradient。
+- 输出材质挂 ShaderGraph：`AlwaysVisible.shadergraph`、`BlackGlow.shadergraph`、`TransparentVFX.shadergraph`、`ParticleShadingShaderGraph`（像素级一致时需移植，见 §9）。
+- 脚本侧仅 `Play()`/`Stop()`/`SendEvent("MagnetPlay")`，无逐粒子 C# 控制。
+
+### 2.4 编译链
+
+- VS2022 + 已生成 `build-native/LuoEngine.sln`、`build-native/Release/LuoNative.dll`。CMake 重配曾报 `CXX compiler identification is unknown`（环境问题）；增量编译沿用现有 `.vcxproj`/`.sln`，不动 CMake 逻辑。
+
+## 3. 架构（四层）
+
+```text
+① 资产/数据层     ParticleEffectAsset(JSON) · 发射器参数 · [复用]曲线/渐变(HDR)
+② 模拟层(GPU CS)  Spawner/Initialize · Update(重力/阻力/噪声/力场/子发射) · 紧凑池+free-list
+③ 渲染层          [复用]Billboard/排序/裁剪/HDR/Bloom · 进阶输出(软粒子/拖尾/Mesh/朝向)
+④ 运行时管理层    ParticleSystem + EffectManager(生命周期/播放控制/池化/上限/事件)
+```
+
+## 4. 分层详细设计（含内存与性能设计）
+
+### 4.1 资产/数据层（R4/R5）
+
+- `ParticleEffectAsset`：一个特效 = 多个 `EmitterDef` + 可选子发射器引用 + 渲染配置（混合、贴图、软粒子、朝向模式）。
+- `EmitterDef` 字段：duration / startDelay / loop / ratePerSecond / bursts(time,count) / maxParticles / seed / lifetime(min,max) / speed(min,max) / shape(Point,Box,Sphere,Cone,Circle,Mesh)+extents+coneAngle / startSize / startColor(HDR) / sizeOverLife / colorOverLife(HDR) / rotation / angularSpeed / gravity / drag / turbulence(intensity,frequency) / forceFields / velocityOverLife / subEmitters / space(World,Local) / texture / blend / atlas(columns,rows) / softParticles / alignment(Camera,Velocity,Fixed)。
+- 曲线/渐变复用 `SceneParticles.cs` 的 `ParticleCurve`/`ParticleGradient`，放开 HDR（RGB > 1）；**加载时烘焙为 ≤64 采样 LUT**（常量缓冲或 1D 纹理），避免设备端逐粒子分支（R3/R2）。
+
+### 4.2 模拟层 GPU compute（R2/R3/R4）
+
+- **内存布局（R3）**：固定池 `LUO_MAX_GPU_PARTICLES=262144`。采用紧凑 SoA/对齐结构，单粒子 ≤64B：
+  - `float3 position, velocity`（24B）+ `float age, lifetime, size, rotation, angularSpeed`（20B）+ `float4 color`（16B，HDR）+ `uint seed, emitterId, flags, pad`（16B）= 76B → **分离静态/动态字段或量化到 ≤64B**（例：age/life 用半精度或归一化 age∈[0,1]，rotation 用 half，color 用 R16G16B16A16_FLOAT 半精度即可表达 HDR 且省一半带宽，总 ≤64B）。
+  - 全池常驻显存，CPU 零逐帧分配；free-list（`AppendStructuredBuffer<uint>`/`ConsumeStructuredBuffer<uint>`）+ 活跃计数 + indirect draw args buffer；满池按可配置策略丢弃最老/新粒子。
+- **Compute passes（每帧一次合并 Dispatch 序列，R2）**：
+  1. `CS_Emit`：读本帧 emit 请求缓冲，按 rate/burst 从 free-list 取槽，解析形状采样初位置/方向并初始化（对应 `BasicSpawner`+`BasicInitialize`）。
+  2. `CS_Update`：遍历活跃粒子，积分（重力/阻力/turbulence 噪声/力场/velocityOverLife），按归一化寿命采 LUT 得 size/color，累加旋转，超龄归还 free-list（对应 `BasicUpdate`+Age/Kill）。
+  3. `CS_BuildDrawArgs`：写 `DrawInstancedIndirect` 参数（实例数、首实例）。
+- **程序化随机（R4）**：确定性 hash（PCG/Wang），种子来自 emit 请求，同参数可复现，无预存随机表。
+
+### 4.3 渲染层（R2/R3/R6）
+
+- GPU billboard：`SV_InstanceID` 从粒子池 SRV 读粒子，常量沿用 `Particles.hlsl` 的 `ParticleGpu`（viewProjection/right/up/clipPlane/textured），复用 `raster`/`alphaBlend`/`additiveBlend` 与 HDR RT + Bloom。
+- 与透明管线合流：`Execute()` 透明排序段接入 GPU 粒子批次，按 texture/blend 分组绘制以最小化状态切换；沿用 `ParticleInView`/`CullOccludedParticles` 的视锥、clip plane、Hi-Z 剔除语义。
+- 进阶输出分期：软粒子（采样场景深度淡出）、Trail/Ribbon（历史位置环形缓冲 + 条带，顶点数设上限）、Mesh 粒子（`PointerDance`）、朝向模式（Camera/Velocity/Fixed）。
+
+### 4.4 运行时管理层（R3/R5）
+
+- `ParticleSystem`：持 `ParticleEffectAsset` 与状态，`Play/Stop/Pause/Restart/SendEvent` + 参数覆盖。
+- `ParticleSystemManager`：资产注册、实例对象池（复用，零逐帧 new）、全局上限、固定步推进、World/Local 空间、暂停冻结、`PlayEffect(asset, pose)` 事件解耦。
+- P2 迁移 `WeaponParticleSystems.cs` 三效果为资产并删除硬编码。
+
+## 5. 与现有引擎的接线点（R6）
+
+- `Engine/Native/src/renderer.cpp`：构造函数 `shaderPath`（约 `:546-575`）注册 `ParticleSim.hlsl`；成员区（约 `:381-410`）新增池/SRV/UAV/free-list/indirect args/emit buffer/constants；`LuoRendererBegin`（`:2518`）清空每帧队列但**step 不挂此处**；`Execute()` 透明排序段（约 `:2290-2350`）接入 GPU 粒子；ABI 放 `Engine/Native/include/luo_particles.h`。
+- `Engine/Managed/Luo.Rendering/Particles.cs`：新增托管 GPU 粒子 API（emit 提交/step/draw/上限），保持现有 `ParticleBatch` 路径不变。
+- `Gameplay/LuoGameModule.cs`（共享令牌）：`Update` 开头清 `ParticleBatches` 规则保持；接入 `ParticleSystemManager` 固定步推进与事件触发。
+
+## 6. 多视图与传送门约束（R2/R6，关键）
+
+- **模拟每帧只 step 一次**（主帧、渲染任何视图之前），按固定 dt 推进。
+- 主视图与所有递归传送门视图**共享同一份 GPU 粒子池**；每视图只替换 VP、camera right/up、clipPlane 渲染，严禁按视图重复 emit/step/打包。
+- 结果：传送门两侧粒子表现一致，且无 CPU 逐视图开销，内存不随视图数增长。
+
+## 7. 分阶段建设路线（与 T-P0..T-P4 一一对应）
+
+| 阶段 / 任务 | 交付 | 验收（含铁律核对） |
+|---|---|---|
+| **S1 / T-P0 通用底座** | `ParticleSim.hlsl` + 紧凑 GPU 粒子池 ≤64B/粒子 + free-list + indirect draw + 原生 ABI + 托管封装 | 单发射器跑任意参数；池上限与回收正确；主视图与传送门视图一致；`LuoRendererDrawParticles` 零行为变化（R2/R3/R6） |
+| **S2 / T-P1 通用模块** | 形状、LUT 曲线/渐变(HDR)、重力/阻力/噪声/力场、旋转、子发射器 | 全部参数驱动无特效分支；随机确定性；HDR RGB>1 不钳制（R1/R4/R5） |
+| **S3 / T-P2 资产与运行时** | `ParticleEffectAsset` JSON + `ParticleSystem`/`EffectManager` + 迁移删除硬编码 | 新特效纯加资产；对象池零逐帧分配；切枪无残留（R3/R5） |
+| **S4 / T-P3 渲染增强** | 软粒子、Trail/Ribbon、Mesh 输出、朝向模式 | 不破坏深度/透明排序；拖尾有顶点上限；覆盖进阶效果（R1/R2/R6） |
+| **S5 / T-P4 内容复刻** | `.vfx` 契约提取器 + 13 效果资产 + 逐效果对照表 | 核心 7 效果观感一致、对照表无近似冒充；HDR 按原值（R1） |
+
+**顺序原则**：S1–S4 建「引擎能力」，S5 做「内容复刻」；S5 出错只改资产/贴图，不动系统。
+
+## 8. Unity 契约对齐方法（S5）
+
+1. `.vfx` YAML 提取器解析 `m_SerializableObject` 的 JSON（float/Vector2/3/Gradient colorKeys+alphaKeys/Texture guid），导出结构化 JSON。
+2. 贴图按 guid 反查 `.meta` 转 PNG 放 `Games/LUO/Content/Vfx/`，同步预览目录（沿用 `Sparkle.png`/`Shockwave.png`）；能程序化生成的优先程序化（R4）。
+3. 每效果对照表（≤20 行）：`契约项 | Unity 值 | 桌面值 | 一致?(是/部分/否)`；「部分/否」注明简化或阻塞，不得用近似值冒充。
+4. 节点连线计算的动态属性（非纯常量槽）读图语义后在 S2 对应模块实现；HDR 渐变按原值保留，由 HDR RT + Bloom 呈现。
+
+## 9. 复现边界与观感一致的充分条件（R1）
+
+| 层次 | 结论 | 说明 |
+|---|---|---|
+| 效果观感一致 | **目标可达成** | 13 个效果的参数/曲线/渐变/HDR/贴图/时序/软粒子/拖尾/Mesh 逐项对齐即达成；这是本方案交付口径 |
+| 像素级一致 | **需额外两项** | ① 移植 `AlwaysVisible.shadergraph`/`BlackGlow.shadergraph`/`TransparentVFX.shadergraph` 等着色逻辑（数量有限可枚举）；② 对齐后处理 Bloom 阈值/强度/tonemap 与 Unity 设置 |
+| 机制完全一致（节点编辑器/图编译器） | **不做** | 复刻 VFX Graph 编辑器等于重造 Unity，与可玩/最小内存目标无关 |
+| 环境约束 | — | 本机无 Unity 编辑器（`MASTER_PLAN.md §11`），无法抓 Unity 画面做像素 diff；验收靠契约数值对照 + 用户实机试玩观感比对 |
+
+## 10. 关键风险与规避
+
+- **池上限**：262144 硬顶，满池丢弃策略可配，显存封顶 ≤16 MB。
+- **spawn 不可重复**：emit/step 只在主帧一次，严禁按传送门视图重复（否则粒子数翻倍、位置错乱）。
+- **D3D11 间接绘制**：核对 `DrawInstancedIndirect`、`Append/ConsumeStructuredBuffer` 与 feature level 11_0 相容；free-list 用 `InterlockedAdd`/`InterlockedExchange` 无竞争。
+- **HDR 与半精度**：用 `R16G16B16A16_FLOAT` 半精度存颜色可表达 `r=1087.6` 级 HDR 且省带宽；核对半精度范围不溢出。
+- **内存零膨胀**：禁止任何逐帧 `new`/`List.Add` 累积；托管实例与 emit 请求缓冲全部对象池复用。
+- **CMake 环境故障**：沿用现有 `.sln` 增量编译，不触发重新 cmake 配置。
+- **菜单氛围特效**：`Cloud/Galaxy/CyberLine` 自定义 ShaderGraph、`PointerDance` mesh 输出，排 S4/S5 末尾，不阻塞核心玩法特效。
+
+## 11. 验收总口径（六条铁律逐条过）
+
+- **观感一致**：13 个效果逐项对照表，核心 7 个观感一致或明确标注简化项；HDR 火花观感与原项目一致（R1）。
+- **最优性能**：万级粒子下 CPU 每帧 O(发射器数)、无逐粒子循环/打包，draw call 按 texture/blend 合批，帧时间稳定（R2）。
+- **最小内存**：单粒子 ≤64B、固定池 ≤16 MB、0 GC alloc/frame、曲线渐变 LUT 化、实例池复用（R3）。
+- **程序化**：形状/噪声/分布/曲线解析或 hash 生成，无第三方运行时依赖（R4）。
+- **可复用**：新特效纯加 JSON 资产、删硬编码，模块自由组合无特效分支（R5）。
+- **完全兼容**：现有 CPU 粒子路径零行为变化，传送门多视图/HDR/Hi-Z/透明排序/固定步全部正常（R6）。
+
+## 12. P4 Unity VFX 资产对照
+
+提取器写出 `Games/LUO/Content/Vfx/Contracts/*.contract.json`（包含源文件 SHA-256、全部序列化节点/槽值、GUID 引用和根参数），并为每个源 `.vfx` 生成同名运行资产。表中“部分”表示运行资产已能加载并映射已列出的数据，但整效果还有明确差异；不代表观感验收通过。
+
+| 效果 | Unity 契约 | LuoEngine 资产映射 | 一致? |
+|---|---|---|---|
+| Sparks | rate 10；burst 10–320；loop 0.2–1s；life 0.5–2s；size 0.01–0.04；gravity `(0,-9.81,0)`；drag 0.1；noise 0.02；HDR fire gradient 到 `r=1087.5884`；另有 Color Over Life gradient | `Sparks.json` 原值映射到 rate/burst/duration/lifetime/size/HDR LUT/force；完整双 gradient 保留在 `sourceParameters` 和 contract sidecar；贴图用现存 `Sparkle.png` | 部分：Unity Sparkle texture GUID 在 `.meta` 中无法解析；两个 Unity gradient 只能将一个接入当前 GPU color LUT |
+| Trails | rate 15.92；life 1s；size curve 0.08673→0.48959；cyan RGBA `(0,0.684254,1,0)`；soft fade 1；AlwaysVisible.shadergraph | `Trails.json` 用通用 Trail/Ribbon，保存 rate、life、size curve 和颜色；当前 ribbon 宽度固定为 0.08673，路径由 `AddTrailPoint` 驱动 | 部分：宽度曲线未随 trail 年龄变化；没有 Unity 自动 trail graph 驱动与 AlwaysVisible.shadergraph |
+| WhiteGlow | rate 15.92；life 1s；size curve 0.08673→0.48959；白色参数 alpha 0 | `WhiteGlow.json` 映射 rate、life、size curve 与根颜色参数 | 部分：输出材质/纹理采样未与 Unity 像素核对 |
+| BlackGlow | rate 15.92；life 1s；size curve 0.08673→0.48959；AlphaPower 6.46；soft particle | `BlackGlow.json` 映射 rate、life、size curve 与 soft fade 槽 | 部分：BlackGlow.shadergraph 的 alpha-power 计算未移植 |
+| MagnetWave | rate 20；life 0.5s；Size/Color 曲线；Pos/Dir；shockwave.tif | `MagnetWave.json` 映射 rate、曲线、方向和 20 上限参数；`shockwave.tif` 已转为 512×512 `Textures/shockwave.png` | 部分：shader/material 输出尚未像素核对 |
+| MagnetWave 1 | rate 10；独立 Size/Color 曲线；Pos/Dir；shockwave.tif | `MagnetWave1.json` 保存独立曲线/颜色/方向契约并用通用波形发射器，复用转换后的 shockwave PNG | 部分：与 Unity shader/material 输出尚未像素核对 |
+| Portal | StaticMeshOutput 内建 sphere；position y=8.292983；scale 2；AlphaScale 1；DisplacementAngle -10；Thickness 0.7；PortalDistortion.shadergraph + Perlin | `Portal.json` 生成单个长寿命 Mesh 粒子；`Perlin.png` 已复制入内容目录 | 部分：当前 Mesh 输出是程序化 cube，未移植 sphere 与 PortalDistortion.shadergraph，Perlin 尚未接入 shader |
+| PointerDance | 两个 rate（10、200）；Quad 输出；Head/Trail HDR gradients（head `r=8054.1743`）；StartVelocity `(0,1,0)`；trail feedback | `PointerDance.json` 映射 10/s head 与 HDR gradient，TrailGradient、第二 spawner、连接数据保留在契约 | 部分：自动 trail feedback 和 200/s 分支未接通；源节点是 Quad 输出而非 StaticMeshOutput |
+| BiggerCloud | Count 128；arc torus major/minor radius 12/3；8×8 smoke flipbook、normal map、材质参数 | `BiggerCloud.json` 用 128 粒子及 sphere 近似形状 | 部分：没有 Torus 采样、flipbook/normal map 与材质 |
+| Cloud | Vortex 初始/更新位置；gradient；多层 spawn、smoke flipbook 和 normal map | `Cloud.json` 用通用 box 发射与根 gradient | 部分：节点间 vortex/多层连线和 flipbook 材质未移植 |
+| CyberLine | 256 个点；grid 8×1×8；轴向 20；GridColor `(1,0,0.323681,0)` | `CyberLine.json` 用 box 粒子资产保存根颜色和 256 burst | 部分：网格节点布局与 Unity 输出材质未对齐 |
+| Galaxy | Count 749.2；ArcSphere 半径 0.86；HDR 色；CornerAlphaAnimation 与 80 周期 | `Galaxy.json` 映射 749 粒子、sphere 与颜色梯度 | 部分：角落动画、多节点运动及两张 UI 纹理仍只在序列化契约中 |
+| MainCloud | Cloud.vfx 子图引用；vortex 位置和 gradient | `MainCloud.json` 用通用 cloud emitter；引用与参数留在契约 | 部分：子图递归未编译为运行发射器 |
+
+`ExtractVfxContracts.py` 默认将运行资产写入 contract 目录的父目录；也可通过 `--runtime-output-dir` 指定。合同数字中的非有限曲线切线在 JSON 中以 `"Infinity"`/`"-Infinity"` 字符串保存，避免生成非标准 JSON。

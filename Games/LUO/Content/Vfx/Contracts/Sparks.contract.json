@@ -1,0 +1,6033 @@
+{
+  "format": "luo.unity-vfx-contract.v1",
+  "name": "Sparks",
+  "source": "Assets/Ridah/RidahWeapons/Laser/Sparks.vfx",
+  "sourceSha256": "e333bcc60df7833c5b18ed5959c790e5ead81940e9f18f71087c10945196ff98",
+  "graphVersion": 12,
+  "parameters": [
+    {
+      "name": "Emission",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": null,
+      "rawValue": ""
+    },
+    {
+      "name": "Spawn Rate",
+      "value": 10,
+      "path": "Spawn Rate",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "10"
+    },
+    {
+      "name": "Burst Count Min/Max",
+      "value": {
+        "x": 10.0,
+        "y": 320.0
+      },
+      "path": "Burst Count Min/Max",
+      "sheetType": "m_Vector2f",
+      "realType": "Vector2",
+      "rawValue": "'{\"x\":10.0,\"y\":320.0}'"
+    },
+    {
+      "name": "Loop Duration Min/Max",
+      "value": {
+        "x": 0.20000000298023224,
+        "y": 1.0
+      },
+      "path": "Loop Duration Min/Max",
+      "sheetType": "m_Vector2f",
+      "realType": "Vector2",
+      "rawValue": "'{\"x\":0.20000000298023225,\"y\":1.0}'"
+    },
+    {
+      "name": "Lifetime Min/Max",
+      "value": {
+        "x": 0.5,
+        "y": 2.0
+      },
+      "path": "Lifetime Min/Max",
+      "sheetType": "m_Vector2f",
+      "realType": "Vector2",
+      "rawValue": "'{\"x\":0.5,\"y\":2.0}'"
+    },
+    {
+      "name": "Initial Position",
+      "value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "path": "Initial Position",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Motion",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": null,
+      "rawValue": ""
+    },
+    {
+      "name": "Gravity Vector",
+      "value": {
+        "x": 0.0,
+        "y": -9.8100004196167,
+        "z": 0.0
+      },
+      "path": "Gravity Vector",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":-9.8100004196167,\"z\":0.0}'"
+    },
+    {
+      "name": "Initial Velocity 1",
+      "value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "path": "Initial Velocity 1",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Initial Velocity 2",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": "Vector",
+      "rawValue": ""
+    },
+    {
+      "name": "vector",
+      "value": {
+        "x": -10.0,
+        "y": 5.0,
+        "z": 0.0
+      },
+      "path": "Initial Velocity 2_vector",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":-10.0,\"y\":5.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Initial Velocity Divergence",
+      "value": 1.5,
+      "path": "Initial Velocity Divergence",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "1.5"
+    },
+    {
+      "name": "Turbulence Noise Position",
+      "value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "path": "Turbulence Noise Position",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Turbulence Intensity",
+      "value": 0.02,
+      "path": "Turbulence Intensity",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "0.02"
+    },
+    {
+      "name": "Drag",
+      "value": 0.1,
+      "path": "Drag",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "0.1"
+    },
+    {
+      "name": "Size and Weight",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": null,
+      "rawValue": ""
+    },
+    {
+      "name": "Size Min/Max",
+      "value": {
+        "x": 0.009999999776482582,
+        "y": 0.03999999910593033
+      },
+      "path": "Size Min/Max",
+      "sheetType": "m_Vector2f",
+      "realType": "Vector2",
+      "rawValue": "'{\"x\":0.009999999776482582,\"y\":0.03999999910593033}'"
+    },
+    {
+      "name": "Density",
+      "value": 1,
+      "path": "Density",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "1"
+    },
+    {
+      "name": "Rendering",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": null,
+      "rawValue": ""
+    },
+    {
+      "name": "Sparkle Width",
+      "value": 0.2,
+      "path": "Sparkle Width",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "0.2"
+    },
+    {
+      "name": "Sparkle Texture",
+      "value": {
+        "obj": {
+          "fileID": 2800000,
+          "guid": "49cb5aa34272b034d8b754c65d9cdbfa",
+          "type": 3
+        }
+      },
+      "path": "Sparkle Texture",
+      "sheetType": "m_NamedObject",
+      "realType": "Texture2D",
+      "rawValue": "'{\"obj\":{\"fileID\":2800000,\"guid\":\"49cb5aa34272b034d8b754c65d9cdbfa\",\"type\":3}}'"
+    },
+    {
+      "name": "Sparkle Fire Gradient",
+      "value": {
+        "colorKeys": [
+          {
+            "color": {
+              "r": 0.0,
+              "g": 0.0,
+              "b": 0.0,
+              "a": 1.0
+            },
+            "time": 0.0
+          },
+          {
+            "color": {
+              "r": 0.5225216150283813,
+              "g": 0.01960664987564087,
+              "b": 0.0,
+              "a": 1.0
+            },
+            "time": 0.3000076413154602
+          },
+          {
+            "color": {
+              "r": 1.6338118314743042,
+              "g": 0.27383846044540405,
+              "b": 0.013411746360361576,
+              "a": 1.0
+            },
+            "time": 0.5000076293945312
+          },
+          {
+            "color": {
+              "r": 15.738004684448242,
+              "g": 3.4098763465881348,
+              "b": 0.22635668516159058,
+              "a": 1.0
+            },
+            "time": 0.7000076174736023
+          },
+          {
+            "color": {
+              "r": 97.00584411621094,
+              "g": 39.526893615722656,
+              "b": 7.048003196716309,
+              "a": 1.0
+            },
+            "time": 0.9002517461776733
+          },
+          {
+            "color": {
+              "r": 1087.58837890625,
+              "g": 458.6575622558594,
+              "b": 34.891780853271484,
+              "a": 1.0
+            },
+            "time": 1.0
+          }
+        ],
+        "alphaKeys": [
+          {
+            "alpha": 0.0,
+            "time": 0.0
+          },
+          {
+            "alpha": 1.0,
+            "time": 1.0
+          }
+        ],
+        "gradientMode": 0
+      },
+      "path": "Sparkle Fire Gradient",
+      "sheetType": "m_Gradient",
+      "realType": "Gradient",
+      "rawValue": "'{\"colorKeys\":[{\"color\":{\"r\":0.0,\"g\":0.0,\"b\":0.0,\"a\":1.0},\"time\":0.0},{\"color\":{\"r\":0.5225216150283814,\"g\":0.01960664987564087,\"b\":0.0,\"a\":1.0},\"time\":0.3000076413154602},{\"color\":{\"r\":1.6338118314743043,\"g\":0.27383846044540408,\"b\":0.013411746360361576,\"a\":1.0},\"time\":0.5000076293945313},{\"color\":{\"r\":15.738004684448243,\"g\":3.4098763465881349,\"b\":0.22635668516159059,\"a\":1.0},\"time\":0.7000076174736023},{\"color\":{\"r\":97.00584411621094,\"g\":39.526893615722659,\"b\":7.048003196716309,\"a\":1.0},\"time\":0.9002517461776733},{\"color\":{\"r\":1087.58837890625,\"g\":458.6575622558594,\"b\":34.891780853271487,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":1.0}],\"gradientMode\":0}'"
+    },
+    {
+      "name": "Color Over Life",
+      "value": {
+        "colorKeys": [
+          {
+            "color": {
+              "r": 21.11212730407715,
+              "g": 21.11212730407715,
+              "b": 21.11212730407715,
+              "a": 1.0
+            },
+            "time": 0.1726405769586563
+          },
+          {
+            "color": {
+              "r": 1.0,
+              "g": 1.0,
+              "b": 1.0,
+              "a": 1.0
+            },
+            "time": 0.4092012047767639
+          },
+          {
+            "color": {
+              "r": 1.0,
+              "g": 0.0,
+              "b": 0.0,
+              "a": 1.0
+            },
+            "time": 1.0
+          }
+        ],
+        "alphaKeys": [
+          {
+            "alpha": 0.0,
+            "time": 0.0
+          },
+          {
+            "alpha": 1.0,
+            "time": 0.09117265790700912
+          },
+          {
+            "alpha": 0.9577465057373047,
+            "time": 0.7764706015586853
+          },
+          {
+            "alpha": 0.0,
+            "time": 1.0
+          }
+        ],
+        "gradientMode": 0
+      },
+      "path": "Color Over Life",
+      "sheetType": "m_Gradient",
+      "realType": "Gradient",
+      "rawValue": "'{\"colorKeys\":[{\"color\":{\"r\":21.11212730407715,\"g\":21.11212730407715,\"b\":21.11212730407715,\"a\":1.0},\"time\":0.1726405769586563},{\"color\":{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0},\"time\":0.4092012047767639},{\"color\":{\"r\":1.0,\"g\":0.0,\"b\":0.0,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":0.09117265790700913},{\"alpha\":0.9577465057373047,\"time\":0.7764706015586853},{\"alpha\":0.0,\"time\":1.0}],\"gradientMode\":0}'"
+    }
+  ],
+  "nodes": [
+    {
+      "typeId": 114,
+      "fileId": 114023846229194376,
+      "name": "VFXBasicSpawner",
+      "scriptGuid": "73a13919d81fb7444849bae8b5c812a2",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114131763552434164,
+      "name": "SetAttribute",
+      "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114340500867371532,
+      "name": "VFXUI",
+      "scriptGuid": "d01270efd3285ea4a9d6c555cb0a8027",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114350483966674976,
+      "name": "Sparks",
+      "scriptGuid": "7d4c867f6b72b714dbb5fd1780afe208",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 61,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 75,
+          "raw": "10",
+          "value": 10
+        },
+        {
+          "line": 89,
+          "raw": "'{\"x\":10.0,\"y\":320.0}'",
+          "value": {
+            "x": 10.0,
+            "y": 320.0
+          }
+        },
+        {
+          "line": 103,
+          "raw": "'{\"x\":0.20000000298023225,\"y\":1.0}'",
+          "value": {
+            "x": 0.20000000298023224,
+            "y": 1.0
+          }
+        },
+        {
+          "line": 117,
+          "raw": "'{\"x\":0.5,\"y\":2.0}'",
+          "value": {
+            "x": 0.5,
+            "y": 2.0
+          }
+        },
+        {
+          "line": 131,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        },
+        {
+          "line": 144,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 158,
+          "raw": "'{\"x\":0.0,\"y\":-9.8100004196167,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": -9.8100004196167,
+            "z": 0.0
+          }
+        },
+        {
+          "line": 172,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        },
+        {
+          "line": 185,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 199,
+          "raw": "'{\"x\":-10.0,\"y\":5.0,\"z\":0.0}'",
+          "value": {
+            "x": -10.0,
+            "y": 5.0,
+            "z": 0.0
+          }
+        },
+        {
+          "line": 213,
+          "raw": "1.5",
+          "value": 1.5
+        },
+        {
+          "line": 227,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        },
+        {
+          "line": 241,
+          "raw": "0.02",
+          "value": 0.02
+        },
+        {
+          "line": 255,
+          "raw": "0.1",
+          "value": 0.1
+        },
+        {
+          "line": 268,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 282,
+          "raw": "'{\"x\":0.009999999776482582,\"y\":0.03999999910593033}'",
+          "value": {
+            "x": 0.009999999776482582,
+            "y": 0.03999999910593033
+          }
+        },
+        {
+          "line": 296,
+          "raw": "1",
+          "value": 1
+        },
+        {
+          "line": 309,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 323,
+          "raw": "0.2",
+          "value": 0.2
+        },
+        {
+          "line": 337,
+          "raw": "'{\"obj\":{\"fileID\":2800000,\"guid\":\"49cb5aa34272b034d8b754c65d9cdbfa\",\"type\":3}}'",
+          "value": {
+            "obj": {
+              "fileID": 2800000,
+              "guid": "49cb5aa34272b034d8b754c65d9cdbfa",
+              "type": 3
+            }
+          }
+        },
+        {
+          "line": 351,
+          "raw": "'{\"colorKeys\":[{\"color\":{\"r\":0.0,\"g\":0.0,\"b\":0.0,\"a\":1.0},\"time\":0.0},{\"color\":{\"r\":0.5225216150283814,\"g\":0.01960664987564087,\"b\":0.0,\"a\":1.0},\"time\":0.3000076413154602},{\"color\":{\"r\":1.6338118314743043,\"g\":0.27383846044540408,\"b\":0.013411746360361576,\"a\":1.0},\"time\":0.5000076293945313},{\"color\":{\"r\":15.738004684448243,\"g\":3.4098763465881349,\"b\":0.22635668516159059,\"a\":1.0},\"time\":0.7000076174736023},{\"color\":{\"r\":97.00584411621094,\"g\":39.526893615722659,\"b\":7.048003196716309,\"a\":1.0},\"time\":0.9002517461776733},{\"color\":{\"r\":1087.58837890625,\"g\":458.6575622558594,\"b\":34.891780853271487,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":1.0}],\"gradientMode\":0}'",
+          "value": {
+            "colorKeys": [
+              {
+                "color": {
+                  "r": 0.0,
+                  "g": 0.0,
+                  "b": 0.0,
+                  "a": 1.0
+                },
+                "time": 0.0
+              },
+              {
+                "color": {
+                  "r": 0.5225216150283813,
+                  "g": 0.01960664987564087,
+                  "b": 0.0,
+                  "a": 1.0
+                },
+                "time": 0.3000076413154602
+              },
+              {
+                "color": {
+                  "r": 1.6338118314743042,
+                  "g": 0.27383846044540405,
+                  "b": 0.013411746360361576,
+                  "a": 1.0
+                },
+                "time": 0.5000076293945312
+              },
+              {
+                "color": {
+                  "r": 15.738004684448242,
+                  "g": 3.4098763465881348,
+                  "b": 0.22635668516159058,
+                  "a": 1.0
+                },
+                "time": 0.7000076174736023
+              },
+              {
+                "color": {
+                  "r": 97.00584411621094,
+                  "g": 39.526893615722656,
+                  "b": 7.048003196716309,
+                  "a": 1.0
+                },
+                "time": 0.9002517461776733
+              },
+              {
+                "color": {
+                  "r": 1087.58837890625,
+                  "g": 458.6575622558594,
+                  "b": 34.891780853271484,
+                  "a": 1.0
+                },
+                "time": 1.0
+              }
+            ],
+            "alphaKeys": [
+              {
+                "alpha": 0.0,
+                "time": 0.0
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0
+              }
+            ],
+            "gradientMode": 0
+          }
+        },
+        {
+          "line": 365,
+          "raw": "'{\"colorKeys\":[{\"color\":{\"r\":21.11212730407715,\"g\":21.11212730407715,\"b\":21.11212730407715,\"a\":1.0},\"time\":0.1726405769586563},{\"color\":{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0},\"time\":0.4092012047767639},{\"color\":{\"r\":1.0,\"g\":0.0,\"b\":0.0,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":0.09117265790700913},{\"alpha\":0.9577465057373047,\"time\":0.7764706015586853},{\"alpha\":0.0,\"time\":1.0}],\"gradientMode\":0}'",
+          "value": {
+            "colorKeys": [
+              {
+                "color": {
+                  "r": 21.11212730407715,
+                  "g": 21.11212730407715,
+                  "b": 21.11212730407715,
+                  "a": 1.0
+                },
+                "time": 0.1726405769586563
+              },
+              {
+                "color": {
+                  "r": 1.0,
+                  "g": 1.0,
+                  "b": 1.0,
+                  "a": 1.0
+                },
+                "time": 0.4092012047767639
+              },
+              {
+                "color": {
+                  "r": 1.0,
+                  "g": 0.0,
+                  "b": 0.0,
+                  "a": 1.0
+                },
+                "time": 1.0
+              }
+            ],
+            "alphaKeys": [
+              {
+                "alpha": 0.0,
+                "time": 0.0
+              },
+              {
+                "alpha": 1.0,
+                "time": 0.09117265790700912
+              },
+              {
+                "alpha": 0.9577465057373047,
+                "time": 0.7764706015586853
+              },
+              {
+                "alpha": 0.0,
+                "time": 1.0
+              }
+            ],
+            "gradientMode": 0
+          }
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114428730288789306,
+      "name": "VFXDataParticle",
+      "scriptGuid": "d78581a96eae8bf4398c282eb0b098bd",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114780028408030698,
+      "name": "VFXBasicUpdate",
+      "scriptGuid": "2dc095764ededfa4bb32fa602511ea4b",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114946465509916290,
+      "name": "VFXBasicInitialize",
+      "scriptGuid": "9dfea48843f53fc438eabc12a3a30abc",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 2058629511,
+      "fileId": 8926484042661614527,
+      "name": "Sparks",
+      "scriptGuid": null,
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614551,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114131763552434164,
+      "property": "A",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.5",
+          "value": 0.5
+        }
+      ],
+      "ownerName": "SetAttribute",
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614552,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114131763552434164,
+      "property": "B",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "2",
+          "value": 2
+        }
+      ],
+      "ownerName": "SetAttribute",
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614646,
+      "name": null,
+      "scriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614647,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614646,
+      "property": "a",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":1.0,\"y\":1.0,\"z\":1.0}'",
+          "value": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614648,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614649,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614650,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614651,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614646,
+      "property": "b",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614652,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614646,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614653,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614654,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614655,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614656,
+      "name": null,
+      "scriptGuid": "c7acf5424f3655744af4b8f63298fa0f",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614657,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661614656,
+      "property": "a",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"vector\":{\"x\":0.0,\"y\":0.0,\"z\":0.0}}'",
+          "value": {
+            "vector": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c7acf5424f3655744af4b8f63298fa0f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614658,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614659,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614660,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614661,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614662,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661614656,
+      "property": "b",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"vector\":{\"x\":0.0,\"y\":0.0,\"z\":0.0}}'",
+          "value": {
+            "vector": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c7acf5424f3655744af4b8f63298fa0f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614663,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614664,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614665,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614666,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614667,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661614656,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "",
+          "value": null
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c7acf5424f3655744af4b8f63298fa0f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614668,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614669,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614670,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614671,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614690,
+      "name": null,
+      "scriptGuid": "1b2b751071c7fc14f9fa503163991826",
+      "label": null,
+      "ownerFileId": 114023846229194376,
+      "property": "LoopDuration",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"x\":1.0,\"y\":3.0}'",
+          "value": {
+            "x": 1.0,
+            "y": 3.0
+          }
+        }
+      ],
+      "ownerName": "VFXBasicSpawner",
+      "ownerScriptGuid": "73a13919d81fb7444849bae8b5c812a2"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614691,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614692,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614694,
+      "name": null,
+      "scriptGuid": "5e382412bb691334bb79457a6c127924",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614696,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614694,
+      "property": "Delay",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0",
+          "value": 0
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "5e382412bb691334bb79457a6c127924"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614697,
+      "name": null,
+      "scriptGuid": "1b2b751071c7fc14f9fa503163991826",
+      "label": null,
+      "ownerFileId": 8926484042661614694,
+      "property": "Count",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"x\":10.0,\"y\":320.0}'",
+          "value": {
+            "x": 10.0,
+            "y": 320.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "5e382412bb691334bb79457a6c127924"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614698,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614699,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614700,
+      "name": null,
+      "scriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614702,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614700,
+      "property": "b",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614714,
+      "name": null,
+      "scriptGuid": "c42128e17c583714a909b4997c80c916",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614715,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614714,
+      "property": "min",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.2",
+          "value": 0.2
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c42128e17c583714a909b4997c80c916"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614716,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614714,
+      "property": "max",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c42128e17c583714a909b4997c80c916"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614717,
+      "name": null,
+      "scriptGuid": "c52d920e7fff73b498050a6b3c4404ca",
+      "label": null,
+      "ownerFileId": 8926484042661614714,
+      "property": "seed",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0",
+          "value": 0
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c42128e17c583714a909b4997c80c916"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614718,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614714,
+      "property": "r",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0",
+          "value": 0
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c42128e17c583714a909b4997c80c916"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614719,
+      "name": null,
+      "scriptGuid": "e5dce54ae3368c042b26ab1f305e15b2",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614720,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661614719,
+      "property": "Force",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"vector\":{\"x\":0.0,\"y\":-9.8100004196167,\"z\":0.0}}'",
+          "value": {
+            "vector": {
+              "x": 0.0,
+              "y": -9.8100004196167,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "e5dce54ae3368c042b26ab1f305e15b2"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614721,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614722,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614723,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614724,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614725,
+      "name": null,
+      "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614727,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614725,
+      "property": "A",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.05",
+          "value": 0.05
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614728,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614725,
+      "property": "B",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.02",
+          "value": 0.02
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614729,
+      "name": null,
+      "scriptGuid": "e37a1b60bef671c4985a8912143d984d",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614730,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614729,
+      "property": "Density",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "e37a1b60bef671c4985a8912143d984d"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614731,
+      "name": null,
+      "scriptGuid": "b294673e879f9cf449cc9de536818ea9",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614732,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614731,
+      "property": "dragCoefficient",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.1",
+          "value": 0.1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b294673e879f9cf449cc9de536818ea9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614751,
+      "name": null,
+      "scriptGuid": "c079bc84df7c7e94f88c8ae0d1b0691d",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614752,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661614751,
+      "property": "Force",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"vector\":{\"x\":1.0,\"y\":0.0,\"z\":0.0}}'",
+          "value": {
+            "vector": {
+              "x": 1.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c079bc84df7c7e94f88c8ae0d1b0691d"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614753,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614754,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614755,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614756,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614757,
+      "name": null,
+      "scriptGuid": "1fb2f8fde2589884fae38ab8bc886b6f",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614758,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614757,
+      "property": "coordinate",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "1fb2f8fde2589884fae38ab8bc886b6f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614759,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614760,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614761,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614762,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614757,
+      "property": "frequency",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "5",
+          "value": 5
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "1fb2f8fde2589884fae38ab8bc886b6f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614763,
+      "name": null,
+      "scriptGuid": "4d246e354feb93041a837a9ef59437cb",
+      "label": null,
+      "ownerFileId": 8926484042661614757,
+      "property": "octaves",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "1fb2f8fde2589884fae38ab8bc886b6f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614764,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614757,
+      "property": "roughness",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.5",
+          "value": 0.5
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "1fb2f8fde2589884fae38ab8bc886b6f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614765,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614757,
+      "property": "lacunarity",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "2",
+          "value": 2
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "1fb2f8fde2589884fae38ab8bc886b6f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614766,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614757,
+      "property": "amplitude",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.02",
+          "value": 0.02
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "1fb2f8fde2589884fae38ab8bc886b6f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614767,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614757,
+      "property": "Noise",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "1fb2f8fde2589884fae38ab8bc886b6f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614768,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614769,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614770,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614777,
+      "name": null,
+      "scriptGuid": "486e063e1ed58c843942ea4122829ab1",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614778,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614777,
+      "property": "position",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "486e063e1ed58c843942ea4122829ab1"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614779,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614780,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614781,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614782,
+      "name": null,
+      "scriptGuid": "c7acf5424f3655744af4b8f63298fa0f",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614786,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614782,
+      "property": "a",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c7acf5424f3655744af4b8f63298fa0f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614787,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614788,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614789,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614790,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614782,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c7acf5424f3655744af4b8f63298fa0f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614791,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614792,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614793,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614803,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614782,
+      "property": "b",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c7acf5424f3655744af4b8f63298fa0f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614804,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614805,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614806,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614955,
+      "name": null,
+      "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614956,
+      "name": null,
+      "scriptGuid": "5265657162cc1a241bba03a3b0476d99",
+      "label": null,
+      "ownerFileId": 8926484042661614955,
+      "property": "Position",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"position\":{\"x\":0.0,\"y\":0.0,\"z\":0.0}}'",
+          "value": {
+            "position": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614957,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "position",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614958,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614959,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614960,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614970,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614971,
+      "name": null,
+      "scriptGuid": "1b2b751071c7fc14f9fa503163991826",
+      "label": null,
+      "ownerFileId": 8926484042661614970,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"x\":0.20000000298023225,\"y\":1.0}'",
+          "value": {
+            "x": 0.20000000298023224,
+            "y": 1.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614972,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614973,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614974,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614975,
+      "name": null,
+      "scriptGuid": "1b2b751071c7fc14f9fa503163991826",
+      "label": null,
+      "ownerFileId": 8926484042661614974,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"x\":10.0,\"y\":320.0}'",
+          "value": {
+            "x": 10.0,
+            "y": 320.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614976,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614977,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614978,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614979,
+      "name": null,
+      "scriptGuid": "1b2b751071c7fc14f9fa503163991826",
+      "label": null,
+      "ownerFileId": 8926484042661614978,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"x\":0.5,\"y\":2.0}'",
+          "value": {
+            "x": 0.5,
+            "y": 2.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614980,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614981,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614992,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614993,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614992,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614994,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614995,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614996,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614997,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614998,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661614997,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"vector\":{\"x\":-10.0,\"y\":5.0,\"z\":0.0}}'",
+          "value": {
+            "vector": {
+              "x": -10.0,
+              "y": 5.0,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614999,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615000,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615001,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615002,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615003,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615004,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661615003,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1.5",
+          "value": 1.5
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615005,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615006,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661615005,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615007,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615008,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615009,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615010,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615011,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661615010,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.02",
+          "value": 0.02
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615012,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615013,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661615012,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.1",
+          "value": 0.1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615014,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615015,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661615014,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":-9.8100004196167,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": -9.8100004196167,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615016,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615017,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615018,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615019,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615020,
+      "name": null,
+      "scriptGuid": "1b2b751071c7fc14f9fa503163991826",
+      "label": null,
+      "ownerFileId": 8926484042661615019,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"x\":0.009999999776482582,\"y\":0.03999999910593033}'",
+          "value": {
+            "x": 0.009999999776482582,
+            "y": 0.03999999910593033
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615021,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615022,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615023,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615024,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661615023,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615025,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615026,
+      "name": null,
+      "scriptGuid": "70a331b1d86cc8d4aa106ccbe0da5852",
+      "label": null,
+      "ownerFileId": 8926484042661615025,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "'{\"obj\":{\"fileID\":2800000,\"guid\":\"49cb5aa34272b034d8b754c65d9cdbfa\",\"type\":3}}'",
+          "value": {
+            "obj": {
+              "fileID": 2800000,
+              "guid": "49cb5aa34272b034d8b754c65d9cdbfa",
+              "type": 3
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615027,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615028,
+      "name": null,
+      "scriptGuid": "76f778ff57c4e8145b9681fe3268d8e9",
+      "label": null,
+      "ownerFileId": 8926484042661615027,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "'{\"colorKeys\":[{\"color\":{\"r\":0.0,\"g\":0.0,\"b\":0.0,\"a\":1.0},\"time\":0.0},{\"color\":{\"r\":0.5225216150283814,\"g\":0.01960664987564087,\"b\":0.0,\"a\":1.0},\"time\":0.3000076413154602},{\"color\":{\"r\":1.6338118314743043,\"g\":0.27383846044540408,\"b\":0.013411746360361576,\"a\":1.0},\"time\":0.5000076293945313},{\"color\":{\"r\":15.738004684448243,\"g\":3.4098763465881349,\"b\":0.22635668516159059,\"a\":1.0},\"time\":0.7000076174736023},{\"color\":{\"r\":97.00584411621094,\"g\":39.526893615722659,\"b\":7.048003196716309,\"a\":1.0},\"time\":0.9002517461776733},{\"color\":{\"r\":1087.58837890625,\"g\":458.6575622558594,\"b\":34.891780853271487,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":1.0}],\"gradientMode\":0}'",
+          "value": {
+            "colorKeys": [
+              {
+                "color": {
+                  "r": 0.0,
+                  "g": 0.0,
+                  "b": 0.0,
+                  "a": 1.0
+                },
+                "time": 0.0
+              },
+              {
+                "color": {
+                  "r": 0.5225216150283813,
+                  "g": 0.01960664987564087,
+                  "b": 0.0,
+                  "a": 1.0
+                },
+                "time": 0.3000076413154602
+              },
+              {
+                "color": {
+                  "r": 1.6338118314743042,
+                  "g": 0.27383846044540405,
+                  "b": 0.013411746360361576,
+                  "a": 1.0
+                },
+                "time": 0.5000076293945312
+              },
+              {
+                "color": {
+                  "r": 15.738004684448242,
+                  "g": 3.4098763465881348,
+                  "b": 0.22635668516159058,
+                  "a": 1.0
+                },
+                "time": 0.7000076174736023
+              },
+              {
+                "color": {
+                  "r": 97.00584411621094,
+                  "g": 39.526893615722656,
+                  "b": 7.048003196716309,
+                  "a": 1.0
+                },
+                "time": 0.9002517461776733
+              },
+              {
+                "color": {
+                  "r": 1087.58837890625,
+                  "g": 458.6575622558594,
+                  "b": 34.891780853271484,
+                  "a": 1.0
+                },
+                "time": 1.0
+              }
+            ],
+            "alphaKeys": [
+              {
+                "alpha": 0.0,
+                "time": 0.0
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0
+              }
+            ],
+            "gradientMode": 0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615031,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615032,
+      "name": null,
+      "scriptGuid": "76f778ff57c4e8145b9681fe3268d8e9",
+      "label": null,
+      "ownerFileId": 8926484042661615031,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "'{\"colorKeys\":[{\"color\":{\"r\":21.11212730407715,\"g\":21.11212730407715,\"b\":21.11212730407715,\"a\":1.0},\"time\":0.1726405769586563},{\"color\":{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0},\"time\":0.4092012047767639},{\"color\":{\"r\":1.0,\"g\":0.0,\"b\":0.0,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":0.09117265790700913},{\"alpha\":0.9577465057373047,\"time\":0.7764706015586853},{\"alpha\":0.0,\"time\":1.0}],\"gradientMode\":0}'",
+          "value": {
+            "colorKeys": [
+              {
+                "color": {
+                  "r": 21.11212730407715,
+                  "g": 21.11212730407715,
+                  "b": 21.11212730407715,
+                  "a": 1.0
+                },
+                "time": 0.1726405769586563
+              },
+              {
+                "color": {
+                  "r": 1.0,
+                  "g": 1.0,
+                  "b": 1.0,
+                  "a": 1.0
+                },
+                "time": 0.4092012047767639
+              },
+              {
+                "color": {
+                  "r": 1.0,
+                  "g": 0.0,
+                  "b": 0.0,
+                  "a": 1.0
+                },
+                "time": 1.0
+              }
+            ],
+            "alphaKeys": [
+              {
+                "alpha": 0.0,
+                "time": 0.0
+              },
+              {
+                "alpha": 1.0,
+                "time": 0.09117265790700912
+              },
+              {
+                "alpha": 0.9577465057373047,
+                "time": 0.7764706015586853
+              },
+              {
+                "alpha": 0.0,
+                "time": 1.0
+              }
+            ],
+            "gradientMode": 0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615036,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615037,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661615036,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.2",
+          "value": 0.2
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615038,
+      "name": null,
+      "scriptGuid": "f05c6884b705ce14d82ae720f0ec209f",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615039,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661615038,
+      "property": "Rate",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "10",
+          "value": 10
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "f05c6884b705ce14d82ae720f0ec209f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615043,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615044,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661615043,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "10",
+          "value": 10
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615045,
+      "name": null,
+      "scriptGuid": "f68759077adc0b143b6e1c101e82065e",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615046,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614694,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "5e382412bb691334bb79457a6c127924"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615047,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661615038,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "f05c6884b705ce14d82ae720f0ec209f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615048,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614955,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615050,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614725,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615051,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614729,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "e37a1b60bef671c4985a8912143d984d"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615052,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 114131763552434164,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": "SetAttribute",
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615053,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614719,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "e5dce54ae3368c042b26ab1f305e15b2"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615054,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614751,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c079bc84df7c7e94f88c8ae0d1b0691d"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615055,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614731,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b294673e879f9cf449cc9de536818ea9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615060,
+      "name": "VFXQuadOutput",
+      "scriptGuid": "a0b9e6b9139e58d4c957ec54595da7d3",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615061,
+      "name": "Orient",
+      "scriptGuid": "d16c6aeaef944094b9a1633041804207",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615062,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661615061,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": "Orient",
+      "ownerScriptGuid": "d16c6aeaef944094b9a1633041804207"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615063,
+      "name": null,
+      "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615064,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661615063,
+      "property": "Scale",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.2",
+          "value": 0.2
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615065,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661615063,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615066,
+      "name": null,
+      "scriptGuid": "01ec2c1930009b04ea08905b47262415",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615067,
+      "name": null,
+      "scriptGuid": "c117b74c5c58db542bffe25c78fe92db",
+      "label": null,
+      "ownerFileId": 8926484042661615066,
+      "property": "Scale",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "'{\"frames\":[{\"time\":0.0,\"value\":0.43973228335380556,\"inTangent\":1.5434660911560059,\"outTangent\":1.5434660911560059,\"tangentMode\":0,\"leftTangentMode\":1,\"rightTangentMode\":1,\"broken\":false},{\"time\":1.0,\"value\":1.9831984043121338,\"inTangent\":1.5434660911560059,\"outTangent\":1.5434660911560059,\"tangentMode\":0,\"leftTangentMode\":1,\"rightTangentMode\":1,\"broken\":false}],\"preWrapMode\":8,\"postWrapMode\":8,\"version\":1}'",
+          "value": {
+            "frames": [
+              {
+                "time": 0.0,
+                "value": 0.43973228335380554,
+                "inTangent": 1.5434660911560059,
+                "outTangent": 1.5434660911560059,
+                "tangentMode": 0,
+                "leftTangentMode": 1,
+                "rightTangentMode": 1,
+                "broken": false
+              },
+              {
+                "time": 1.0,
+                "value": 1.9831984043121338,
+                "inTangent": 1.5434660911560059,
+                "outTangent": 1.5434660911560059,
+                "tangentMode": 0,
+                "leftTangentMode": 1,
+                "rightTangentMode": 1,
+                "broken": false
+              }
+            ],
+            "preWrapMode": 8,
+            "postWrapMode": 8,
+            "version": 1
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615068,
+      "name": null,
+      "scriptGuid": "1b2b751071c7fc14f9fa503163991826",
+      "label": null,
+      "ownerFileId": 8926484042661615066,
+      "property": "SpeedRange",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"x\":0.0,\"y\":1.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 1.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615069,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615070,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615071,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661615066,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615072,
+      "name": "ColorOverLife",
+      "scriptGuid": "956b68870e880b144bab17e5aa6e7e94",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615073,
+      "name": "VFXSlotGradient",
+      "scriptGuid": "76f778ff57c4e8145b9681fe3268d8e9",
+      "label": null,
+      "ownerFileId": 8926484042661615072,
+      "property": "gradient",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "'{\"colorKeys\":[{\"color\":{\"r\":21.11212730407715,\"g\":21.11212730407715,\"b\":21.11212730407715,\"a\":1.0},\"time\":0.1726405769586563},{\"color\":{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0},\"time\":0.4092012047767639},{\"color\":{\"r\":1.0,\"g\":0.0,\"b\":0.0,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":0.09117265790700913},{\"alpha\":0.9577465057373047,\"time\":0.7764706015586853},{\"alpha\":0.0,\"time\":1.0}],\"gradientMode\":0}'",
+          "value": {
+            "colorKeys": [
+              {
+                "color": {
+                  "r": 21.11212730407715,
+                  "g": 21.11212730407715,
+                  "b": 21.11212730407715,
+                  "a": 1.0
+                },
+                "time": 0.1726405769586563
+              },
+              {
+                "color": {
+                  "r": 1.0,
+                  "g": 1.0,
+                  "b": 1.0,
+                  "a": 1.0
+                },
+                "time": 0.4092012047767639
+              },
+              {
+                "color": {
+                  "r": 1.0,
+                  "g": 0.0,
+                  "b": 0.0,
+                  "a": 1.0
+                },
+                "time": 1.0
+              }
+            ],
+            "alphaKeys": [
+              {
+                "alpha": 0.0,
+                "time": 0.0
+              },
+              {
+                "alpha": 1.0,
+                "time": 0.09117265790700912
+              },
+              {
+                "alpha": 0.9577465057373047,
+                "time": 0.7764706015586853
+              },
+              {
+                "alpha": 0.0,
+                "time": 1.0
+              }
+            ],
+            "gradientMode": 0
+          }
+        }
+      ],
+      "ownerName": "ColorOverLife",
+      "ownerScriptGuid": "956b68870e880b144bab17e5aa6e7e94"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615074,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661615072,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": "ColorOverLife",
+      "ownerScriptGuid": "956b68870e880b144bab17e5aa6e7e94"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615075,
+      "name": null,
+      "scriptGuid": "76f778ff57c4e8145b9681fe3268d8e9",
+      "label": null,
+      "ownerFileId": 8926484042661615060,
+      "property": "gradient",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "'{\"colorKeys\":[{\"color\":{\"r\":0.0,\"g\":0.0,\"b\":0.0,\"a\":1.0},\"time\":0.0},{\"color\":{\"r\":0.5225216150283814,\"g\":0.01960664987564087,\"b\":0.0,\"a\":1.0},\"time\":0.3000076413154602},{\"color\":{\"r\":1.6338118314743043,\"g\":0.27383846044540408,\"b\":0.013411746360361576,\"a\":1.0},\"time\":0.5000076293945313},{\"color\":{\"r\":15.738004684448243,\"g\":3.4098763465881349,\"b\":0.22635668516159059,\"a\":1.0},\"time\":0.7000076174736023},{\"color\":{\"r\":97.00584411621094,\"g\":39.526893615722659,\"b\":7.048003196716309,\"a\":1.0},\"time\":0.9002517461776733},{\"color\":{\"r\":1087.58837890625,\"g\":458.6575622558594,\"b\":34.891780853271487,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":1.0}],\"gradientMode\":0}'",
+          "value": {
+            "colorKeys": [
+              {
+                "color": {
+                  "r": 0.0,
+                  "g": 0.0,
+                  "b": 0.0,
+                  "a": 1.0
+                },
+                "time": 0.0
+              },
+              {
+                "color": {
+                  "r": 0.5225216150283813,
+                  "g": 0.01960664987564087,
+                  "b": 0.0,
+                  "a": 1.0
+                },
+                "time": 0.3000076413154602
+              },
+              {
+                "color": {
+                  "r": 1.6338118314743042,
+                  "g": 0.27383846044540405,
+                  "b": 0.013411746360361576,
+                  "a": 1.0
+                },
+                "time": 0.5000076293945312
+              },
+              {
+                "color": {
+                  "r": 15.738004684448242,
+                  "g": 3.4098763465881348,
+                  "b": 0.22635668516159058,
+                  "a": 1.0
+                },
+                "time": 0.7000076174736023
+              },
+              {
+                "color": {
+                  "r": 97.00584411621094,
+                  "g": 39.526893615722656,
+                  "b": 7.048003196716309,
+                  "a": 1.0
+                },
+                "time": 0.9002517461776733
+              },
+              {
+                "color": {
+                  "r": 1087.58837890625,
+                  "g": 458.6575622558594,
+                  "b": 34.891780853271484,
+                  "a": 1.0
+                },
+                "time": 1.0
+              }
+            ],
+            "alphaKeys": [
+              {
+                "alpha": 0.0,
+                "time": 0.0
+              },
+              {
+                "alpha": 1.0,
+                "time": 1.0
+              }
+            ],
+            "gradientMode": 0
+          }
+        }
+      ],
+      "ownerName": "VFXQuadOutput",
+      "ownerScriptGuid": "a0b9e6b9139e58d4c957ec54595da7d3"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615076,
+      "name": "VFXSlotTexture2D",
+      "scriptGuid": "70a331b1d86cc8d4aa106ccbe0da5852",
+      "label": null,
+      "ownerFileId": 8926484042661615060,
+      "property": "mainTexture",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "'{\"obj\":{\"fileID\":2800000,\"guid\":\"49cb5aa34272b034d8b754c65d9cdbfa\",\"type\":3}}'",
+          "value": {
+            "obj": {
+              "fileID": 2800000,
+              "guid": "49cb5aa34272b034d8b754c65d9cdbfa",
+              "type": 3
+            }
+          }
+        }
+      ],
+      "ownerName": "VFXQuadOutput",
+      "ownerScriptGuid": "a0b9e6b9139e58d4c957ec54595da7d3"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615077,
+      "name": null,
+      "scriptGuid": "081ffb0090424ba4cb05370a42ead6b9",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615078,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 114946465509916290,
+      "property": "boundsPadding",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": "VFXBasicInitialize",
+      "ownerScriptGuid": "9dfea48843f53fc438eabc12a3a30abc"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615079,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615080,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615081,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615087,
+      "name": null,
+      "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615088,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661615087,
+      "property": "A",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"vector\":{\"x\":0.0,\"y\":0.0,\"z\":0.0}}'",
+          "value": {
+            "vector": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615089,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615090,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615091,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615092,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615093,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661615087,
+      "property": "B",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"vector\":{\"x\":0.0,\"y\":0.0,\"z\":0.0}}'",
+          "value": {
+            "vector": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615094,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615095,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615096,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615097,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615098,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661615087,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615099,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615100,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661615099,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615101,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615102,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615103,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615104,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614700,
+      "property": "a",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615105,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615106,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615107,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615108,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614700,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615109,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615110,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615111,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615122,
+      "name": null,
+      "scriptGuid": "955b0c175a6f3bb4582e92f3de8f0626",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615123,
+      "name": null,
+      "scriptGuid": "1b605c022ee79394a8a776c0869b3f9a",
+      "label": null,
+      "ownerFileId": 8926484042661615122,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"cone\":{\"transform\":{\"position\":{\"x\":0.0,\"y\":-0.03999999910593033,\"z\":0.0},\"angles\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"scale\":{\"x\":1.0,\"y\":1.0,\"z\":1.0}},\"baseRadius\":1.0,\"topRadius\":0.10000000149011612,\"height\":1.0},\"arc\":6.28000020980835}'",
+          "value": {
+            "cone": {
+              "transform": {
+                "position": {
+                  "x": 0.0,
+                  "y": -0.03999999910593033,
+                  "z": 0.0
+                },
+                "angles": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": 0.0
+                },
+                "scale": {
+                  "x": 1.0,
+                  "y": 1.0,
+                  "z": 1.0
+                }
+              },
+              "baseRadius": 1.0,
+              "topRadius": 0.10000000149011612,
+              "height": 1.0
+            },
+            "arc": 6.28000020980835
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "955b0c175a6f3bb4582e92f3de8f0626"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615124,
+      "name": null,
+      "scriptGuid": "1b605c022ee79394a8a776c0869b3f9a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "cone",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615125,
+      "name": null,
+      "scriptGuid": "3e3f628d80ffceb489beac74258f9cf7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "transform",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615126,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "position",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615127,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615128,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615129,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615130,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "angles",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615131,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615132,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615133,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615134,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "scale",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615135,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615136,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615137,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615138,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "baseRadius",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615139,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "topRadius",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615140,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "height",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615141,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "arc",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615142,
+      "name": null,
+      "scriptGuid": "1b605c022ee79394a8a776c0869b3f9a",
+      "label": null,
+      "ownerFileId": 8926484042661615122,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"cone\":{\"transform\":{\"position\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"angles\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"scale\":{\"x\":1.0,\"y\":1.0,\"z\":1.0}},\"baseRadius\":1.0,\"topRadius\":0.10000000149011612,\"height\":1.0},\"arc\":6.2831854820251469}'",
+          "value": {
+            "cone": {
+              "transform": {
+                "position": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": 0.0
+                },
+                "angles": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": 0.0
+                },
+                "scale": {
+                  "x": 1.0,
+                  "y": 1.0,
+                  "z": 1.0
+                }
+              },
+              "baseRadius": 1.0,
+              "topRadius": 0.10000000149011612,
+              "height": 1.0
+            },
+            "arc": 6.2831854820251465
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "955b0c175a6f3bb4582e92f3de8f0626"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615143,
+      "name": null,
+      "scriptGuid": "1b605c022ee79394a8a776c0869b3f9a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "cone",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615144,
+      "name": null,
+      "scriptGuid": "3e3f628d80ffceb489beac74258f9cf7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "transform",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615145,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "position",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615146,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615147,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615148,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615149,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "angles",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615150,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615151,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615152,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615153,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "scale",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615154,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615155,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615156,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615157,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "baseRadius",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615158,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "topRadius",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615159,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "height",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615160,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "arc",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615176,
+      "name": null,
+      "scriptGuid": "c7acf5424f3655744af4b8f63298fa0f",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615177,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661615176,
+      "property": "a",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"vector\":{\"x\":0.0,\"y\":0.0,\"z\":0.0}}'",
+          "value": {
+            "vector": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c7acf5424f3655744af4b8f63298fa0f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615178,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615179,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615180,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615181,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615187,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661615176,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "",
+          "value": null
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c7acf5424f3655744af4b8f63298fa0f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615188,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615189,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615190,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615191,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615222,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661615176,
+      "property": "b",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "c7acf5424f3655744af4b8f63298fa0f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615223,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615224,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615225,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615236,
+      "name": null,
+      "scriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615237,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661615236,
+      "property": "a",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"vector\":{\"x\":0.0,\"y\":0.0,\"z\":0.0}}'",
+          "value": {
+            "vector": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615238,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615239,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615240,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615241,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615242,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661615236,
+      "property": "b",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615243,
+      "name": null,
+      "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "label": null,
+      "ownerFileId": 8926484042661615236,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"vector\":{\"x\":0.0,\"y\":0.0,\"z\":0.0}}'",
+          "value": {
+            "vector": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "b8ee8a7543fa09e42a7c8616f60d2ad7"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615244,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "vector",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615245,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615246,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615247,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    }
+  ],
+  "assetReferences": [
+    {
+      "fileId": 11500000,
+      "guid": "73a13919d81fb7444849bae8b5c812a2",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "d01270efd3285ea4a9d6c555cb0a8027",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "7d4c867f6b72b714dbb5fd1780afe208",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "d78581a96eae8bf4398c282eb0b098bd",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "2dc095764ededfa4bb32fa602511ea4b",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "9dfea48843f53fc438eabc12a3a30abc",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "f780aa281814f9842a7c076d436932e7",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "b8ee8a7543fa09e42a7c8616f60d2ad7",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "ac39bd03fca81b849929b9c966f1836a",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "c7acf5424f3655744af4b8f63298fa0f",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "a9f9544b71b7dab44a4644b6807e8bf6",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "1b2b751071c7fc14f9fa503163991826",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "5e382412bb691334bb79457a6c127924",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "c42128e17c583714a909b4997c80c916",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "c52d920e7fff73b498050a6b3c4404ca",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "e5dce54ae3368c042b26ab1f305e15b2",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "e37a1b60bef671c4985a8912143d984d",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "b294673e879f9cf449cc9de536818ea9",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "c079bc84df7c7e94f88c8ae0d1b0691d",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "1fb2f8fde2589884fae38ab8bc886b6f",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "4d246e354feb93041a837a9ef59437cb",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "486e063e1ed58c843942ea4122829ab1",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "5265657162cc1a241bba03a3b0476d99",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "330e0fca1717dde4aaa144f48232aa64",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "70a331b1d86cc8d4aa106ccbe0da5852",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "76f778ff57c4e8145b9681fe3268d8e9",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "f05c6884b705ce14d82ae720f0ec209f",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "f68759077adc0b143b6e1c101e82065e",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "b4c11ff25089a324daf359f4b0629b33",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "a0b9e6b9139e58d4c957ec54595da7d3",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "d16c6aeaef944094b9a1633041804207",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "01ec2c1930009b04ea08905b47262415",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "c117b74c5c58db542bffe25c78fe92db",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "956b68870e880b144bab17e5aa6e7e94",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "081ffb0090424ba4cb05370a42ead6b9",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "955b0c175a6f3bb4582e92f3de8f0626",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "1b605c022ee79394a8a776c0869b3f9a",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "3e3f628d80ffceb489beac74258f9cf7",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": null,
+      "guid": "49cb5aa34272b034d8b754c65d9cdbfa",
+      "type": null,
+      "path": null
+    }
+  ],
+  "assetGuids": [
+    "01ec2c1930009b04ea08905b47262415",
+    "081ffb0090424ba4cb05370a42ead6b9",
+    "1b2b751071c7fc14f9fa503163991826",
+    "1b605c022ee79394a8a776c0869b3f9a",
+    "1fb2f8fde2589884fae38ab8bc886b6f",
+    "2dc095764ededfa4bb32fa602511ea4b",
+    "330e0fca1717dde4aaa144f48232aa64",
+    "3e3f628d80ffceb489beac74258f9cf7",
+    "486e063e1ed58c843942ea4122829ab1",
+    "49cb5aa34272b034d8b754c65d9cdbfa",
+    "4d246e354feb93041a837a9ef59437cb",
+    "5265657162cc1a241bba03a3b0476d99",
+    "5e382412bb691334bb79457a6c127924",
+    "70a331b1d86cc8d4aa106ccbe0da5852",
+    "73a13919d81fb7444849bae8b5c812a2",
+    "76f778ff57c4e8145b9681fe3268d8e9",
+    "7d4c867f6b72b714dbb5fd1780afe208",
+    "955b0c175a6f3bb4582e92f3de8f0626",
+    "956b68870e880b144bab17e5aa6e7e94",
+    "9dfea48843f53fc438eabc12a3a30abc",
+    "a0b9e6b9139e58d4c957ec54595da7d3",
+    "a971fa2e110a0ac42ac1d8dae408704b",
+    "a9f9544b71b7dab44a4644b6807e8bf6",
+    "ac39bd03fca81b849929b9c966f1836a",
+    "b294673e879f9cf449cc9de536818ea9",
+    "b4c11ff25089a324daf359f4b0629b33",
+    "b8ee8a7543fa09e42a7c8616f60d2ad7",
+    "c079bc84df7c7e94f88c8ae0d1b0691d",
+    "c117b74c5c58db542bffe25c78fe92db",
+    "c42128e17c583714a909b4997c80c916",
+    "c52d920e7fff73b498050a6b3c4404ca",
+    "c7acf5424f3655744af4b8f63298fa0f",
+    "d01270efd3285ea4a9d6c555cb0a8027",
+    "d16c6aeaef944094b9a1633041804207",
+    "d78581a96eae8bf4398c282eb0b098bd",
+    "e37a1b60bef671c4985a8912143d984d",
+    "e5dce54ae3368c042b26ab1f305e15b2",
+    "f05c6884b705ce14d82ae720f0ec209f",
+    "f68759077adc0b143b6e1c101e82065e",
+    "f780aa281814f9842a7c076d436932e7"
+  ],
+  "features": {
+    "softParticles": false,
+    "hasTrailTerms": false,
+    "hasMeshOutput": false,
+    "hasTextureReferences": true,
+    "hasShaderGraphReferences": true
+  }
+}

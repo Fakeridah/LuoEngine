@@ -17,32 +17,67 @@ public sealed class WeaponLoadout
 
     public RingMenu Ring { get; }
     public PlayerPortalPlacement PortalPlacement { get; }
+    public ParticleSystemManager Particles { get; }
     public WeaponKind ActiveKind => (WeaponKind)active;
 
-    private WeaponLoadout(WeaponController[] weapons, PlayerPortalPlacement placement, Action<string>? notify)
+    private WeaponLoadout(WeaponController[] weapons, PlayerPortalPlacement placement, Action<string>? notify,
+        ParticleSystemManager particles)
     {
         this.weapons = weapons;
         this.notify = notify;
         PortalPlacement = placement;
+        Particles = particles;
         Ring = WeaponRingCatalog.CreateRoot(Select);
     }
 
     public bool RingMenuOpen => Ring.IsOpen;
 
-    public static WeaponLoadout? CreateForLevel(string levelId, Action refreshPortals,
+    public static WeaponLoadout? CreateForLevel(string levelId, SceneRenderPlan rendering, Action refreshPortals,
         Func<IReadOnlyList<PortalPassage>> getPassages, Action<string>? notify = null)
     {
         if (levelId is not (LuoGameModule.FirstLevel or LuoGameModule.PortalLabLevel))
             return null;
         var placement = new PlayerPortalPlacement();
+        var particles = new ParticleSystemManager(rendering);
+        foreach (string resource in ParticleAssetResources)
+            particles.RegisterAsset(LoadParticleAsset(resource));
+        var laserParticles = particles.PlayEffect("Laser", Matrix4x4.Identity);
+        var magnetParticles = particles.PlayEffect("MagnetWave", Matrix4x4.Identity);
         var list = new WeaponController[]
         {
             new PortalPlacementWeapon(placement, refreshPortals, notify),
-            new MagnetWeapon(),
-            new LaserWeapon { GetPassages = getPassages },
+            new MagnetWeapon { Particles = magnetParticles },
+            new LaserWeapon { GetPassages = getPassages, Particles = laserParticles },
         };
-        return new WeaponLoadout(list, placement, notify);
+        return new WeaponLoadout(list, placement, notify, particles);
     }
+
+    private static ParticleEffectAsset LoadParticleAsset(string resourceName)
+    {
+        using var stream = typeof(WeaponLoadout).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidDataException("Missing particle effect asset: " + resourceName);
+        return ParticleEffectAsset.Load(stream);
+    }
+
+    private static readonly string[] ParticleAssetResources =
+    [
+        "LUO.Game.Content.Vfx.Laser.json",
+        "LUO.Game.Content.Vfx.MagnetWave.json",
+        "LUO.Game.Content.Vfx.MagnetWave1.json",
+        "LUO.Game.Content.Vfx.Portal.json",
+        "LUO.Game.Content.Vfx.PointerDance.json",
+        "LUO.Game.Content.Vfx.Sparks.json",
+        "LUO.Game.Content.Vfx.Trails.json",
+        "LUO.Game.Content.Vfx.WhiteGlow.json",
+        "LUO.Game.Content.Vfx.BlackGlow.json",
+        "LUO.Game.Content.Vfx.BiggerCloud.json",
+        "LUO.Game.Content.Vfx.Cloud.json",
+        "LUO.Game.Content.Vfx.CyberLine.json",
+        "LUO.Game.Content.Vfx.Galaxy.json",
+        "LUO.Game.Content.Vfx.MainCloud.json",
+    ];
+
+    public void Dispose() => Particles.Dispose();
 
     public void Prepare() => SyncLockShoot();
 
@@ -56,6 +91,9 @@ public sealed class WeaponLoadout
     {
         if (index < 0 || index >= weapons.Length) return;
         active = index;
+        // Input-driven emitters only receive new data from their active weapon.
+        if (weapons.Length > 1 && weapons[1] is MagnetWeapon magnet) magnet.SetParticleEmission(false, null);
+        if (weapons.Length > 2 && weapons[2] is LaserWeapon laser) laser.ClearParticleInputs();
         notify?.Invoke(ActiveKind switch
         {
             WeaponKind.PortalGun => "Weapon: PortalGun",
@@ -163,10 +201,12 @@ public sealed class WeaponLoadout
         if (PressedKey(input, "D1", "Digit1")) { Select(0); Ring.Close(); }
         if (PressedKey(input, "D2", "Digit2")) { Select(1); Ring.Close(); }
         if (PressedKey(input, "D3", "Digit3")) { Select(2); Ring.Close(); }
-        if (input.Pressed.Contains("MouseWheelUp")) CycleNext();
+        // Unity SurfCharacter.IsWheelUp: wheel is gokz jump (SourcePlayer/PlayerHud), never weapon switching.
 
         if (Ring.IsOpen)
         {
+            if (weapons.Length > 1 && weapons[1] is MagnetWeapon magnet) magnet.SetParticleEmission(false, null);
+            if (weapons.Length > 2 && weapons[2] is LaserWeapon laser) laser.ClearParticleInputs();
             if (PressedKey(input, "Tab") || PressedKey(input, "Escape"))
                 Ring.Close();
             else if ((input.PrimaryFirePressed || input.Pressed.Contains("MouseLeft")) &&
@@ -174,6 +214,7 @@ public sealed class WeaponLoadout
                 Ring.TryActivatePrimary(width: host.Width, height: host.Height);
             foreach (var weapon in weapons)
                 weapon.SampleInput(input, consoleInputBlocked: true);
+            Particles.FixedUpdate(dt, context.Camera.Rotation);
             SyncLockShoot();
             context.WeaponRingMenuOpen = Ring.IsOpen;
             return;
@@ -198,6 +239,7 @@ public sealed class WeaponLoadout
         SyncLockShoot();
         weapons[active].TickCooldown(dt);
         weapons[active].FixedUpdateWeapon(context, player, input, dt);
+        Particles.FixedUpdate(dt, context.Camera.Rotation);
         context.WeaponRingMenuOpen = Ring.IsOpen;
     }
 

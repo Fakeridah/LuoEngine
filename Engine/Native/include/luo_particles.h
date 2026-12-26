@@ -21,7 +21,8 @@ enum { LUO_PARTICLE_SUB_NONE=0, LUO_PARTICLE_SUB_DEATH=1, LUO_PARTICLE_SUB_COLLI
     LUO_PARTICLE_SUB_TIME=3 };
 enum { LUO_PARTICLE_FORCE_DIRECTIONAL=0, LUO_PARTICLE_FORCE_ATTRACT=1,
     LUO_PARTICLE_FORCE_REPEL=2, LUO_PARTICLE_FORCE_VORTEX=3, LUO_MAX_PARTICLE_FORCE_FIELDS=4 };
-enum { LUO_PARTICLE_EMITTER_SPEED_RANGE=1, LUO_PARTICLE_EMITTER_LIFETIME_RANGE=2 };
+enum { LUO_PARTICLE_EMITTER_SPEED_RANGE=1, LUO_PARTICLE_EMITTER_LIFETIME_RANGE=2,
+    LUO_PARTICLE_EMITTER_PAUSED=4 };
 typedef struct {
     uint32_t type;
     float strength, radius;
@@ -35,6 +36,7 @@ typedef struct {
     LuoVec4 color;
     float rotation, angularSpeed; uint32_t seed, count;
     uint32_t emitterId; float sizeY; uint32_t pad[2];
+    LuoQuat shapeRotation;
 } LuoGpuParticleEmitRequest;
 /* Persistent, data-driven modules and two baked lifetime LUTs. */
 typedef struct {
@@ -48,7 +50,8 @@ typedef struct {
     LuoVec3 force; float forcePad;
     LuoVec3 velocityOverLife; float velocityPad;
     LuoVec4 collisionPlane;
-    uint32_t forceFieldCount, reserved2[3];
+    LuoMat4 emitterTransform;
+    uint32_t forceFieldCount; float reserved2[3];
     LuoParticleForceField forceFields[LUO_MAX_PARTICLE_FORCE_FIELDS];
     float sizeLut[LUO_PARTICLE_LUT_SAMPLES];
     LuoVec4 colorLut[LUO_PARTICLE_LUT_SAMPLES];
@@ -57,7 +60,7 @@ typedef struct {
    texture/blend are GPU-culled into one indirect batch. sortDepth is NDC depth. */
 typedef struct {
     LuoVec3 right, up; float sortDepth;
-    uint32_t texture; int32_t blend; uint32_t emitterId;
+    uint32_t texture; int32_t blend; uint32_t emitterId, output;
 } LuoGpuParticleDraw;
 /* Queue within Begin/End. The array is copied during the call. right/up are
    orthonormal world-space camera axes. Texture 0 is white. */

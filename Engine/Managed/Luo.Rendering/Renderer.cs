@@ -80,6 +80,8 @@ public sealed class RenderOptions
     public IReadOnlyList<OverlayObject>? Overlays { get; init; }
     // World-space, camera-facing billboards, sorted with transparent meshes.
     public IReadOnlyList<ParticleBatch>? ParticleBatches { get; init; }
+    // Shared GPU pool batches, reused across every scene view.
+    public IReadOnlyList<SceneGpuParticleDraw>? GpuParticleDraws { get; init; }
     // Drawn in order after scene post-processing, in normalized target coordinates.
     public IReadOnlyList<ScreenSprite>? ScreenSprites { get; init; }
     // Text is drawn in order after all screen sprites.
@@ -733,6 +735,8 @@ public sealed partial class Renderer : IDisposable
                 overlays.Add((Draw(o.Object, contentRoot, unlit: o.Unlit, noShadow: true), Frame(level, o.Camera, size.Width, size.Height, target, projectionAspect, o.OrthographicSize)));
 
         var particles=PrepareParticles(options?.ParticleBatches,contentRoot);
+        if(options?.GpuParticleDraws is { } gpuDraws)
+            foreach(var draw in gpuDraws) Texture(draw.Texture,contentRoot,true);
         var sprites = new List<(ScreenSpriteData Data, Vector4? Opacity, Vector4? Clip, bool Mipmapped)>();
         if (options?.ScreenSprites != null)
             foreach (var source in options.ScreenSprites)
@@ -779,6 +783,7 @@ public sealed partial class Renderer : IDisposable
                     else Check(Native.LuoRendererDraw(handle, in d.Draw));
                 }
                 QueueParticles(particles,camera);
+                QueueGpuParticles(options?.GpuParticleDraws,camera,frame,contentRoot);
                 foreach (var d in decals) Check(Native.LuoRendererDrawDecal(handle, in d));
                 foreach (var o in overlays) Check(Native.LuoRendererDrawOverlay(handle, in o.Draw, in o.Frame));
                 foreach (var (data, opacity, clip, mipmapped) in sprites)

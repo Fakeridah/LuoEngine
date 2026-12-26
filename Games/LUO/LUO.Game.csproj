@@ -19,5 +19,19 @@
     <EmbeddedResource Include="Diagnostics/Test1/scene.json" LogicalName="LUO.Game.Test1.scene.json" />
     <EmbeddedResource Include="Content/atlas.json" LogicalName="LUO.Game.atlas.json" />
     <EmbeddedResource Include="Content/UnityAmbientProbe.json" LogicalName="LUO.Game.UnityAmbientProbe.json" />
+    <EmbeddedResource Include="Content/Vfx/Laser.json" LogicalName="LUO.Game.Content.Vfx.Laser.json" />
+    <EmbeddedResource Include="Content/Vfx/MagnetWave.json" LogicalName="LUO.Game.Content.Vfx.MagnetWave.json" />
+    <EmbeddedResource Include="Content/Vfx/MagnetWave1.json" LogicalName="LUO.Game.Content.Vfx.MagnetWave1.json" />
+    <EmbeddedResource Include="Content/Vfx/Portal.json" LogicalName="LUO.Game.Content.Vfx.Portal.json" />
+    <EmbeddedResource Include="Content/Vfx/PointerDance.json" LogicalName="LUO.Game.Content.Vfx.PointerDance.json" />
+    <EmbeddedResource Include="Content/Vfx/Sparks.json" LogicalName="LUO.Game.Content.Vfx.Sparks.json" />
+    <EmbeddedResource Include="Content/Vfx/Trails.json" LogicalName="LUO.Game.Content.Vfx.Trails.json" />
+    <EmbeddedResource Include="Content/Vfx/WhiteGlow.json" LogicalName="LUO.Game.Content.Vfx.WhiteGlow.json" />
+    <EmbeddedResource Include="Content/Vfx/BlackGlow.json" LogicalName="LUO.Game.Content.Vfx.BlackGlow.json" />
+    <EmbeddedResource Include="Content/Vfx/BiggerCloud.json" LogicalName="LUO.Game.Content.Vfx.BiggerCloud.json" />
+    <EmbeddedResource Include="Content/Vfx/Cloud.json" LogicalName="LUO.Game.Content.Vfx.Cloud.json" />
+    <EmbeddedResource Include="Content/Vfx/CyberLine.json" LogicalName="LUO.Game.Content.Vfx.CyberLine.json" />
+    <EmbeddedResource Include="Content/Vfx/Galaxy.json" LogicalName="LUO.Game.Content.Vfx.Galaxy.json" />
+    <EmbeddedResource Include="Content/Vfx/MainCloud.json" LogicalName="LUO.Game.Content.Vfx.MainCloud.json" />
   </ItemGroup>
 </Project>

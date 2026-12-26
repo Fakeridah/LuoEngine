@@ -93,6 +93,7 @@ public sealed partial class LuoGameModule : IGameModule
 
     public void Initialize(GameContext context)
     {
+        weaponLoadout?.Dispose(); weaponLoadout = null;
         audioVoices.Clear(); pausedAudioVoices.Clear(); pendingAudioPauses.Clear(); audioPauseWarnings.Clear();
         Browser = new(context.AvailableLevelIds.Contains(PortalLabLevel), context.AvailableLevelIds.Contains(FirstLevel));
         HomeMenu.Reset(false);
@@ -186,7 +187,7 @@ public sealed partial class LuoGameModule : IGameModule
         // The pinned player's aiming component supplies its initial world view.
         if (context.Level.Id == FirstLevel)
             player.SetViewRotation(player.CameraSettings.InitialViewRotation);
-        weaponLoadout = WeaponLoadout.CreateForLevel(context.Level.Id, () => SyncGunPortalsAfterPlace(context),
+        weaponLoadout = WeaponLoadout.CreateForLevel(context.Level.Id, context.Rendering, () => SyncGunPortalsAfterPlace(context),
             () => weaponPortals?.Passages ?? Array.Empty<PortalPassage>(), msg => Notify(context, msg));
         if (weaponLoadout != null)
         {
@@ -477,6 +478,10 @@ public sealed partial class LuoGameModule : IGameModule
 
     public void Update(GameContext context, float dt)
     {
+        // Per-frame submissions: without clearing, every historical particle batch stays
+        // in the list and is re-submitted to the renderer each frame (never culled).
+        context.Rendering.Main.ParticleBatches.Clear();
+        weaponLoadout?.Particles.Update();
         TrackFrameRate(dt);
         UpdateDisplayPreview(context, dt);
         if (screen == Screen.Main && float.IsFinite(dt) && dt >= 0) HomeMenu.Tick(dt);
@@ -699,6 +704,7 @@ public sealed partial class LuoGameModule : IGameModule
         Paint.Clear(); paintCommandHeld = false; Subtitles.Stop(); ResetDialogue(context);
         portalViews?.Dispose(); portalViews = null;
         characterVisuals?.Dispose(); characterVisuals = null;
+        weaponLoadout?.Dispose(); weaponLoadout = null;
         foreach (uint sound in sounds.Values) context.Audio.Unload(sound);
         sounds.Clear(); failedSounds.Clear();
         audioVoices.Clear(); pausedAudioVoices.Clear(); pendingAudioPauses.Clear(); audioPauseWarnings.Clear();

@@ -9,6 +9,8 @@ namespace Luo.Rendering;
 public readonly record struct BillboardParticle(Vector3 Position,Vector2 Size,Vector4 Color,
     float Rotation=0,Vector4? Uv=null);
 public enum ParticleBlend { Alpha=0, Additive=1 }
+public readonly record struct GpuParticleDraw(uint EmitterId,string? Texture,ParticleBlend Blend,Vector3 SortPosition,
+    SceneParticleOutput Output=SceneParticleOutput.Billboard);
 // One GPU birth request. Count is expanded on the GPU; Color is linear straight-alpha HDR.
 [StructLayout(LayoutKind.Sequential)]
 public readonly struct GpuParticleEmitRequest
@@ -22,14 +24,16 @@ public readonly struct GpuParticleEmitRequest
     public readonly uint Seed, Count, EmitterId;
     public readonly float SizeY;
     public readonly uint Pad0, Pad1;
+    public readonly Quaternion ShapeRotation;
     public GpuParticleEmitRequest(Vector3 position,float size,Vector3 velocity,float lifetime,
-        Vector4 color,uint count,uint emitterId,float sizeY,uint seed=1,float rotation=0,float angularSpeed=0)
+        Vector4 color,uint count,uint emitterId,float sizeY,uint seed=1,float rotation=0,float angularSpeed=0,
+        Quaternion? shapeRotation=null)
     { Position=position; Size=size; Velocity=velocity; Lifetime=lifetime; Color=color;
       Count=count; EmitterId=emitterId; SizeY=sizeY; Seed=seed; Rotation=rotation; AngularSpeed=angularSpeed;
-      Pad0=Pad1=0; }
+      Pad0=Pad1=0; ShapeRotation=shapeRotation ?? Quaternion.Identity; }
     public GpuParticleEmitRequest(Vector3 position,float size,Vector3 velocity,float lifetime,
         Vector4 color,uint count,uint emitterId,uint seed=1,float rotation=0,float angularSpeed=0)
-        : this(position,size,velocity,lifetime,color,count,emitterId,size,seed,rotation,angularSpeed) { }
+        : this(position,size,velocity,lifetime,color,count,emitterId,size,seed,rotation,angularSpeed,null) { }
 }
 // UV uses a top-left origin. A null UV selects the entire texture.
 public sealed record ParticleBatch(IReadOnlyList<BillboardParticle> Particles,string? Texture=null,
@@ -67,6 +71,7 @@ internal struct GpuParticleDrawData
     public uint Texture;
     public int Blend;
     public uint EmitterId;
+    public uint Output;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -86,8 +91,9 @@ internal unsafe struct GpuParticleEmitterDefinitionData
     public Vector3 VelocityOverLife;
     public float VelocityPad;
     public Vector4 CollisionPlane;
+    public Matrix4x4 EmitterTransform;
     public uint ForceFieldCount;
-    private fixed uint reserved2[3];
+    public fixed float Reserved2[3];
     public fixed byte ForceFields[144];
     public fixed float SizeLut[64];
     public fixed float ColorLut[256];
@@ -110,7 +116,7 @@ public sealed partial class Renderer
 
     public unsafe void EmitGpuParticles(ReadOnlySpan<GpuParticleEmitRequest> requests)
     {
-        if (Marshal.SizeOf<GpuParticleEmitRequest>()!=80)
+        if (Marshal.SizeOf<GpuParticleEmitRequest>()!=96)
             throw new TypeLoadException("GPU particle request ABI layout mismatch.");
         fixed (GpuParticleEmitRequest* data=requests)
             Check(ParticleNative.LuoRendererEmitGpuParticles(handle,data,requests.Length));
@@ -127,19 +133,32 @@ public sealed partial class Renderer
     public unsafe void ConfigureGpuParticleEmitter(uint emitterId,SceneParticleEmitterSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        ConfigureGpuParticleEmitter(emitterId,settings,settings.EmitterTransform,settings.SimulationPaused);
+    }
+
+    public unsafe void ConfigureGpuParticleEmitter(uint emitterId,SceneParticleEmitterSettings settings,
+        Matrix4x4 emitterTransform,bool simulationPaused)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
         if(settings.ForceFields is null || settings.ForceFields.Count>4 ||
-           settings.SizeOverLife is null || settings.ColorOverLife is null)
+           settings.SizeOverLife is null || settings.ColorOverLife is null ||
+           !Enum.IsDefined(settings.Alignment) || !Enum.IsDefined(settings.Output) ||
+           !float.IsFinite(settings.SoftParticleFadeDistance) ||
+           settings.SoftParticleFadeDistance<0)
             throw new ArgumentException("Invalid GPU particle emitter settings.",nameof(settings));
-        if (Marshal.SizeOf<GpuParticleEmitterDefinitionData>()!=1600 || Marshal.SizeOf<GpuParticleForceFieldData>()!=36)
+        if (Marshal.SizeOf<GpuParticleEmitterDefinitionData>()!=1664 || Marshal.SizeOf<GpuParticleForceFieldData>()!=36)
             throw new TypeLoadException("GPU particle emitter definition ABI layout mismatch.");
-        if(Marshal.OffsetOf<GpuParticleEmitterDefinitionData>(nameof(GpuParticleEmitterDefinitionData.ForceFields)).ToInt32()!=176 ||
-           Marshal.OffsetOf<GpuParticleEmitterDefinitionData>(nameof(GpuParticleEmitterDefinitionData.SizeLut)).ToInt32()!=320 ||
-           Marshal.OffsetOf<GpuParticleEmitterDefinitionData>(nameof(GpuParticleEmitterDefinitionData.ColorLut)).ToInt32()!=576)
+        if(Marshal.OffsetOf<GpuParticleEmitterDefinitionData>(nameof(GpuParticleEmitterDefinitionData.EmitterTransform)).ToInt32()!=160 ||
+           Marshal.OffsetOf<GpuParticleEmitterDefinitionData>(nameof(GpuParticleEmitterDefinitionData.ForceFields)).ToInt32()!=240 ||
+           Marshal.OffsetOf<GpuParticleEmitterDefinitionData>(nameof(GpuParticleEmitterDefinitionData.SizeLut)).ToInt32()!=384 ||
+           Marshal.OffsetOf<GpuParticleEmitterDefinitionData>(nameof(GpuParticleEmitterDefinitionData.ColorLut)).ToInt32()!=640)
             throw new TypeLoadException("GPU particle emitter definition field offsets mismatch.");
         var data=new GpuParticleEmitterDefinitionData {
-            Shape=(uint)settings.Shape,Space=(uint)settings.Space,
+            Shape=(uint)settings.Shape,Space=(uint)settings.Space,Reserved0=(uint)settings.Alignment,
             SubEmitterId=settings.SubEmitterId ?? uint.MaxValue,SubEmitterCount=(uint)settings.SubEmitterCount,
-            SubEmitterTrigger=(uint)settings.SubEmitterTrigger,LutCount=64,Flags=3,
+            SubEmitterTrigger=(uint)settings.SubEmitterTrigger,LutCount=64,
+            Flags=(settings.UseSpeedRange ? 1u : 0u) | (settings.UseLifetimeRange ? 2u : 0u) |
+                (simulationPaused ? 4u : 0u),
             ShapeExtents=settings.ShapeExtents,ConeAngle=settings.ConeAngleRadians,
             SpeedMin=settings.Speed.Min,SpeedMax=settings.Speed.Max,
             LifetimeMin=settings.LifetimeSeconds.Min,LifetimeMax=settings.LifetimeSeconds.Max,
@@ -147,9 +166,14 @@ public sealed partial class Renderer
             TurbulenceIntensity=settings.TurbulenceIntensity,TurbulenceFrequency=settings.TurbulenceFrequency,
             SubEmitterTime=settings.SubEmitterTime,CollisionBounce=settings.CollisionBounce,
             Gravity=settings.Gravity,Force=settings.Force,VelocityOverLife=settings.VelocityOverLife,
-            CollisionPlane=settings.CollisionPlane,ForceFieldCount=(uint)settings.ForceFields.Count
+            CollisionPlane=settings.CollisionPlane,EmitterTransform=emitterTransform,
+            Reserved1=settings.SoftParticleFadeDistance,
+            ForceFieldCount=(uint)settings.ForceFields.Count
         };
-        fixed(byte* raw=data.ForceFields)
+        float* reserved=data.Reserved2;
+        reserved[0]=(uint)settings.Output;
+        reserved[1]=settings.StartSizeRange.Min; reserved[2]=settings.StartSizeRange.Max;
+        byte* raw=data.ForceFields;
         {
             var fields=(GpuParticleForceFieldData*)raw;
             for(int i=0;i<settings.ForceFields.Count;i++)
@@ -159,8 +183,8 @@ public sealed partial class Renderer
                     Radius=f.Radius,Position=f.Position,Direction=f.Direction };
             }
         }
-        fixed(float* sizes=data.SizeLut)
-        fixed(float* colors=data.ColorLut)
+        float* sizes=data.SizeLut;
+        float* colors=data.ColorLut;
         {
             for(int i=0;i<64;i++)
             {
@@ -174,13 +198,15 @@ public sealed partial class Renderer
     }
 
     public unsafe void DrawGpuParticles(uint emitterId,string? texture,string contentRoot,Vector3 right,Vector3 up,
-        float sortDepth,ParticleBlend blend=ParticleBlend.Alpha)
+        float sortDepth,ParticleBlend blend=ParticleBlend.Alpha,SceneParticleOutput output=SceneParticleOutput.Billboard)
     {
-        if (!ParticleFinite(right) || !ParticleFinite(up) || !float.IsFinite(sortDepth) || !Enum.IsDefined(blend))
+        if (!ParticleFinite(right) || !ParticleFinite(up) || !float.IsFinite(sortDepth) || !Enum.IsDefined(blend) ||
+            !Enum.IsDefined(output))
             throw new ArgumentException("Invalid GPU particle draw parameters.");
         uint textureId=Texture(texture,contentRoot,true);
-        var draw=new GpuParticleDrawData { Right=right,Up=up,SortDepth=sortDepth,Texture=textureId,Blend=(int)blend,EmitterId=emitterId };
-        if (Marshal.SizeOf<GpuParticleDrawData>()!=40)
+        var draw=new GpuParticleDrawData { Right=right,Up=up,SortDepth=sortDepth,Texture=textureId,Blend=(int)blend,
+            EmitterId=emitterId,Output=(uint)output };
+        if (Marshal.SizeOf<GpuParticleDrawData>()!=44)
             throw new TypeLoadException("GPU particle draw ABI layout mismatch.");
         Check(ParticleNative.LuoRendererDrawGpuParticles(handle,&draw));
     }
@@ -224,5 +250,20 @@ public sealed partial class Renderer
         foreach (var batch in batches)
             fixed (ParticleData* data=batch.Data)
                 Check(ParticleNative.LuoRendererDrawParticles(handle,data,batch.Data.Length,batch.Texture,right,up,(int)batch.Blend));
+    }
+    private void QueueGpuParticles(IReadOnlyList<SceneGpuParticleDraw>? draws,CameraState camera,FrameData frame,string root)
+    {
+        if(draws is null || draws.Count==0) return;
+        Quaternion rotation=Quaternion.Normalize(camera.Rotation);
+        Vector3 right=Vector3.Transform(Vector3.UnitX,rotation),up=Vector3.Transform(Vector3.UnitY,rotation);
+        foreach(var draw in draws)
+        {
+            if(!Enum.IsDefined(draw.Blend) || !ParticleFinite(draw.SortPosition))
+                throw new ArgumentException("Invalid GPU particle draw.",nameof(draws));
+            Vector4 clip=Vector4.Transform(new Vector4(draw.SortPosition,1),frame.ViewProjection);
+            float depth=MathF.Abs(clip.W)>1e-6f ? clip.Z/clip.W : -float.MaxValue;
+            DrawGpuParticles(draw.EmitterId,draw.Texture,root,right,up,depth,
+                draw.Blend==SceneParticleBlend.Additive ? ParticleBlend.Additive : ParticleBlend.Alpha,draw.Output);
+        }
     }
 }

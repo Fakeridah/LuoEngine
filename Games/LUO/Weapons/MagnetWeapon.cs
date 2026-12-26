@@ -14,23 +14,37 @@ public sealed class MagnetWeapon : WeaponController
     private readonly Dictionary<uint, MagnetSample> magnets = [];
     private readonly record struct MagnetSample(uint Body, float Force, float Permeability);
 
+    public ParticleSystem? Particles { get; set; }
+    private bool? particleEmission;
+
     public override void FixedUpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt)
     {
         TickCooldown(dt);
-        if (player.SolidWorld is null) return;
+        if (player.SolidWorld is null) { SetParticleEmission(false, null); return; }
         UpdateTrackedMagnets(context, player);
         bool repulse = Primary && !input.SecondaryFireHeld;
         bool attract = input.SecondaryFireHeld && !input.PrimaryFireHeld;
         if (repulse)
         {
-            WeaponBeamVfx.EmitMagnetMuzzle(context.Rendering.Main, Muzzle(player), attract: false);
+            SetParticleEmission(true, Muzzle(player));
             ApplyForces(context, player, attract: false, dt);
         }
         else if (attract)
         {
-            WeaponBeamVfx.EmitMagnetMuzzle(context.Rendering.Main, Muzzle(player), attract: true);
+            SetParticleEmission(true, Muzzle(player));
             ApplyForces(context, player, attract: true, dt);
         }
+        else SetParticleEmission(false, null);
+    }
+
+    internal void SetParticleEmission(bool active, Vector3? muzzle)
+    {
+        if (Particles is null) return;
+        if (active && muzzle is { } position)
+            Particles.Pose = Matrix4x4.CreateTranslation(position);
+        if (particleEmission == active) return;
+        Particles.SetParameter("EmissionRate", active ? 20f : 0f);
+        particleEmission = active;
     }
 
     private void UpdateTrackedMagnets(GameContext context, SourcePlayer player)

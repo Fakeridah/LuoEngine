@@ -3,6 +3,7 @@
 
 static const uint EmitterSpeedRange=1u;
 static const uint EmitterLifetimeRange=2u;
+static const uint EmitterSimulationPaused=4u;
 static const uint ParticleSizeYMask=0x0000ffffu;
 static const uint ParticleTimeEventFired=0x00010000u;
 static const uint ParticleCollisionEventFired=0x00020000u;
@@ -20,7 +21,7 @@ struct EmitRequest
     float3 velocity; float lifetime;
     float4 color;
     float rotation; float angularSpeed; uint seed; uint count;
-    uint emitterId; float sizeY; uint2 pad;
+    uint emitterId; float sizeY; uint2 pad; float4 shapeRotation;
 };
 struct ParticleForceField
 {
@@ -39,7 +40,8 @@ struct GpuEmitterDefinition
     float3 force; float forcePad;
     float3 velocityOverLife; float velocityPad;
     float4 collisionPlane;
-    uint forceFieldCount; uint3 reserved2;
+    row_major float4x4 emitterTransform;
+    uint forceFieldCount; float3 reserved2;
     ParticleForceField forceFields[4];
     float sizeLut[64];
     float4 colorLut[64];
@@ -74,6 +76,7 @@ Texture2D<float> HiZ : register(t3);
 StructuredBuffer<uint> EmitterFilter : register(t4);
 StructuredBuffer<GpuEmitterDefinition> EmitterDefinitions : register(t5);
 Texture2D ParticleImage : register(t0);
+Texture2D<float> SceneDepth : register(t1);
 SamplerState LinearClamp : register(s0);
 
 uint Hash(uint x)
@@ -97,20 +100,25 @@ float3 RandomCone(float3 axis,float cone,uint seed)
     float sinTheta=sqrt(max(0,1-cosTheta*cosTheta)), angle=6.28318530718*Random01(seed^0x63d83595u);
     return normalize(axis*cosTheta+right*(sinTheta*cos(angle))+up*(sinTheta*sin(angle)));
 }
-float3 SampleShape(GpuEmitterDefinition def,uint seed)
+float3 RotateByQuaternion(float3 value,float4 q)
+{
+    return value+2*cross(q.xyz,cross(q.xyz,value)+q.w*value);
+}
+float3 SampleShape(GpuEmitterDefinition def,uint seed,float4 shapeRotation)
 {
     if(def.shape==1)
-        return float3(Random01(seed)*2-1,Random01(seed^0x68bc21ebu)*2-1,
-            Random01(seed^0x02e5be93u)*2-1)*def.shapeExtents;
+        return RotateByQuaternion(float3(Random01(seed)*2-1,Random01(seed^0x68bc21ebu)*2-1,
+            Random01(seed^0x02e5be93u)*2-1)*def.shapeExtents,shapeRotation);
     if(def.shape==2)
-        return RandomUnit(seed)*pow(Random01(seed^0x967a889bu),1.0/3.0)*def.shapeExtents;
+        return RotateByQuaternion(RandomUnit(seed)*pow(Random01(seed^0x967a889bu),1.0/3.0)*def.shapeExtents,shapeRotation);
     if(def.shape==3)
-        return RandomCone(float3(0,0,1),def.coneAngle,seed)*Random01(seed^0x7f4a7c15u)*def.shapeExtents;
+        return RotateByQuaternion(RandomCone(float3(0,0,1),def.coneAngle,seed)*
+            Random01(seed^0x7f4a7c15u)*def.shapeExtents,shapeRotation);
     if(def.shape==4)
     {
         float radius=sqrt(Random01(seed^0x94d049bbu))*def.shapeExtents.x;
         float angle=6.28318530718*Random01(seed^0x369dea0fu);
-        return float3(radius*cos(angle),radius*sin(angle),0);
+        return RotateByQuaternion(float3(radius*cos(angle),radius*sin(angle),0),shapeRotation);
     }
     return 0;
 }
@@ -170,7 +178,8 @@ bool SpawnChildren(uint emitterId,uint childCount,float3 position,float3 directi
         float speed=lerp(def.speedMin,def.speedMax,Random01(childSeed^0x165667b1u));
         float life=lerp(def.lifetimeMin,def.lifetimeMax,Random01(childSeed^0x85ebca6bu));
         GpuParticle child;
-        child.position=position+SampleShape(def,childSeed); child.size=sizeX;
+        float childSize=def.reserved2.z>0 ? lerp(def.reserved2.y,def.reserved2.z,Random01(childSeed^0xa511e9b3u)) : sizeX;
+        child.position=position+SampleShape(def,childSeed,float4(0,0,0,1)); child.size=childSize;
         child.velocity=RandomCone(direction,def.velocityDivergence,childSeed^0xd3a2646cu)*speed;
         child.rotation=0; child.age=0; child.lifetime=max(life,1e-4); child.angularSpeed=0;
         child.seed=childSeed;
@@ -218,6 +227,11 @@ float3 ForceFieldAcceleration(GpuEmitterDefinition def,float3 position)
     }
     return force;
 }
+float3 ParticleWorldPosition(GpuParticle particle,GpuEmitterDefinition def)
+{
+    if(def.space==1) return mul(float4(particle.position,1),def.emitterTransform).xyz;
+    return particle.position;
+}
 
 [numthreads(64,1,1)]
 void CS_Emit(uint3 id : SV_DispatchThreadID)
@@ -234,9 +248,10 @@ void CS_Emit(uint3 id : SV_DispatchThreadID)
         float lifetime=(def.flags&EmitterLifetimeRange)!=0
             ? lerp(def.lifetimeMin,def.lifetimeMax,Random01(seed^0x85ebca6bu)) : r.lifetime;
         GpuParticle p;
-        p.position=r.position+SampleShape(def,seed); p.size=r.size;
+        float particleSize=def.reserved2.z>0 ? lerp(def.reserved2.y,def.reserved2.z,Random01(seed^0xa511e9b3u)) : r.size;
+        p.position=r.position+SampleShape(def,seed,r.shapeRotation); p.size=particleSize;
         p.velocity=RandomCone(r.velocity,def.velocityDivergence,seed^0xd3a2646cu)*speed; p.rotation=r.rotation;
-        p.age=0; p.lifetime=max(lifetime,1e-4); p.angularSpeed=r.angularSpeed;
+        p.age=-DeltaTime; p.lifetime=max(lifetime,1e-4); p.angularSpeed=r.angularSpeed;
         p.seed=seed;
         p.colorRG=f32tof16(r.color.x)|(f32tof16(r.color.y)<<16);
         p.colorBA=f32tof16(r.color.z)|(f32tof16(r.color.w)<<16);
@@ -284,6 +299,7 @@ void CS_Update(uint3 id : SV_DispatchThreadID)
     uint slot=ActiveIn[id.x];
     GpuParticle p=Pool[slot];
     GpuEmitterDefinition def=EmitterDefinitions[p.emitterId];
+    if((def.flags&EmitterSimulationPaused)!=0) { AppendActive(slot); return; }
     float oldAge=p.age;
     p.age += DeltaTime;
     float oldLife=saturate(oldAge/max(p.lifetime,1e-5));
@@ -375,8 +391,10 @@ bool ParticleOccluded(GpuParticle p)
 {
     GpuEmitterDefinition def=EmitterDefinitions[p.emitterId];
     float sizeY=f16tof32(p.flags&ParticleSizeYMask);
-    float radius=max(p.size,sizeY)*max(def.maxSizeScale,0)*.70710678118+.02;
-    float3 lo=p.position-radius, hi=p.position+radius;
+    float meshScale=def.reserved2.x==1 ? .8660254 : .70710678;
+    float radius=max(p.size,sizeY)*max(def.maxSizeScale,0)*meshScale+.02;
+    float3 center=ParticleWorldPosition(p,def);
+    float3 lo=center-radius, hi=center+radius;
     float minU=1, minV=1, maxU=0, maxV=0, minZ=1, maxZ=0;
     float minX=1, minY=1, maxX=-1, maxY=-1;
     [unroll] for(int i=0;i<8;++i)
@@ -426,8 +444,10 @@ void CS_CullParticles(uint3 id : SV_DispatchThreadID)
     if(!selected) return;
     GpuEmitterDefinition def=EmitterDefinitions[emitterId];
     float sizeY=f16tof32(p.flags&ParticleSizeYMask);
-    float radius=max(p.size,sizeY)*max(def.maxSizeScale,0)*.70710678118+.02;
-    if(dot(float4(p.position,1),ClipPlane)+radius*length(ClipPlane.xyz)<0) return;
+    float meshScale=def.reserved2.x==1 ? .8660254 : .70710678;
+    float radius=max(p.size,sizeY)*max(def.maxSizeScale,0)*meshScale+.02;
+    float3 worldPosition=ParticleWorldPosition(p,def);
+    if(dot(float4(worldPosition,1),ClipPlane)+radius*length(ClipPlane.xyz)<0) return;
     if(ParticleOccluded(p)) return;
     uint visibleIndex; InterlockedAdd(Counts[3],1,visibleIndex);
     if(visibleIndex<Capacity) ActiveOut[visibleIndex]=slot;
@@ -436,13 +456,16 @@ void CS_CullParticles(uint3 id : SV_DispatchThreadID)
 [numthreads(1,1,1)]
 void CS_BuildViewDrawArgs(uint3 id : SV_DispatchThreadID)
 {
-    IndirectArgs.Store(0,6); IndirectArgs.Store(4,Counts[3]);
+    IndirectArgs.Store(0,SimPad0==36 ? 36 : 6); IndirectArgs.Store(4,Counts[3]);
     IndirectArgs.Store(8,0); IndirectArgs.Store(12,0);
 }
 
 struct Vertex {
     float4 position : SV_Position;
     float2 uv : TEXCOORD0;
+    float softFade : TEXCOORD1;
+    float3 normal : TEXCOORD2;
+    float meshOutput : TEXCOORD3;
     float4 color : COLOR0;
     float clip : SV_ClipDistance0;
     float cull : SV_CullDistance0;
@@ -450,6 +473,16 @@ struct Vertex {
 Vertex VSGpuParticle(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
 {
     const float2 corners[6]={float2(0,0),float2(1,0),float2(0,1),float2(0,1),float2(1,0),float2(1,1)};
+    const float3 cube[36]={
+        float3(-.5,-.5,-.5),float3(-.5,.5,-.5),float3(.5,.5,-.5),float3(-.5,-.5,-.5),float3(.5,.5,-.5),float3(.5,-.5,-.5),
+        float3(-.5,-.5,.5),float3(.5,.5,.5),float3(-.5,.5,.5),float3(-.5,-.5,.5),float3(.5,-.5,.5),float3(.5,.5,.5),
+        float3(-.5,-.5,-.5),float3(.5,-.5,.5),float3(-.5,-.5,.5),float3(-.5,-.5,-.5),float3(.5,-.5,-.5),float3(.5,-.5,.5),
+        float3(-.5,.5,-.5),float3(-.5,.5,.5),float3(.5,.5,.5),float3(-.5,.5,-.5),float3(.5,.5,.5),float3(.5,.5,-.5),
+        float3(-.5,-.5,-.5),float3(-.5,.5,.5),float3(-.5,-.5,.5),float3(-.5,-.5,-.5),float3(-.5,.5,-.5),float3(-.5,.5,.5),
+        float3(.5,-.5,-.5),float3(.5,-.5,.5),float3(.5,.5,.5),float3(.5,-.5,-.5),float3(.5,.5,.5),float3(.5,.5,-.5)
+    };
+    const float3 faceNormals[6]={float3(0,0,-1),float3(0,0,1),float3(0,-1,0),
+        float3(0,1,0),float3(-1,0,0),float3(1,0,0)};
     GpuParticle p=DrawPool[DrawActive[instanceId]];
     GpuEmitterDefinition def=EmitterDefinitions[p.emitterId];
     float life=saturate(p.age/max(p.lifetime,1e-5));
@@ -458,17 +491,55 @@ Vertex VSGpuParticle(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceI
     float sizeScale=lerp(def.sizeLut[lo],def.sizeLut[hi],f);
     float4 colorScale=lerp(def.colorLut[lo],def.colorLut[hi],f);
     float sizeY=f16tof32(p.flags&ParticleSizeYMask);
-    float2 corner=corners[vertexId]; float2 q=float2(corner.x-.5,.5-corner.y)*float2(p.size,sizeY)*sizeScale;
-    float s,c; sincos(p.rotation,s,c); q=float2(q.x*c-q.y*s,q.x*s+q.y*c);
-    float3 world=p.position+CameraRight*q.x+CameraUp*q.y;
-    float4 center=mul(float4(p.position,1),ViewProjection);
-    float radius=max(p.size,sizeY)*max(def.maxSizeScale,0)*.70710678118+.02;
-    float3 extent=abs(mul(float4(CameraRight*radius,0),ViewProjection).xyz)
-        +abs(mul(float4(CameraUp*radius,0),ViewProjection).xyz);
+    float3 centerPosition=ParticleWorldPosition(p,def);
+    float3 right=CameraRight,up=CameraUp;
+    if(def.reserved0==1)
+    {
+        float3 forward=normalize(cross(CameraRight,CameraUp));
+        float3 velocity=p.velocity;
+        if(def.space==1) velocity=mul(float4(velocity,0),def.emitterTransform).xyz;
+        up=velocity-forward*dot(velocity,forward);
+        if(dot(up,up)<1e-10) up=CameraUp; else up=normalize(up);
+        right=normalize(cross(up,forward));
+    }
+    else if(def.reserved0==2)
+    {
+        right=normalize(mul(float4(1,0,0,0),def.emitterTransform).xyz);
+        up=mul(float4(0,1,0,0),def.emitterTransform).xyz;
+        up=up-right*dot(up,right);
+        if(dot(up,up)<1e-10) up=CameraUp; else up=normalize(up);
+    }
+    float3 normal=normalize(cross(right,up));
+    bool meshOutput=def.reserved2.x==1;
+    float2 corner=corners[vertexId%6];
+    float3 world;
+    if(meshOutput)
+    {
+        float3 local=cube[vertexId]*float3(p.size,sizeY,p.size)*sizeScale;
+        float s,c; sincos(p.rotation,s,c);
+        local.xy=float2(local.x*c-local.y*s,local.x*s+local.y*c);
+        right=normalize(mul(float4(1,0,0,0),def.emitterTransform).xyz);
+        up=normalize(mul(float4(0,1,0,0),def.emitterTransform).xyz);
+        float3 forward=normalize(cross(right,up));
+        normal=normalize(right*faceNormals[vertexId/6].x+up*faceNormals[vertexId/6].y+forward*faceNormals[vertexId/6].z);
+        world=centerPosition+right*local.x+up*local.y+forward*local.z;
+    }
+    else
+    {
+        float2 q=float2(corner.x-.5,.5-corner.y)*float2(p.size,sizeY)*sizeScale;
+        float s,c; sincos(p.rotation,s,c); q=float2(q.x*c-q.y*s,q.x*s+q.y*c);
+        world=centerPosition+right*q.x+up*q.y;
+    }
+    float4 center=mul(float4(centerPosition,1),ViewProjection);
+    float radius=max(p.size,sizeY)*max(def.maxSizeScale,0)*(meshOutput ? .8660254 : .70710678)+.02;
+    float3 extent=abs(mul(float4(right*radius,0),ViewProjection).xyz)
+        +abs(mul(float4(up*radius,0),ViewProjection).xyz);
     bool outside=center.w<=0 || center.x+extent.x < -center.w || center.x-extent.x > center.w
         || center.y+extent.y < -center.w || center.y-extent.y > center.w
         || center.z+extent.z < 0 || center.z-extent.z > center.w;
     Vertex o; o.position=mul(float4(world,1),ViewProjection); o.uv=corner;
+    o.softFade=def.reserved1;
+    o.normal=normal; o.meshOutput=meshOutput ? 1 : 0;
     float4 color=float4(f16tof32(p.colorRG&0xffffu),f16tof32(p.colorRG>>16),
         f16tof32(p.colorBA&0xffffu),f16tof32(p.colorBA>>16));
     o.color=color*colorScale; o.clip=dot(float4(world,1),ClipPlane); o.cull=outside ? -1 : 1; return o;
@@ -476,5 +547,24 @@ Vertex VSGpuParticle(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceI
 float4 PSGpuParticle(Vertex input) : SV_Target
 {
     float4 texel=Textured ? ParticleImage.Sample(LinearClamp,input.uv) : float4(1,1,1,1);
-    return texel*input.color;
+    float fade=1;
+    if(input.softFade>1e-6)
+    {
+        float sceneDepth=SceneDepth.Load(int3(uint2(input.position.xy),0));
+        fade=saturate((sceneDepth-input.position.z)/input.softFade);
+    }
+    float lighting=input.meshOutput>0.5 ? .25+.75*saturate(dot(normalize(input.normal),normalize(float3(.4,.8,.2)))) : 1;
+    return texel*input.color*fade*lighting;
+}
+float4 PSGpuParticleReactive(Vertex input) : SV_Target
+{
+    float4 texel=Textured ? ParticleImage.Sample(LinearClamp,input.uv) : float4(1,1,1,1);
+    float fade=1;
+    if(input.softFade>1e-6)
+    {
+        float sceneDepth=SceneDepth.Load(int3(uint2(input.position.xy),0));
+        fade=saturate((sceneDepth-input.position.z)/input.softFade);
+    }
+    clip(texel.a*input.color.a*fade-.01);
+    return float4(0,0,0,-1);
 }

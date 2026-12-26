@@ -1,0 +1,174 @@
+{
+  "name": "Cloud",
+  "maxInstances": 1,
+  "sourceContract": "Contracts/Cloud.contract.json",
+  "sourceParameters": [
+    {
+      "name": "Vortex Initial Position",
+      "value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "path": "Vortex Initial Position",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Vortex Update Position",
+      "value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "path": "Vortex Update Position",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'"
+    },
+    {
+      "name": "New Gradient",
+      "value": {
+        "colorKeys": [
+          {
+            "color": {
+              "r": 1.0,
+              "g": 1.0,
+              "b": 1.0,
+              "a": 1.0
+            },
+            "time": 0.0
+          },
+          {
+            "color": {
+              "r": 0.5,
+              "g": 0.5,
+              "b": 0.5,
+              "a": 1.0
+            },
+            "time": 1.0
+          }
+        ],
+        "alphaKeys": [
+          {
+            "alpha": 0.0,
+            "time": 0.0
+          },
+          {
+            "alpha": 1.0,
+            "time": 0.10000763088464737
+          },
+          {
+            "alpha": 0.800000011920929,
+            "time": 0.800000011920929
+          },
+          {
+            "alpha": 0.0,
+            "time": 1.0
+          }
+        ],
+        "gradientMode": 0
+      },
+      "path": "New Gradient",
+      "sheetType": "m_Gradient",
+      "realType": "Gradient",
+      "rawValue": "'{\"colorKeys\":[{\"color\":{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0},\"time\":0.0},{\"color\":{\"r\":0.5,\"g\":0.5,\"b\":0.5,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":0.10000763088464737},{\"alpha\":0.800000011920929,\"time\":0.800000011920929},{\"alpha\":0.0,\"time\":1.0}],\"gradientMode\":0}'"
+    }
+  ],
+  "compatibilityNotes": [
+    "This content asset is a procedural particle approximation; VFX graph blocks, flipbook/3D textures, and ShaderGraph material behavior remain in the serialized contract."
+  ],
+  "emitters": [
+    {
+      "name": "Cloud",
+      "input": "Rate",
+      "durationSeconds": 1,
+      "loop": true,
+      "ratePerSecond": 23.1,
+      "maxParticles": 2048,
+      "seed": 1,
+      "lifetimeSeconds": {
+        "min": 0.5,
+        "max": 2
+      },
+      "speed": {
+        "min": 0,
+        "max": 1
+      },
+      "initialVelocity": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "startSize": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "startColor": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0,
+        "w": 1.0
+      },
+      "sizeOverLife": [
+        {
+          "time": 0,
+          "value": 1
+        },
+        {
+          "time": 1,
+          "value": 1
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0.0,
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 1.0,
+          "color": {
+            "x": 0.5,
+            "y": 0.5,
+            "z": 0.5,
+            "w": 1.0
+          }
+        }
+      ],
+      "alphaOverLife": [
+        {
+          "time": 0.0,
+          "alpha": 0.0
+        },
+        {
+          "time": 0.10000763088464737,
+          "alpha": 1.0
+        },
+        {
+          "time": 0.800000011920929,
+          "alpha": 0.800000011920929
+        },
+        {
+          "time": 1.0,
+          "alpha": 0.0
+        }
+      ],
+      "shape": "Box",
+      "shapeExtents": {
+        "x": 2,
+        "y": 1,
+        "z": 1.5
+      },
+      "texture": "Content/Vfx/Textures/WispySmoke01_8x8.png",
+      "blend": "Additive"
+    }
+  ],
+  "parameters": [],
+  "events": []
+}

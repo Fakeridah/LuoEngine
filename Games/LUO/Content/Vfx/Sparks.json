@@ -1,0 +1,494 @@
+{
+  "name": "Sparks",
+  "maxInstances": 1,
+  "sourceContract": "Contracts/Sparks.contract.json",
+  "sourceParameters": [
+    {
+      "name": "Emission",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": null,
+      "rawValue": ""
+    },
+    {
+      "name": "Spawn Rate",
+      "value": 10,
+      "path": "Spawn Rate",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "10"
+    },
+    {
+      "name": "Burst Count Min/Max",
+      "value": {
+        "x": 10.0,
+        "y": 320.0
+      },
+      "path": "Burst Count Min/Max",
+      "sheetType": "m_Vector2f",
+      "realType": "Vector2",
+      "rawValue": "'{\"x\":10.0,\"y\":320.0}'"
+    },
+    {
+      "name": "Loop Duration Min/Max",
+      "value": {
+        "x": 0.20000000298023224,
+        "y": 1.0
+      },
+      "path": "Loop Duration Min/Max",
+      "sheetType": "m_Vector2f",
+      "realType": "Vector2",
+      "rawValue": "'{\"x\":0.20000000298023225,\"y\":1.0}'"
+    },
+    {
+      "name": "Lifetime Min/Max",
+      "value": {
+        "x": 0.5,
+        "y": 2.0
+      },
+      "path": "Lifetime Min/Max",
+      "sheetType": "m_Vector2f",
+      "realType": "Vector2",
+      "rawValue": "'{\"x\":0.5,\"y\":2.0}'"
+    },
+    {
+      "name": "Initial Position",
+      "value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "path": "Initial Position",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Motion",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": null,
+      "rawValue": ""
+    },
+    {
+      "name": "Gravity Vector",
+      "value": {
+        "x": 0.0,
+        "y": -9.8100004196167,
+        "z": 0.0
+      },
+      "path": "Gravity Vector",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":-9.8100004196167,\"z\":0.0}'"
+    },
+    {
+      "name": "Initial Velocity 1",
+      "value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "path": "Initial Velocity 1",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Initial Velocity 2",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": "Vector",
+      "rawValue": ""
+    },
+    {
+      "name": "vector",
+      "value": {
+        "x": -10.0,
+        "y": 5.0,
+        "z": 0.0
+      },
+      "path": "Initial Velocity 2_vector",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":-10.0,\"y\":5.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Initial Velocity Divergence",
+      "value": 1.5,
+      "path": "Initial Velocity Divergence",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "1.5"
+    },
+    {
+      "name": "Turbulence Noise Position",
+      "value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "path": "Turbulence Noise Position",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Turbulence Intensity",
+      "value": 0.02,
+      "path": "Turbulence Intensity",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "0.02"
+    },
+    {
+      "name": "Drag",
+      "value": 0.1,
+      "path": "Drag",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "0.1"
+    },
+    {
+      "name": "Size and Weight",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": null,
+      "rawValue": ""
+    },
+    {
+      "name": "Size Min/Max",
+      "value": {
+        "x": 0.009999999776482582,
+        "y": 0.03999999910593033
+      },
+      "path": "Size Min/Max",
+      "sheetType": "m_Vector2f",
+      "realType": "Vector2",
+      "rawValue": "'{\"x\":0.009999999776482582,\"y\":0.03999999910593033}'"
+    },
+    {
+      "name": "Density",
+      "value": 1,
+      "path": "Density",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "1"
+    },
+    {
+      "name": "Rendering",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": null,
+      "rawValue": ""
+    },
+    {
+      "name": "Sparkle Width",
+      "value": 0.2,
+      "path": "Sparkle Width",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "0.2"
+    },
+    {
+      "name": "Sparkle Texture",
+      "value": {
+        "obj": {
+          "fileID": 2800000,
+          "guid": "49cb5aa34272b034d8b754c65d9cdbfa",
+          "type": 3
+        }
+      },
+      "path": "Sparkle Texture",
+      "sheetType": "m_NamedObject",
+      "realType": "Texture2D",
+      "rawValue": "'{\"obj\":{\"fileID\":2800000,\"guid\":\"49cb5aa34272b034d8b754c65d9cdbfa\",\"type\":3}}'"
+    },
+    {
+      "name": "Sparkle Fire Gradient",
+      "value": {
+        "colorKeys": [
+          {
+            "color": {
+              "r": 0.0,
+              "g": 0.0,
+              "b": 0.0,
+              "a": 1.0
+            },
+            "time": 0.0
+          },
+          {
+            "color": {
+              "r": 0.5225216150283813,
+              "g": 0.01960664987564087,
+              "b": 0.0,
+              "a": 1.0
+            },
+            "time": 0.3000076413154602
+          },
+          {
+            "color": {
+              "r": 1.6338118314743042,
+              "g": 0.27383846044540405,
+              "b": 0.013411746360361576,
+              "a": 1.0
+            },
+            "time": 0.5000076293945312
+          },
+          {
+            "color": {
+              "r": 15.738004684448242,
+              "g": 3.4098763465881348,
+              "b": 0.22635668516159058,
+              "a": 1.0
+            },
+            "time": 0.7000076174736023
+          },
+          {
+            "color": {
+              "r": 97.00584411621094,
+              "g": 39.526893615722656,
+              "b": 7.048003196716309,
+              "a": 1.0
+            },
+            "time": 0.9002517461776733
+          },
+          {
+            "color": {
+              "r": 1087.58837890625,
+              "g": 458.6575622558594,
+              "b": 34.891780853271484,
+              "a": 1.0
+            },
+            "time": 1.0
+          }
+        ],
+        "alphaKeys": [
+          {
+            "alpha": 0.0,
+            "time": 0.0
+          },
+          {
+            "alpha": 1.0,
+            "time": 1.0
+          }
+        ],
+        "gradientMode": 0
+      },
+      "path": "Sparkle Fire Gradient",
+      "sheetType": "m_Gradient",
+      "realType": "Gradient",
+      "rawValue": "'{\"colorKeys\":[{\"color\":{\"r\":0.0,\"g\":0.0,\"b\":0.0,\"a\":1.0},\"time\":0.0},{\"color\":{\"r\":0.5225216150283814,\"g\":0.01960664987564087,\"b\":0.0,\"a\":1.0},\"time\":0.3000076413154602},{\"color\":{\"r\":1.6338118314743043,\"g\":0.27383846044540408,\"b\":0.013411746360361576,\"a\":1.0},\"time\":0.5000076293945313},{\"color\":{\"r\":15.738004684448243,\"g\":3.4098763465881349,\"b\":0.22635668516159059,\"a\":1.0},\"time\":0.7000076174736023},{\"color\":{\"r\":97.00584411621094,\"g\":39.526893615722659,\"b\":7.048003196716309,\"a\":1.0},\"time\":0.9002517461776733},{\"color\":{\"r\":1087.58837890625,\"g\":458.6575622558594,\"b\":34.891780853271487,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":1.0}],\"gradientMode\":0}'"
+    },
+    {
+      "name": "Color Over Life",
+      "value": {
+        "colorKeys": [
+          {
+            "color": {
+              "r": 21.11212730407715,
+              "g": 21.11212730407715,
+              "b": 21.11212730407715,
+              "a": 1.0
+            },
+            "time": 0.1726405769586563
+          },
+          {
+            "color": {
+              "r": 1.0,
+              "g": 1.0,
+              "b": 1.0,
+              "a": 1.0
+            },
+            "time": 0.4092012047767639
+          },
+          {
+            "color": {
+              "r": 1.0,
+              "g": 0.0,
+              "b": 0.0,
+              "a": 1.0
+            },
+            "time": 1.0
+          }
+        ],
+        "alphaKeys": [
+          {
+            "alpha": 0.0,
+            "time": 0.0
+          },
+          {
+            "alpha": 1.0,
+            "time": 0.09117265790700912
+          },
+          {
+            "alpha": 0.9577465057373047,
+            "time": 0.7764706015586853
+          },
+          {
+            "alpha": 0.0,
+            "time": 1.0
+          }
+        ],
+        "gradientMode": 0
+      },
+      "path": "Color Over Life",
+      "sheetType": "m_Gradient",
+      "realType": "Gradient",
+      "rawValue": "'{\"colorKeys\":[{\"color\":{\"r\":21.11212730407715,\"g\":21.11212730407715,\"b\":21.11212730407715,\"a\":1.0},\"time\":0.1726405769586563},{\"color\":{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0},\"time\":0.4092012047767639},{\"color\":{\"r\":1.0,\"g\":0.0,\"b\":0.0,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":0.09117265790700913},{\"alpha\":0.9577465057373047,\"time\":0.7764706015586853},{\"alpha\":0.0,\"time\":1.0}],\"gradientMode\":0}'"
+    }
+  ],
+  "compatibilityNotes": [
+    "Unity Fire and Color Over Life gradients are both retained in sourceParameters; the runtime maps the HDR Fire Gradient to the single GPU particle color LUT.",
+    "Unity Sparkle Texture GUID has no matching .meta under Assets; desktop uses the existing Sparkle.png fallback."
+  ],
+  "emitters": [
+    {
+      "name": "Sparks",
+      "input": "Rate",
+      "durationSeconds": 1.0,
+      "loop": true,
+      "ratePerSecond": 10.0,
+      "maxParticles": 4096,
+      "seed": 1,
+      "lifetimeSeconds": {
+        "min": 0.5,
+        "max": 2.0
+      },
+      "speed": {
+        "min": 0,
+        "max": 1
+      },
+      "initialVelocity": {
+        "x": -10.0,
+        "y": 5.0,
+        "z": 0.0
+      },
+      "startSize": {
+        "x": 0.009999999776482582,
+        "y": 0.009999999776482582
+      },
+      "startColor": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0,
+        "w": 1.0
+      },
+      "sizeOverLife": [
+        {
+          "time": 0,
+          "value": 1
+        },
+        {
+          "time": 1,
+          "value": 1
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0.0,
+          "color": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 0.3000076413154602,
+          "color": {
+            "x": 0.5225216150283813,
+            "y": 0.01960664987564087,
+            "z": 0.0,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 0.5000076293945312,
+          "color": {
+            "x": 1.6338118314743042,
+            "y": 0.27383846044540405,
+            "z": 0.013411746360361576,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 0.7000076174736023,
+          "color": {
+            "x": 15.738004684448242,
+            "y": 3.4098763465881348,
+            "z": 0.22635668516159058,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 0.9002517461776733,
+          "color": {
+            "x": 97.00584411621094,
+            "y": 39.526893615722656,
+            "z": 7.048003196716309,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 1.0,
+          "color": {
+            "x": 1087.58837890625,
+            "y": 458.6575622558594,
+            "z": 34.891780853271484,
+            "w": 1.0
+          }
+        }
+      ],
+      "alphaOverLife": [
+        {
+          "time": 0.0,
+          "alpha": 0.0
+        },
+        {
+          "time": 1.0,
+          "alpha": 1.0
+        }
+      ],
+      "shape": "Sphere",
+      "shapeExtents": {
+        "x": 0.04,
+        "y": 0.04,
+        "z": 0.04
+      },
+      "texture": "Content/Vfx/Sparkle.png",
+      "blend": "Additive",
+      "durationRangeSeconds": {
+        "min": 0.20000000298023224,
+        "max": 1.0
+      },
+      "startSizeRange": {
+        "min": 0.009999999776482582,
+        "max": 0.03999999910593033
+      },
+      "bursts": [
+        {
+          "timeSeconds": 0,
+          "count": 0,
+          "minCount": 10,
+          "maxCount": 320
+        }
+      ],
+      "gravity": {
+        "x": 0.0,
+        "y": -9.8100004196167,
+        "z": 0.0
+      },
+      "velocityDivergenceRadians": 1.5,
+      "drag": 0.1,
+      "turbulenceIntensity": 0.02
+    }
+  ],
+  "parameters": [],
+  "events": []
+}

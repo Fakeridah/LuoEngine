@@ -5,6 +5,8 @@ namespace Luo.Engine;
 public enum SceneParticleBlend { Alpha=0, Additive=1 }
 public enum SceneParticleSpace { World=0, Local=1 }
 public enum SceneParticleShape { Point=0, Box=1, Sphere=2, Cone=3, Circle=4 }
+public enum SceneParticleAlignment { Camera=0, Velocity=1, Fixed=2 }
+public enum SceneParticleOutput { Billboard=0, Mesh=1 }
 public enum SceneParticleSubEmitterTrigger { None=0, Death=1, Collision=2, NormalizedTime=3 }
 public enum SceneParticleForceType { Directional=0, Attract=1, Repel=2, Vortex=3 }
 public readonly record struct SceneParticleForceField(SceneParticleForceType Type,Vector3 Position,
@@ -19,7 +21,7 @@ public readonly record struct ParticleRange(float Min, float Max)
     internal float Sample(Random random) => Min+(Max-Min)*random.NextSingle();
     internal bool Valid => float.IsFinite(Min) && float.IsFinite(Max) && Min<=Max;
 }
-public readonly record struct ParticleBurst(float TimeSeconds, int Count);
+public readonly record struct ParticleBurst(float TimeSeconds, int Count,int MinCount=0,int MaxCount=0);
 public readonly record struct ParticleCurveKey(float Time, float Value);
 
 // Piecewise-linear values in normalized particle lifetime.
@@ -60,7 +62,7 @@ public sealed class ParticleGradient
 {
     private readonly ParticleColorKey[] colorKeys;
     private readonly ParticleAlphaKey[] alphaKeys;
-    public static ParticleGradient White => new(new(0,Vector4.One),new(1,Vector4.One));
+    public static ParticleGradient White => new(new ParticleColorKey[] { new(0,Vector4.One),new(1,Vector4.One) });
     internal static bool ValidColor(Vector4 c) => float.IsFinite(c.X) && float.IsFinite(c.Y) &&
         float.IsFinite(c.Z) && float.IsFinite(c.W) && c.X>=0 && c.Y>=0 && c.Z>=0 && c.W>=0 && c.W<=1;
     public ParticleGradient(params ParticleColorKey[] keys)
@@ -137,10 +139,15 @@ public sealed record SceneParticleEmitterSettings
     public int Seed { get; init; }=1;
     public ParticleRange LifetimeSeconds { get; init; }=new(1,1);
     public ParticleRange Speed { get; init; }=new(1,1);
+    public Vector3 InitialVelocity { get; init; }=Vector3.UnitZ;
+    public bool UseSpeedRange { get; init; }=true;
+    public bool UseLifetimeRange { get; init; }=true;
+    public bool SimulationPaused { get; init; }
     public float VelocityDivergenceRadians { get; init; }
     public ParticleRange RotationRadians { get; init; }=new(0,0);
     public ParticleRange AngularSpeedRadians { get; init; }=new(0,0);
     public Vector2 StartSize { get; init; }=Vector2.One;
+    public ParticleRange StartSizeRange { get; init; }=new(0,0);
     public Vector4 StartColor { get; init; }=Vector4.One;
     public ParticleCurve SizeOverLife { get; init; }=ParticleCurve.Constant(1);
     public ParticleGradient ColorOverLife { get; init; }=ParticleGradient.White;
@@ -157,10 +164,14 @@ public sealed record SceneParticleEmitterSettings
     public float SubEmitterTime { get; init; }=1;
     public Vector4 CollisionPlane { get; init; }
     public float CollisionBounce { get; init; }=1;
+    public Matrix4x4 EmitterTransform { get; init; }=Matrix4x4.Identity;
     public SceneParticleSpace Space { get; init; }=SceneParticleSpace.World;
     public SceneParticleShape Shape { get; init; }=SceneParticleShape.Point;
     public Vector3 ShapeExtents { get; init; }=Vector3.One;
     public float ConeAngleRadians { get; init; }
+    public SceneParticleAlignment Alignment { get; init; }=SceneParticleAlignment.Camera;
+    public SceneParticleOutput Output { get; init; }=SceneParticleOutput.Billboard;
+    public float SoftParticleFadeDistance { get; init; }
     public string? Texture { get; init; }
     public SceneParticleBlend Blend { get; init; }
     public int AtlasColumns { get; init; }=1;
@@ -204,10 +215,12 @@ public sealed class SceneParticleEmitter
            !float.IsFinite(settings.RatePerSecond) || settings.RatePerSecond<0 || settings.RatePerSecond>100000 ||
            settings.MaxParticles<1 || settings.MaxParticles>262144 ||
            !settings.LifetimeSeconds.Valid || settings.LifetimeSeconds.Min<=0 ||
-           !settings.Speed.Valid || !float.IsFinite(settings.VelocityDivergenceRadians) ||
+           !settings.Speed.Valid || !Finite(settings.InitialVelocity) || !float.IsFinite(settings.VelocityDivergenceRadians) ||
            settings.VelocityDivergenceRadians<0 || settings.VelocityDivergenceRadians>MathF.PI ||
            !settings.RotationRadians.Valid || !settings.AngularSpeedRadians.Valid ||
            !Finite(settings.StartSize) || settings.StartSize.X<=0 || settings.StartSize.Y<=0 ||
+           !settings.StartSizeRange.Valid ||
+           ((settings.StartSizeRange.Min!=0 || settings.StartSizeRange.Max!=0) && settings.StartSizeRange.Min<=0) ||
            !ParticleGradient.ValidColor(settings.StartColor) || !Finite(settings.Gravity) || !Finite(settings.Force) ||
            !Finite(settings.VelocityOverLife) || !float.IsFinite(settings.Drag) || settings.Drag<0 ||
            settings.ForceFields is null || settings.ForceFields.Count>4 ||
@@ -224,8 +237,12 @@ public sealed class SceneParticleEmitter
            !float.IsFinite(settings.SubEmitterTime) || settings.SubEmitterTime<0 || settings.SubEmitterTime>1 ||
            !Finite(settings.CollisionPlane) || !float.IsFinite(settings.CollisionBounce) ||
            settings.CollisionBounce<0 || settings.CollisionBounce>1 ||
+           !FiniteMatrix(settings.EmitterTransform) ||
            !Finite(settings.ShapeExtents) || settings.ShapeExtents.X<0 || settings.ShapeExtents.Y<0 || settings.ShapeExtents.Z<0 ||
            !float.IsFinite(settings.ConeAngleRadians) || settings.ConeAngleRadians<0 || settings.ConeAngleRadians>MathF.PI ||
+           !Enum.IsDefined(settings.Alignment) || !Enum.IsDefined(settings.Output) ||
+           !float.IsFinite(settings.SoftParticleFadeDistance) ||
+           settings.SoftParticleFadeDistance<0 ||
            !Enum.IsDefined(settings.Space) || !Enum.IsDefined(settings.Shape) || !Enum.IsDefined(settings.Blend) ||
            settings.AtlasColumns<1 || settings.AtlasRows<1 || (long)settings.AtlasColumns*settings.AtlasRows>65536 ||
            settings.SizeOverLife is null || settings.ColorOverLife is null || settings.Bursts is null)
@@ -233,7 +250,10 @@ public sealed class SceneParticleEmitter
         this.settings=settings;
         bursts=settings.Bursts.OrderBy(b=>b.TimeSeconds).ToArray();
         foreach(var b in bursts)
-            if(!float.IsFinite(b.TimeSeconds) || b.TimeSeconds<0 || b.TimeSeconds>=settings.DurationSeconds || b.Count<0)
+            if(!float.IsFinite(b.TimeSeconds) || b.TimeSeconds<0 || b.TimeSeconds>=settings.DurationSeconds ||
+               b.Count<0 || b.MinCount<0 || b.MaxCount<0 ||
+               (b.MaxCount==0 && (b.MinCount!=0 || b.Count<0)) ||
+               (b.MaxCount>0 && (b.Count!=0 || b.MinCount>b.MaxCount || b.MaxCount>262144)))
                 throw new ArgumentException("Invalid particle burst.",nameof(settings));
         random=new(settings.Seed);
         Restart();
@@ -294,7 +314,9 @@ public sealed class SceneParticleEmitter
                 // Bursts precede rate emissions at the same instant.
                 if(burst<=next+1e-9)
                 {
-                    Spawn(bursts[burstIndex].Count,Pose(next));
+                    var burstDef=bursts[burstIndex];
+                    int count=burstDef.MaxCount>0 ? random.Next(burstDef.MinCount,burstDef.MaxCount+1) : burstDef.Count;
+                    Spawn(count,Pose(next));
                     if(++burstIndex==bursts.Length) { burstIndex=0; cycle++; }
                 }
                 if(rate<=next+1e-9) { Spawn(1,Pose(next)); rateIndex++; }

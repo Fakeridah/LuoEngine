@@ -1,0 +1,113 @@
+{
+  "name": "Portal",
+  "maxInstances": 1,
+  "sourceContract": "Contracts/Portal.contract.json",
+  "sourceParameters": [
+    {
+      "name": "Alpha Scale",
+      "value": 1,
+      "path": "Alpha Scale",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "1"
+    },
+    {
+      "name": "Displacement Angle",
+      "value": -10,
+      "path": "Displacement Angle",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "-10"
+    },
+    {
+      "name": "Displacement Thickness",
+      "value": 0.7,
+      "path": "Displacement Thickness",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "0.7"
+    }
+  ],
+  "compatibilityNotes": [
+    "Unity StaticMeshOutput and the built-in sphere are approximated by the current procedural cube particle output.",
+    "PortalDistortion.shadergraph is not ported; Perlin.png is copied into Content/Vfx/Textures but is not sampled by the current particle shader."
+  ],
+  "emitters": [
+    {
+      "name": "PortalMesh",
+      "input": "Rate",
+      "durationSeconds": 3600,
+      "loop": false,
+      "ratePerSecond": 0,
+      "maxParticles": 1,
+      "seed": 1,
+      "lifetimeSeconds": {
+        "min": 3600,
+        "max": 3600
+      },
+      "speed": {
+        "min": 0,
+        "max": 1
+      },
+      "initialVelocity": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "startSize": {
+        "x": 2,
+        "y": 2
+      },
+      "startColor": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0,
+        "w": 1.0
+      },
+      "sizeOverLife": [
+        {
+          "time": 0,
+          "value": 1
+        },
+        {
+          "time": 1,
+          "value": 1
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0.0,
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
+          }
+        }
+      ],
+      "alphaOverLife": [
+        {
+          "time": 0.0,
+          "alpha": 1.0
+        }
+      ],
+      "shape": "Point",
+      "shapeExtents": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "texture": null,
+      "blend": "Alpha",
+      "output": "Mesh",
+      "bursts": [
+        {
+          "timeSeconds": 0,
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "parameters": [],
+  "events": []
+}

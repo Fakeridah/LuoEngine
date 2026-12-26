@@ -1,0 +1,763 @@
+{
+  "format": "luo.unity-vfx-contract.v1",
+  "name": "Portal",
+  "source": "Assets/Ridah/RidahWeapons/Magnet/UnityMagnets-master/Assets/Models/Materials/Portal.vfx",
+  "sourceSha256": "0a17d7556d7e8f7ab6300c12aabf0d6282ecabce6719a0b79758d643ebf933ef",
+  "graphVersion": 12,
+  "parameters": [
+    {
+      "name": "Alpha Scale",
+      "value": 1,
+      "path": "Alpha Scale",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "1"
+    },
+    {
+      "name": "Displacement Angle",
+      "value": -10,
+      "path": "Displacement Angle",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "-10"
+    },
+    {
+      "name": "Displacement Thickness",
+      "value": 0.7,
+      "path": "Displacement Thickness",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "0.7"
+    }
+  ],
+  "nodes": [
+    {
+      "typeId": 114,
+      "fileId": 114017810784758946,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114062795729438934,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114096231073160244,
+      "name": "VFXSlotFloat3",
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "position",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114097848947494370,
+      "name": "VFXSlotMesh",
+      "scriptGuid": "b47b8679b468b7347a00cdd50589bc9f",
+      "label": null,
+      "ownerFileId": 114149085094691040,
+      "property": "mesh",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "'{\"obj\":{\"fileID\":10210,\"guid\":\"0000000000000000e000000000000000\",\"type\":0}}'",
+          "value": {
+            "obj": {
+              "fileID": 10210,
+              "guid": "0000000000000000e000000000000000",
+              "type": 0
+            }
+          }
+        }
+      ],
+      "ownerName": "VFXStaticMeshOutput",
+      "ownerScriptGuid": "5c71b248ba46954449b47392dc6c3bf9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 114108597141234454,
+      "name": "VFXSlotFloat3",
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "scale",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114122358851417100,
+      "name": "VFXSlotUint",
+      "scriptGuid": "c52d920e7fff73b498050a6b3c4404ca",
+      "label": null,
+      "ownerFileId": 114149085094691040,
+      "property": "subMeshMask",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "4294967295",
+          "value": 4294967295
+        }
+      ],
+      "ownerName": "VFXStaticMeshOutput",
+      "ownerScriptGuid": "5c71b248ba46954449b47392dc6c3bf9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 114149085094691040,
+      "name": "VFXStaticMeshOutput",
+      "scriptGuid": "5c71b248ba46954449b47392dc6c3bf9",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114215611004802084,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114245753694256926,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114253091589068642,
+      "name": "VFXDataMesh",
+      "scriptGuid": "f44f205d2606d1a4a91cfa6aa5ca9d87",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114329617554078904,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114345356556498700,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114376134470219304,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114747745102696596,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": "VFXParameter",
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 114531060939981422,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114578271313538768,
+      "name": "VFXParameter",
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114618908547440236,
+      "name": "VFXUI",
+      "scriptGuid": "d01270efd3285ea4a9d6c555cb0a8027",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114643743537721390,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114578271313538768,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0.7",
+          "value": 0.7
+        }
+      ],
+      "ownerName": "VFXParameter",
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 114695398976381034,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114736342108112004,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114747745102696596,
+      "name": "VFXParameter",
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 30,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 35,
+          "raw": "1",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114774958703785540,
+      "name": "Portal",
+      "scriptGuid": "7d4c867f6b72b714dbb5fd1780afe208",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 35,
+          "raw": "1",
+          "value": 1
+        },
+        {
+          "line": 49,
+          "raw": "-10",
+          "value": -10
+        },
+        {
+          "line": 63,
+          "raw": "0.7",
+          "value": 0.7
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114820185750680612,
+      "name": "VFXSlotFloat3",
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "angles",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114837029164660822,
+      "name": "VFXSlotTransform",
+      "scriptGuid": "3e3f628d80ffceb489beac74258f9cf7",
+      "label": null,
+      "ownerFileId": 114149085094691040,
+      "property": "transform",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"position\":{\"x\":0.0,\"y\":8.292983055114746,\"z\":0.0},\"angles\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"scale\":{\"x\":2.0,\"y\":2.0,\"z\":2.0}}'",
+          "value": {
+            "position": {
+              "x": 0.0,
+              "y": 8.292983055114746,
+              "z": 0.0
+            },
+            "angles": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "scale": {
+              "x": 2.0,
+              "y": 2.0,
+              "z": 2.0
+            }
+          }
+        }
+      ],
+      "ownerName": "VFXStaticMeshOutput",
+      "ownerScriptGuid": "5c71b248ba46954449b47392dc6c3bf9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 114862780783086956,
+      "name": "VFXParameter",
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114880070314577546,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114862780783086956,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "-10",
+          "value": -10
+        }
+      ],
+      "ownerName": "VFXParameter",
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 2058629511,
+      "fileId": 8926484042661614527,
+      "name": "Portal",
+      "scriptGuid": null,
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615436,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114149085094691040,
+      "property": "_Radius",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": "VFXStaticMeshOutput",
+      "ownerScriptGuid": "5c71b248ba46954449b47392dc6c3bf9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615437,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114149085094691040,
+      "property": "_Thickness",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0",
+          "value": 0
+        }
+      ],
+      "ownerName": "VFXStaticMeshOutput",
+      "ownerScriptGuid": "5c71b248ba46954449b47392dc6c3bf9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615438,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114149085094691040,
+      "property": "_DisplacementAngle",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0",
+          "value": 0
+        }
+      ],
+      "ownerName": "VFXStaticMeshOutput",
+      "ownerScriptGuid": "5c71b248ba46954449b47392dc6c3bf9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615439,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114149085094691040,
+      "property": "_Intensity",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0",
+          "value": 0
+        }
+      ],
+      "ownerName": "VFXStaticMeshOutput",
+      "ownerScriptGuid": "5c71b248ba46954449b47392dc6c3bf9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615440,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114149085094691040,
+      "property": "_NoiseIntensity",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": "VFXStaticMeshOutput",
+      "ownerScriptGuid": "5c71b248ba46954449b47392dc6c3bf9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615442,
+      "name": "VFXSlotTexture2D",
+      "scriptGuid": "70a331b1d86cc8d4aa106ccbe0da5852",
+      "label": null,
+      "ownerFileId": 114149085094691040,
+      "property": "_NoiseTexture",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "'{\"obj\":{\"fileID\":2800000,\"guid\":\"fae7ef5791b387447bfdad90496e62d3\",\"type\":3}}'",
+          "value": {
+            "obj": {
+              "fileID": 2800000,
+              "guid": "fae7ef5791b387447bfdad90496e62d3",
+              "type": 3
+            }
+          }
+        }
+      ],
+      "ownerName": "VFXStaticMeshOutput",
+      "ownerScriptGuid": "5c71b248ba46954449b47392dc6c3bf9"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615549,
+      "name": null,
+      "scriptGuid": "a72fbb93ebe17974e90a144ef2ec8ceb",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615550,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661615549,
+      "property": "Total Time",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0",
+          "value": 0
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a72fbb93ebe17974e90a144ef2ec8ceb"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661615551,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114149085094691040,
+      "property": "NoiseTime",
+      "serializedValues": [
+        {
+          "line": 26,
+          "raw": "0",
+          "value": 0
+        }
+      ],
+      "ownerName": "VFXStaticMeshOutput",
+      "ownerScriptGuid": "5c71b248ba46954449b47392dc6c3bf9"
+    }
+  ],
+  "assetReferences": [
+    {
+      "fileId": 11500000,
+      "guid": "f780aa281814f9842a7c076d436932e7",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "ac39bd03fca81b849929b9c966f1836a",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "b47b8679b468b7347a00cdd50589bc9f",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "c52d920e7fff73b498050a6b3c4404ca",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "5c71b248ba46954449b47392dc6c3bf9",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "f44f205d2606d1a4a91cfa6aa5ca9d87",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": -6465566751694194690,
+      "guid": "3197db7418452e64083c6fab1aaeadad",
+      "type": 3,
+      "path": "Assets/Ridah/RidahWeapons/Magnet/UnityMagnets-master/Assets/Models/Materials/PortalDistortion.shadergraph"
+    },
+    {
+      "fileId": 11500000,
+      "guid": "330e0fca1717dde4aaa144f48232aa64",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "d01270efd3285ea4a9d6c555cb0a8027",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "7d4c867f6b72b714dbb5fd1780afe208",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "3e3f628d80ffceb489beac74258f9cf7",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "70a331b1d86cc8d4aa106ccbe0da5852",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "a72fbb93ebe17974e90a144ef2ec8ceb",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": null,
+      "guid": "0000000000000000e000000000000000",
+      "type": null,
+      "path": null
+    },
+    {
+      "fileId": null,
+      "guid": "fae7ef5791b387447bfdad90496e62d3",
+      "type": null,
+      "path": "Assets/Ridah/RidahWeapons/Effects/Pointer/Textures/perlin.png",
+      "runtimePath": "Content/Vfx/Textures/perlin.png"
+    }
+  ],
+  "assetGuids": [
+    "0000000000000000e000000000000000",
+    "3197db7418452e64083c6fab1aaeadad",
+    "330e0fca1717dde4aaa144f48232aa64",
+    "3e3f628d80ffceb489beac74258f9cf7",
+    "5c71b248ba46954449b47392dc6c3bf9",
+    "70a331b1d86cc8d4aa106ccbe0da5852",
+    "7d4c867f6b72b714dbb5fd1780afe208",
+    "a72fbb93ebe17974e90a144ef2ec8ceb",
+    "ac39bd03fca81b849929b9c966f1836a",
+    "b47b8679b468b7347a00cdd50589bc9f",
+    "c52d920e7fff73b498050a6b3c4404ca",
+    "d01270efd3285ea4a9d6c555cb0a8027",
+    "f44f205d2606d1a4a91cfa6aa5ca9d87",
+    "f780aa281814f9842a7c076d436932e7",
+    "fae7ef5791b387447bfdad90496e62d3"
+  ],
+  "features": {
+    "softParticles": false,
+    "hasTrailTerms": false,
+    "hasMeshOutput": true,
+    "hasTextureReferences": true,
+    "hasShaderGraphReferences": false
+  }
+}

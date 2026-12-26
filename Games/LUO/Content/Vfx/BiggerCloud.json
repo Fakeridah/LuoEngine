@@ -1,0 +1,100 @@
+{
+  "name": "BiggerCloud",
+  "maxInstances": 1,
+  "sourceContract": "Contracts/BiggerCloud.contract.json",
+  "sourceParameters": [
+    {
+      "name": "Cloud Colors",
+      "value": {
+        "r": 0.33018869161605835,
+        "g": 0.33018869161605835,
+        "b": 0.33018869161605835,
+        "a": 1.0
+      },
+      "path": "Cloud Colors",
+      "sheetType": "m_Vector4f",
+      "realType": "Color",
+      "rawValue": "'{\"r\":0.33018869161605837,\"g\":0.33018869161605837,\"b\":0.33018869161605837,\"a\":1.0}'"
+    }
+  ],
+  "compatibilityNotes": [
+    "This content asset is a procedural particle approximation; VFX graph blocks, flipbook/3D textures, and ShaderGraph material behavior remain in the serialized contract."
+  ],
+  "emitters": [
+    {
+      "name": "Cloud",
+      "input": "Rate",
+      "durationSeconds": 1,
+      "loop": true,
+      "ratePerSecond": 0,
+      "maxParticles": 1024,
+      "seed": 1,
+      "lifetimeSeconds": {
+        "min": 4,
+        "max": 12
+      },
+      "speed": {
+        "min": 0,
+        "max": 1
+      },
+      "initialVelocity": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "startSize": {
+        "x": 0.1,
+        "y": 0.1
+      },
+      "startColor": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0,
+        "w": 1.0
+      },
+      "sizeOverLife": [
+        {
+          "time": 0,
+          "value": 1
+        },
+        {
+          "time": 1,
+          "value": 1
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0.0,
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
+          }
+        }
+      ],
+      "alphaOverLife": [
+        {
+          "time": 0.0,
+          "alpha": 1.0
+        }
+      ],
+      "shape": "Sphere",
+      "shapeExtents": {
+        "x": 12,
+        "y": 3,
+        "z": 12
+      },
+      "texture": "Content/Vfx/Textures/WispySmoke03b_8x8.png",
+      "blend": "Additive",
+      "bursts": [
+        {
+          "timeSeconds": 0,
+          "count": 128
+        }
+      ]
+    }
+  ],
+  "parameters": [],
+  "events": []
+}

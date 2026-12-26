@@ -1,0 +1,267 @@
+{
+  "name": "PointerDance",
+  "maxInstances": 1,
+  "sourceContract": "Contracts/PointerDance.contract.json",
+  "sourceParameters": [
+    {
+      "name": "InitialDelay",
+      "value": 0,
+      "path": "InitialDelay",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "0"
+    },
+    {
+      "name": "RotationAngle",
+      "value": 0.25,
+      "path": "RotationAngle",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "0.25"
+    },
+    {
+      "name": "StartVelocity",
+      "value": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "path": "StartVelocity",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":1.0,\"z\":0.0}'"
+    },
+    {
+      "name": "HeadGradient",
+      "value": {
+        "colorKeys": [
+          {
+            "color": {
+              "r": 8054.17431640625,
+              "g": 37493.62109375,
+              "b": 49077.234375,
+              "a": 1.0
+            },
+            "time": 0.0
+          },
+          {
+            "color": {
+              "r": 0.10901953279972076,
+              "g": 15.297372817993164,
+              "b": 24.590002059936523,
+              "a": 1.0
+            },
+            "time": 0.2235294133424759
+          },
+          {
+            "color": {
+              "r": 0.003922775387763977,
+              "g": 0.9998636245727539,
+              "b": 1.8488235473632812,
+              "a": 1.0
+            },
+            "time": 1.0
+          }
+        ],
+        "alphaKeys": [
+          {
+            "alpha": 1.0,
+            "time": 0.0
+          },
+          {
+            "alpha": 0.9577465057373047,
+            "time": 0.7764706015586853
+          },
+          {
+            "alpha": 0.0,
+            "time": 1.0
+          }
+        ],
+        "gradientMode": 0
+      },
+      "path": "HeadGradient",
+      "sheetType": "m_Gradient",
+      "realType": "Gradient",
+      "rawValue": "'{\"colorKeys\":[{\"color\":{\"r\":8054.17431640625,\"g\":37493.62109375,\"b\":49077.234375,\"a\":1.0},\"time\":0.0},{\"color\":{\"r\":0.10901953279972077,\"g\":15.297372817993164,\"b\":24.590002059936525,\"a\":1.0},\"time\":0.2235294133424759},{\"color\":{\"r\":0.003922775387763977,\"g\":0.9998636245727539,\"b\":1.8488235473632813,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":1.0,\"time\":0.0},{\"alpha\":0.9577465057373047,\"time\":0.7764706015586853},{\"alpha\":0.0,\"time\":1.0}],\"gradientMode\":0}'"
+    },
+    {
+      "name": "TrailGradient",
+      "value": {
+        "colorKeys": [
+          {
+            "color": {
+              "r": 0.0,
+              "g": 1.3104336261749268,
+              "b": 14.925329208374023,
+              "a": 1.0
+            },
+            "time": 0.0
+          },
+          {
+            "color": {
+              "r": 0.0,
+              "g": 1.3104336261749268,
+              "b": 14.925329208374023,
+              "a": 1.0
+            },
+            "time": 1.0
+          }
+        ],
+        "alphaKeys": [
+          {
+            "alpha": 1.0,
+            "time": 0.0
+          },
+          {
+            "alpha": 0.9577465057373047,
+            "time": 0.42352941632270813
+          },
+          {
+            "alpha": 0.29411765933036804,
+            "time": 1.0
+          }
+        ],
+        "gradientMode": 0
+      },
+      "path": "TrailGradient",
+      "sheetType": "m_Gradient",
+      "realType": "Gradient",
+      "rawValue": "'{\"colorKeys\":[{\"color\":{\"r\":0.0,\"g\":1.3104336261749268,\"b\":14.925329208374024,\"a\":1.0},\"time\":0.0},{\"color\":{\"r\":0.0,\"g\":1.3104336261749268,\"b\":14.925329208374024,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":1.0,\"time\":0.0},{\"alpha\":0.9577465057373047,\"time\":0.42352941632270815},{\"alpha\":0.29411765933036806,\"time\":1.0}],\"gradientMode\":0}'"
+    },
+    {
+      "name": "Velocity",
+      "value": null,
+      "path": null,
+      "sheetType": null,
+      "realType": null,
+      "rawValue": ""
+    },
+    {
+      "name": "Min",
+      "value": {
+        "x": -0.3330000042915344,
+        "y": 0.20000000298023224,
+        "z": -0.3330000042915344
+      },
+      "path": "Min",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":-0.3330000042915344,\"y\":0.20000000298023225,\"z\":-0.3330000042915344}'"
+    },
+    {
+      "name": "Max",
+      "value": {
+        "x": 0.3330000042915344,
+        "y": 2.0,
+        "z": 0.3330000042915344
+      },
+      "path": "Max",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.3330000042915344,\"y\":2.0,\"z\":0.3330000042915344}'"
+    }
+  ],
+  "compatibilityNotes": [
+    "The serialized graph has VFXQuadOutput, not VFXStaticMeshOutput; HeadGradient HDR values are mapped without clamping.",
+    "The second 200/sec spawner, linked trail feedback, and TrailGradient are retained in the contract but not driven as a full Unity graph.",
+    "The Unity texture GUID is unresolved in Assets/**/*.meta; desktop uses the built-in white texture fallback."
+  ],
+  "emitters": [
+    {
+      "name": "Head",
+      "input": "Rate",
+      "durationSeconds": 1,
+      "loop": true,
+      "ratePerSecond": 10,
+      "maxParticles": 2048,
+      "seed": 1,
+      "lifetimeSeconds": {
+        "min": 0.7,
+        "max": 0.7
+      },
+      "speed": {
+        "min": 0,
+        "max": 1
+      },
+      "initialVelocity": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "startSize": {
+        "x": 1.0,
+        "y": 1.0
+      },
+      "startColor": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0,
+        "w": 1.0
+      },
+      "sizeOverLife": [
+        {
+          "time": 0,
+          "value": 1
+        },
+        {
+          "time": 1,
+          "value": 1
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0.0,
+          "color": {
+            "x": 8054.17431640625,
+            "y": 37493.62109375,
+            "z": 49077.234375,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 0.2235294133424759,
+          "color": {
+            "x": 0.10901953279972076,
+            "y": 15.297372817993164,
+            "z": 24.590002059936523,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 1.0,
+          "color": {
+            "x": 0.003922775387763977,
+            "y": 0.9998636245727539,
+            "z": 1.8488235473632812,
+            "w": 1.0
+          }
+        }
+      ],
+      "alphaOverLife": [
+        {
+          "time": 0.0,
+          "alpha": 1.0
+        },
+        {
+          "time": 0.7764706015586853,
+          "alpha": 0.9577465057373047
+        },
+        {
+          "time": 1.0,
+          "alpha": 0.0
+        }
+      ],
+      "shape": "Box",
+      "shapeExtents": {
+        "x": 0.333,
+        "y": 0.9,
+        "z": 0.333
+      },
+      "texture": "Content/Vfx/Textures/White.png",
+      "blend": "Additive",
+      "softParticleFadeDistance": 1.0
+    }
+  ],
+  "parameters": [],
+  "events": []
+}

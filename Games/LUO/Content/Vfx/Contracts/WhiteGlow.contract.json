@@ -1,0 +1,943 @@
+{
+  "format": "luo.unity-vfx-contract.v1",
+  "name": "WhiteGlow",
+  "source": "Assets/Ridah/RidahWeapons/Laser/WhiteGlow.vfx",
+  "sourceSha256": "0e453c57753cbe4a8554f5a5e1ac2078cb9e312b47528850c808806cb3f0b114",
+  "graphVersion": 19,
+  "parameters": [
+    {
+      "name": "New Color",
+      "value": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 0.0
+      },
+      "path": "New Color",
+      "sheetType": "m_Vector4f",
+      "realType": "Color",
+      "rawValue": "'{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":0.0}'"
+    }
+  ],
+  "nodes": [
+    {
+      "typeId": 114,
+      "fileId": 114023846229194376,
+      "name": "VFXBasicSpawner",
+      "scriptGuid": "73a13919d81fb7444849bae8b5c812a2",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114307113894698210,
+      "name": "VFXSlot",
+      "scriptGuid": "1b605c022ee79394a8a776c0869b3f9a",
+      "label": null,
+      "ownerFileId": 114946465509916290,
+      "property": "bounds",
+      "serializedValues": [
+        {
+          "line": 27,
+          "raw": "'{\"center\":{\"x\":0.0,\"y\":1.0,\"z\":0.0},\"size\":{\"x\":2.0,\"y\":3.0,\"z\":2.0}}'",
+          "value": {
+            "center": {
+              "x": 0.0,
+              "y": 1.0,
+              "z": 0.0
+            },
+            "size": {
+              "x": 2.0,
+              "y": 3.0,
+              "z": 2.0
+            }
+          }
+        }
+      ],
+      "ownerName": "VFXBasicInitialize",
+      "ownerScriptGuid": "9dfea48843f53fc438eabc12a3a30abc"
+    },
+    {
+      "typeId": 114,
+      "fileId": 114340500867371532,
+      "name": "VFXUI",
+      "scriptGuid": "d01270efd3285ea4a9d6c555cb0a8027",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114350483966674976,
+      "name": "WhiteGlow",
+      "scriptGuid": "7d4c867f6b72b714dbb5fd1780afe208",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 37,
+          "raw": "'{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":0.0}'",
+          "value": {
+            "r": 1.0,
+            "g": 1.0,
+            "b": 1.0,
+            "a": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114380859405582094,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114428730288789306,
+      "name": "VFXDataParticle",
+      "scriptGuid": "d78581a96eae8bf4398c282eb0b098bd",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114512514798047786,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114538391275492396,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114571176826476282,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114873264888500148,
+      "property": "Rate",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "15.92",
+          "value": 15.92
+        }
+      ],
+      "ownerName": "VFXSpawnerConstantRate",
+      "ownerScriptGuid": "f05c6884b705ce14d82ae720f0ec209f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 114739294351936256,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114780028408030698,
+      "name": "VFXBasicUpdate",
+      "scriptGuid": "2dc095764ededfa4bb32fa602511ea4b",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114873264888500148,
+      "name": "VFXSpawnerConstantRate",
+      "scriptGuid": "f05c6884b705ce14d82ae720f0ec209f",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114920711487922656,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114935892456706286,
+      "name": "VFXSlotFloat",
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114946465509916290,
+      "name": "VFXBasicInitialize",
+      "scriptGuid": "9dfea48843f53fc438eabc12a3a30abc",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114963171269329408,
+      "name": "VFXSlotFloat3",
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "size",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 114986932069951040,
+      "name": "VFXSlotFloat3",
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "center",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 2058629511,
+      "fileId": 8926484042661614527,
+      "name": "WhiteGlow",
+      "scriptGuid": null,
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614641,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 114023846229194376,
+      "property": "DelayBeforeLoop",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "0",
+          "value": 0
+        }
+      ],
+      "ownerName": "VFXBasicSpawner",
+      "ownerScriptGuid": "73a13919d81fb7444849bae8b5c812a2"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614858,
+      "name": null,
+      "scriptGuid": "f68759077adc0b143b6e1c101e82065e",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614862,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 114873264888500148,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": "VFXSpawnerConstantRate",
+      "ownerScriptGuid": "f05c6884b705ce14d82ae720f0ec209f"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614938,
+      "name": null,
+      "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614940,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614938,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "False",
+          "value": "False"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614957,
+      "name": null,
+      "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "",
+          "value": null
+        },
+        {
+          "line": 33,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614958,
+      "name": null,
+      "scriptGuid": "c82227d5759e296488798b1554a72a15",
+      "label": null,
+      "ownerFileId": 8926484042661614957,
+      "property": "o",
+      "serializedValues": [
+        {
+          "line": 29,
+          "raw": "'{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":0.0}'",
+          "value": {
+            "r": 1.0,
+            "g": 1.0,
+            "b": 1.0,
+            "a": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614959,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "r",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614960,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "g",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614961,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "b",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614962,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "a",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614963,
+      "name": null,
+      "scriptGuid": "a0b9e6b9139e58d4c957ec54595da7d3",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614964,
+      "name": null,
+      "scriptGuid": "70a331b1d86cc8d4aa106ccbe0da5852",
+      "label": null,
+      "ownerFileId": 8926484042661614963,
+      "property": "mainTexture",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "'{\"obj\":{\"fileID\":10300,\"guid\":\"0000000000000000f000000000000000\",\"type\":0}}'",
+          "value": {
+            "obj": {
+              "fileID": 10300,
+              "guid": "0000000000000000f000000000000000",
+              "type": 0
+            }
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a0b9e6b9139e58d4c957ec54595da7d3"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614967,
+      "name": null,
+      "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614969,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614967,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614970,
+      "name": null,
+      "scriptGuid": "01ec2c1930009b04ea08905b47262415",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614971,
+      "name": null,
+      "scriptGuid": "c117b74c5c58db542bffe25c78fe92db",
+      "label": null,
+      "ownerFileId": 8926484042661614970,
+      "property": "Size",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "'{\"frames\":[{\"time\":0.0,\"value\":0.08673095703125,\"inTangent\":0.402862548828125,\"outTangent\":0.402862548828125,\"tangentMode\":0,\"leftTangentMode\":1,\"rightTangentMode\":1,\"broken\":false},{\"time\":1.0,\"value\":0.489593505859375,\"inTangent\":0.402862548828125,\"outTangent\":0.402862548828125,\"tangentMode\":0,\"leftTangentMode\":1,\"rightTangentMode\":1,\"broken\":false}],\"preWrapMode\":8,\"postWrapMode\":8,\"version\":1}'",
+          "value": {
+            "frames": [
+              {
+                "time": 0.0,
+                "value": 0.08673095703125,
+                "inTangent": 0.402862548828125,
+                "outTangent": 0.402862548828125,
+                "tangentMode": 0,
+                "leftTangentMode": 1,
+                "rightTangentMode": 1,
+                "broken": false
+              },
+              {
+                "time": 1.0,
+                "value": 0.489593505859375,
+                "inTangent": 0.402862548828125,
+                "outTangent": 0.402862548828125,
+                "tangentMode": 0,
+                "leftTangentMode": 1,
+                "rightTangentMode": 1,
+                "broken": false
+              }
+            ],
+            "preWrapMode": 8,
+            "postWrapMode": 8,
+            "version": 1
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614972,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614970,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614973,
+      "name": null,
+      "scriptGuid": "d16c6aeaef944094b9a1633041804207",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614974,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614973,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "d16c6aeaef944094b9a1633041804207"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614976,
+      "name": null,
+      "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614981,
+      "name": null,
+      "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
+      "label": null,
+      "ownerFileId": 8926484042661614976,
+      "property": "_vfx_enabled",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "True",
+          "value": "True"
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614982,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614938,
+      "property": "_Lifetime",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614983,
+      "name": null,
+      "scriptGuid": "388ad3b1dc9c6ae45b630f914fab638f",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614984,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614976,
+      "property": "_Color",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"x\":1.0,\"y\":1.0,\"z\":1.0}'",
+          "value": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614985,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614986,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614987,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614988,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 8926484042661614967,
+      "property": "_Size",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "1",
+          "value": 1
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+    }
+  ],
+  "assetReferences": [
+    {
+      "fileId": 11500000,
+      "guid": "73a13919d81fb7444849bae8b5c812a2",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "1b605c022ee79394a8a776c0869b3f9a",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "d01270efd3285ea4a9d6c555cb0a8027",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "7d4c867f6b72b714dbb5fd1780afe208",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "f780aa281814f9842a7c076d436932e7",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "d78581a96eae8bf4398c282eb0b098bd",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "2dc095764ededfa4bb32fa602511ea4b",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "f05c6884b705ce14d82ae720f0ec209f",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "9dfea48843f53fc438eabc12a3a30abc",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "ac39bd03fca81b849929b9c966f1836a",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "f68759077adc0b143b6e1c101e82065e",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "b4c11ff25089a324daf359f4b0629b33",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "330e0fca1717dde4aaa144f48232aa64",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "c82227d5759e296488798b1554a72a15",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "a0b9e6b9139e58d4c957ec54595da7d3",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "70a331b1d86cc8d4aa106ccbe0da5852",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "01ec2c1930009b04ea08905b47262415",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "c117b74c5c58db542bffe25c78fe92db",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "d16c6aeaef944094b9a1633041804207",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "388ad3b1dc9c6ae45b630f914fab638f",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": null,
+      "guid": "0000000000000000f000000000000000",
+      "type": null,
+      "path": null
+    }
+  ],
+  "assetGuids": [
+    "0000000000000000f000000000000000",
+    "01ec2c1930009b04ea08905b47262415",
+    "1b605c022ee79394a8a776c0869b3f9a",
+    "2dc095764ededfa4bb32fa602511ea4b",
+    "330e0fca1717dde4aaa144f48232aa64",
+    "388ad3b1dc9c6ae45b630f914fab638f",
+    "70a331b1d86cc8d4aa106ccbe0da5852",
+    "73a13919d81fb7444849bae8b5c812a2",
+    "7d4c867f6b72b714dbb5fd1780afe208",
+    "9dfea48843f53fc438eabc12a3a30abc",
+    "a0b9e6b9139e58d4c957ec54595da7d3",
+    "a971fa2e110a0ac42ac1d8dae408704b",
+    "ac39bd03fca81b849929b9c966f1836a",
+    "b4c11ff25089a324daf359f4b0629b33",
+    "c117b74c5c58db542bffe25c78fe92db",
+    "c82227d5759e296488798b1554a72a15",
+    "d01270efd3285ea4a9d6c555cb0a8027",
+    "d16c6aeaef944094b9a1633041804207",
+    "d78581a96eae8bf4398c282eb0b098bd",
+    "f05c6884b705ce14d82ae720f0ec209f",
+    "f68759077adc0b143b6e1c101e82065e",
+    "f780aa281814f9842a7c076d436932e7"
+  ],
+  "features": {
+    "softParticles": false,
+    "hasTrailTerms": false,
+    "hasMeshOutput": false,
+    "hasTextureReferences": true,
+    "hasShaderGraphReferences": true
+  }
+}

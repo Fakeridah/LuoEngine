@@ -1,0 +1,275 @@
+{
+  "name": "Galaxy",
+  "maxInstances": 1,
+  "sourceContract": "Contracts/Galaxy.contract.json",
+  "sourceParameters": [
+    {
+      "name": "Vortex Update Position",
+      "value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "path": "Vortex Update Position",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Vortex Initial Position",
+      "value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "path": "Vortex Initial Position",
+      "sheetType": "m_Vector3f",
+      "realType": "Vector3",
+      "rawValue": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'"
+    },
+    {
+      "name": "Corner Alpha Animation",
+      "value": {
+        "frames": [
+          {
+            "time": 0.0,
+            "value": 0.0,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 0.02850341796875,
+            "value": 0.140380859375,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 0.059986814856529236,
+            "value": -0.0019268393516540527,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 0.0988793671131134,
+            "value": 0.9999962449073792,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 0.1364503800868988,
+            "value": 0.0019203778356313705,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 0.17930124700069427,
+            "value": 0.4634588062763214,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 1.8402953147888184,
+            "value": 0.0,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 1.8866136074066162,
+            "value": 0.0006221961812116206,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 1.887563705444336,
+            "value": 1.0094962120056152,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 1.912265419960022,
+            "value": 0.006165459752082825,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 1.9597686529159546,
+            "value": 0.18909315764904022,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          },
+          {
+            "time": 1.9892204999923706,
+            "value": -0.007692709565162659,
+            "inTangent": "Infinity",
+            "outTangent": "Infinity",
+            "tangentMode": 0,
+            "leftTangentMode": 3,
+            "rightTangentMode": 3,
+            "broken": true
+          }
+        ],
+        "preWrapMode": 8,
+        "postWrapMode": 8,
+        "version": 1
+      },
+      "path": "Corner Alpha Animation",
+      "sheetType": "m_AnimationCurve",
+      "realType": "AnimationCurve",
+      "rawValue": "'{\"frames\":[{\"time\":0.0,\"value\":0.0,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":0.02850341796875,\"value\":0.140380859375,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":0.059986814856529239,\"value\":-0.0019268393516540528,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":0.0988793671131134,\"value\":0.9999962449073792,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":0.1364503800868988,\"value\":0.0019203778356313706,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":0.17930124700069428,\"value\":0.4634588062763214,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":1.8402953147888184,\"value\":0.0,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":1.8866136074066163,\"value\":0.0006221961812116206,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":1.887563705444336,\"value\":1.0094962120056153,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":1.912265419960022,\"value\":0.006165459752082825,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":1.9597686529159547,\"value\":0.18909315764904023,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true},{\"time\":1.9892204999923707,\"value\":-0.007692709565162659,\"inTangent\":Infinity,\"outTangent\":Infinity,\"tangentMode\":0,\"leftTangentMode\":3,\"rightTangentMode\":3,\"broken\":true}],\"preWrapMode\":8,\"postWrapMode\":8,\"version\":1}'"
+    },
+    {
+      "name": "Corner Animation Period",
+      "value": 80,
+      "path": "Corner Animation Period",
+      "sheetType": "m_Float",
+      "realType": "Single",
+      "rawValue": "80"
+    }
+  ],
+  "compatibilityNotes": [
+    "This content asset is a procedural particle approximation; VFX graph blocks, flipbook/3D textures, and ShaderGraph material behavior remain in the serialized contract."
+  ],
+  "emitters": [
+    {
+      "name": "Galaxy",
+      "input": "Rate",
+      "durationSeconds": 1,
+      "loop": true,
+      "ratePerSecond": 0,
+      "maxParticles": 2048,
+      "seed": 1,
+      "lifetimeSeconds": {
+        "min": 0.5,
+        "max": 2
+      },
+      "speed": {
+        "min": 0,
+        "max": 1
+      },
+      "initialVelocity": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "startSize": {
+        "x": 0.004,
+        "y": 0.004
+      },
+      "startColor": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0,
+        "w": 1.0
+      },
+      "sizeOverLife": [
+        {
+          "time": 0,
+          "value": 1
+        },
+        {
+          "time": 1,
+          "value": 1
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0.0,
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 0.0639353021979332,
+          "color": {
+            "x": 0.045186202973127365,
+            "y": 0.045186202973127365,
+            "z": 0.045186202973127365,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 1.0,
+          "color": {
+            "x": 0.04900810122489929,
+            "y": 0.04900810122489929,
+            "z": 0.04900810122489929,
+            "w": 1.0
+          }
+        }
+      ],
+      "alphaOverLife": [
+        {
+          "time": 0.0,
+          "alpha": 1.0
+        },
+        {
+          "time": 1.0,
+          "alpha": 1.0
+        }
+      ],
+      "shape": "Sphere",
+      "shapeExtents": {
+        "x": 0.86,
+        "y": 0.86,
+        "z": 0.86
+      },
+      "texture": "Content/Vfx/Textures/DotCircle.png",
+      "blend": "Additive",
+      "bursts": [
+        {
+          "timeSeconds": 0,
+          "count": 749
+        }
+      ]
+    }
+  ],
+  "parameters": [],
+  "events": []
+}

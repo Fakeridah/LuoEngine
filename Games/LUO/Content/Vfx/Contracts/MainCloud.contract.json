@@ -1,0 +1,308 @@
+{
+  "format": "luo.unity-vfx-contract.v1",
+  "name": "MainCloud",
+  "source": "Assets/Ridah/GameFramework/UI/Menu/Art/LegacySource/VFX/Effects/Cloud/MainCloud.vfx",
+  "sourceSha256": "96b0a11c57d1bc713d22770a00697fe70e59407ea93c25c69fbc7dc70003f21f",
+  "graphVersion": 12,
+  "parameters": [],
+  "nodes": [
+    {
+      "typeId": 114,
+      "fileId": 114340500867371532,
+      "name": "VFXUI",
+      "scriptGuid": "d01270efd3285ea4a9d6c555cb0a8027",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 114350483966674976,
+      "name": "MainCloud",
+      "scriptGuid": "7d4c867f6b72b714dbb5fd1780afe208",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 2058629511,
+      "fileId": 8926484042661614527,
+      "name": "MainCloud",
+      "scriptGuid": null,
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614701,
+      "name": null,
+      "scriptGuid": "9207a95457a3f994581249dbe0a3409d",
+      "label": null,
+      "ownerFileId": null,
+      "property": null,
+      "serializedValues": []
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614702,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614701,
+      "property": "Vortex Initial Position",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "9207a95457a3f994581249dbe0a3409d"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614703,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614704,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614705,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614706,
+      "name": null,
+      "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
+      "label": null,
+      "ownerFileId": 8926484042661614701,
+      "property": "Vortex Update Position",
+      "serializedValues": [
+        {
+          "line": 28,
+          "raw": "'{\"x\":0.0,\"y\":0.0,\"z\":0.0}'",
+          "value": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "9207a95457a3f994581249dbe0a3409d"
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614707,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "x",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614708,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "y",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614709,
+      "name": null,
+      "scriptGuid": "f780aa281814f9842a7c076d436932e7",
+      "label": null,
+      "ownerFileId": 0,
+      "property": "z",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "",
+          "value": null
+        }
+      ]
+    },
+    {
+      "typeId": 114,
+      "fileId": 8926484042661614710,
+      "name": null,
+      "scriptGuid": "76f778ff57c4e8145b9681fe3268d8e9",
+      "label": null,
+      "ownerFileId": 8926484042661614701,
+      "property": "New Gradient",
+      "serializedValues": [
+        {
+          "line": 25,
+          "raw": "'{\"colorKeys\":[{\"color\":{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0},\"time\":0.0},{\"color\":{\"r\":0.5,\"g\":0.5,\"b\":0.5,\"a\":1.0},\"time\":1.0}],\"alphaKeys\":[{\"alpha\":0.0,\"time\":0.0},{\"alpha\":1.0,\"time\":0.10000763088464737},{\"alpha\":0.800000011920929,\"time\":0.800000011920929},{\"alpha\":0.0,\"time\":1.0}],\"gradientMode\":0}'",
+          "value": {
+            "colorKeys": [
+              {
+                "color": {
+                  "r": 1.0,
+                  "g": 1.0,
+                  "b": 1.0,
+                  "a": 1.0
+                },
+                "time": 0.0
+              },
+              {
+                "color": {
+                  "r": 0.5,
+                  "g": 0.5,
+                  "b": 0.5,
+                  "a": 1.0
+                },
+                "time": 1.0
+              }
+            ],
+            "alphaKeys": [
+              {
+                "alpha": 0.0,
+                "time": 0.0
+              },
+              {
+                "alpha": 1.0,
+                "time": 0.10000763088464737
+              },
+              {
+                "alpha": 0.800000011920929,
+                "time": 0.800000011920929
+              },
+              {
+                "alpha": 0.0,
+                "time": 1.0
+              }
+            ],
+            "gradientMode": 0
+          }
+        }
+      ],
+      "ownerName": null,
+      "ownerScriptGuid": "9207a95457a3f994581249dbe0a3409d"
+    }
+  ],
+  "assetReferences": [
+    {
+      "fileId": 11500000,
+      "guid": "d01270efd3285ea4a9d6c555cb0a8027",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "7d4c867f6b72b714dbb5fd1780afe208",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "9207a95457a3f994581249dbe0a3409d",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 8926484042661614526,
+      "guid": "70ea2802c97b06444acffc7f4cb538ff",
+      "type": 3,
+      "path": "Assets/Ridah/GameFramework/UI/Menu/Art/LegacySource/VFX/Effects/Cloud/Cloud.vfx"
+    },
+    {
+      "fileId": 11500000,
+      "guid": "ac39bd03fca81b849929b9c966f1836a",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "f780aa281814f9842a7c076d436932e7",
+      "type": 3,
+      "path": null
+    },
+    {
+      "fileId": 11500000,
+      "guid": "76f778ff57c4e8145b9681fe3268d8e9",
+      "type": 3,
+      "path": null
+    }
+  ],
+  "assetGuids": [
+    "70ea2802c97b06444acffc7f4cb538ff",
+    "76f778ff57c4e8145b9681fe3268d8e9",
+    "7d4c867f6b72b714dbb5fd1780afe208",
+    "9207a95457a3f994581249dbe0a3409d",
+    "ac39bd03fca81b849929b9c966f1836a",
+    "d01270efd3285ea4a9d6c555cb0a8027",
+    "f780aa281814f9842a7c076d436932e7"
+  ],
+  "features": {
+    "softParticles": false,
+    "hasTrailTerms": false,
+    "hasMeshOutput": false,
+    "hasTextureReferences": false,
+    "hasShaderGraphReferences": false
+  }
+}

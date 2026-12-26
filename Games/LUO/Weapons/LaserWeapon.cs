@@ -5,7 +5,7 @@ using LUO.Game.Movement;
 
 namespace LUO.Game.Weapons;
 
-/// <summary>Unity <c>LaserWeapon</c> — recursive beam (portal/reflector/receiver), decal beam stamps.</summary>
+/// <summary>Unity <c>LaserWeapon</c> — recursive beam (portal/reflector/receiver) with LineRenderer + sparks VFX.</summary>
 public sealed class LaserWeapon : WeaponController
 {
     private const uint RayMask = uint.MaxValue & ~(1u << 2);
@@ -14,18 +14,44 @@ public sealed class LaserWeapon : WeaponController
     private readonly List<(Vector3 Point, Vector3 Normal)> impacts = [];
 
     public Func<IReadOnlyList<PortalPassage>>? GetPassages { get; init; }
+    public ParticleSystem? Particles { get; set; }
+    private readonly Vector3[] recentImpactPositions = new Vector3[64];
+    private readonly float[] recentImpactLifetime = new float[64];
+    private int recentImpactCount;
 
     public override void FixedUpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt)
     {
         TickCooldown(dt);
-        if (!Primary || player.SolidWorld is null) return;
+        for (int i = recentImpactCount - 1; i >= 0; i--)
+        {
+            recentImpactLifetime[i] -= Math.Max(0, dt);
+            if (recentImpactLifetime[i] > 0) continue;
+            int last = --recentImpactCount;
+            recentImpactPositions[i] = recentImpactPositions[last];
+            recentImpactLifetime[i] = recentImpactLifetime[last];
+        }
+        if (!Primary || player.SolidWorld is null) { ClearParticleInputs(); return; }
 
         Vector3 origin = player.EyePosition;
         Vector3 forward = AimDirection(player);
         var passages = GetPassages?.Invoke() ?? Array.Empty<PortalPassage>();
         LaserBeamTrace.Trace(player.SolidWorld, context.Level.Objects, origin, forward, passages, segments, impacts);
-        LaserBeamDraw.Emit(context.Rendering.Main, segments, impacts, player.ViewRotation);
+        Particles?.ClearInputs();
+        foreach (var segment in segments) Particles?.AddLineSegment(segment.Start, segment.End);
+        foreach (var (point, _) in impacts)
+        {
+            bool recent = false;
+            for (int i = 0; i < recentImpactCount; i++)
+                if ((recentImpactPositions[i] - point).LengthSquared() < 0.01f) { recent = true; break; }
+            if (recent) continue;
+            Particles?.AddImpact(point);
+            int slot = recentImpactCount < recentImpactPositions.Length ? recentImpactCount++ : 0;
+            recentImpactPositions[slot] = point;
+            recentImpactLifetime[slot] = 0.5f;
+        }
     }
+
+    internal void ClearParticleInputs() => Particles?.ClearInputs();
 
     private Vector3 AimDirection(SourcePlayer player)
     {

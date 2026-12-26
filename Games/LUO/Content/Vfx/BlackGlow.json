@@ -1,0 +1,81 @@
+{
+  "name": "BlackGlow",
+  "maxInstances": 1,
+  "sourceContract": "Contracts/BlackGlow.contract.json",
+  "sourceParameters": [],
+  "compatibilityNotes": [
+    "Rate, lifetime, and size curve are mapped; BlackGlow.shadergraph alpha-power shading is retained in the contract only."
+  ],
+  "emitters": [
+    {
+      "name": "BlackGlow",
+      "input": "Rate",
+      "durationSeconds": 1,
+      "loop": true,
+      "ratePerSecond": 15.92,
+      "maxParticles": 2048,
+      "seed": 1,
+      "lifetimeSeconds": {
+        "min": 1.0,
+        "max": 1.0
+      },
+      "speed": {
+        "min": 0,
+        "max": 1
+      },
+      "initialVelocity": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "startSize": {
+        "x": 1.0,
+        "y": 1.0
+      },
+      "startColor": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.0
+      },
+      "sizeOverLife": [
+        {
+          "time": 0.0,
+          "value": 0.08673095703125
+        },
+        {
+          "time": 1.0,
+          "value": 0.489593505859375
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0.0,
+          "color": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 0.0
+          }
+        }
+      ],
+      "alphaOverLife": [
+        {
+          "time": 0.0,
+          "alpha": 0.0
+        }
+      ],
+      "shape": "Point",
+      "shapeExtents": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "texture": "Content/Vfx/Textures/White.png",
+      "blend": "Additive",
+      "softParticleFadeDistance": 0.0
+    }
+  ],
+  "parameters": [],
+  "events": []
+}

@@ -92,6 +92,8 @@ public sealed class SceneRenderPlan
     public double VideoTimeSeconds { get; set; }
     public List<SceneRenderView> Views { get; } = new();
     public SceneRenderFeatures Main { get; } = new();
+    public SceneGpuParticleStepQueue GpuParticleSteps { get; } = new();
+    public List<SceneGpuParticleDraw> GpuParticleDraws { get; } = new();
     public Vector4 MainClipPlane { get; set; }
     public int Samples { get; set; } = 1;
     // Directional shadow map resolution in pixels.
@@ -111,7 +113,10 @@ public sealed class SceneRenderPlan
     public ScenePostProcess? PostProcess { get; set; }
     public void Clear()
     {
-        Targets.Clear(); Videos.Clear(); VideoTimeSeconds=0; Views.Clear(); Main.Clear(); MainClipPlane = default; PostProcess = null; Samples = 1; ShadowResolution = 2048; RenderScalePercent = 100; Upscaling = SceneUpscalingMode.Linear; AnisotropicFiltering = true; TextureAnisotropy.Clear(); TextureFilters.Clear(); AmbientOcclusion = null; LocalLights.Clear(); Skybox = null; ImageBasedLighting = null;
+        Targets.Clear(); Videos.Clear(); VideoTimeSeconds=0; Views.Clear(); Main.Clear(); MainClipPlane = default;
+        GpuParticleSteps.Clear(); GpuParticleDraws.Clear(); PostProcess = null; Samples = 1; ShadowResolution = 2048;
+        RenderScalePercent = 100; Upscaling = SceneUpscalingMode.Linear; AnisotropicFiltering = true;
+        TextureAnisotropy.Clear(); TextureFilters.Clear(); AmbientOcclusion = null; LocalLights.Clear(); Skybox = null; ImageBasedLighting = null;
     }
 }
 

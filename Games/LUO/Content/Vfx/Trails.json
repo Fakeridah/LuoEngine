@@ -1,0 +1,101 @@
+{
+  "name": "Trails",
+  "maxInstances": 1,
+  "sourceContract": "Contracts/Trails.contract.json",
+  "sourceParameters": [
+    {
+      "name": "Color",
+      "value": {
+        "r": 0.0,
+        "g": 0.6842541694641113,
+        "b": 1.0,
+        "a": 0.0
+      },
+      "path": "Color",
+      "sheetType": "m_Vector4f",
+      "realType": "Color",
+      "rawValue": "'{\"r\":0.0,\"g\":0.6842541694641113,\"b\":1.0,\"a\":0.0}'"
+    }
+  ],
+  "compatibilityNotes": [
+    "The ribbon consumes AddTrailPoint history; Unity's AlwaysVisible.shadergraph material is retained as a source reference, not ported."
+  ],
+  "emitters": [
+    {
+      "name": "Trails",
+      "input": "Trail",
+      "durationSeconds": 1,
+      "loop": true,
+      "ratePerSecond": 15.92,
+      "maxParticles": 2048,
+      "seed": 1,
+      "lifetimeSeconds": {
+        "min": 1.0,
+        "max": 1.0
+      },
+      "speed": {
+        "min": 0,
+        "max": 1
+      },
+      "initialVelocity": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "startSize": {
+        "x": 1.0,
+        "y": 1.0
+      },
+      "startColor": {
+        "x": 0.0,
+        "y": 0.6842541694641113,
+        "z": 1.0,
+        "w": 0.0
+      },
+      "sizeOverLife": [
+        {
+          "time": 0.0,
+          "value": 0.08673095703125
+        },
+        {
+          "time": 1.0,
+          "value": 0.489593505859375
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0.0,
+          "color": {
+            "x": 0.0,
+            "y": 0.6842541694641113,
+            "z": 1.0,
+            "w": 0.0
+          }
+        }
+      ],
+      "alphaOverLife": [
+        {
+          "time": 0.0,
+          "alpha": 0.0
+        }
+      ],
+      "shape": "Point",
+      "shapeExtents": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "texture": "Content/Vfx/Textures/White.png",
+      "blend": "Additive",
+      "softParticleFadeDistance": 0.0,
+      "useSpeedRange": false,
+      "useLifetimeRange": false,
+      "space": "World",
+      "trailLifetimeSeconds": 1.0,
+      "trailWidth": 0.086730957,
+      "lineSubdivisions": 8
+    }
+  ],
+  "parameters": [],
+  "events": []
+}

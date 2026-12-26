@@ -6,6 +6,7 @@ namespace LuoPlayer;
 internal sealed class RendererBridge : IDisposable
 {
     private readonly Renderer renderer;
+    private readonly GpuParticleEmitRequest[] gpuParticleRequests=new GpuParticleEmitRequest[SceneGpuParticleStep.MaxRequests];
     private int width, height;
     private CameraState? temporalCamera;
     private long temporalHistoryRevision;
@@ -202,7 +203,8 @@ internal sealed class RendererBridge : IDisposable
             currentLights = lights;
         }
     }
-    private static RenderOptions Options(SceneRenderFeatures features, bool matchMainViewportAspect=false, float? orthographicSize=null) => new()
+    private static RenderOptions Options(SceneRenderFeatures features,IReadOnlyList<SceneGpuParticleDraw> gpuParticleDraws,
+        bool matchMainViewportAspect=false, float? orthographicSize=null) => new()
     {
         MatchMainViewportAspect=matchMainViewportAspect,
         OrthographicSize=orthographicSize,
@@ -220,6 +222,7 @@ internal sealed class RendererBridge : IDisposable
                 SceneParticleBlend.Additive => ParticleBlend.Additive,
                 _ => throw new InvalidDataException("Invalid particle blend.")
             })).ToArray(),
+        GpuParticleDraws=gpuParticleDraws,
         UnlitObjects = features.UnlitObjects, NonShadowCasters = features.NonShadowCasters,
         ShowColliders = Environment.GetEnvironmentVariable("LUO_COLLIDER_DEBUG") == "1",
         DebugLines = features.DebugLines.Count > 0
@@ -243,6 +246,21 @@ internal sealed class RendererBridge : IDisposable
     public void Render(GameContext context, string root)
     {
         var plan = context.Rendering;
+        while(plan.GpuParticleSteps.TryDequeue(out var step))
+        {
+            foreach(var definition in step.Definitions)
+                renderer.ConfigureGpuParticleEmitter(definition.EmitterId,definition.Settings,
+                    definition.EmitterTransform,definition.SimulationPaused);
+            var requests=step.Requests;
+            for(int i=0;i<requests.Length;i++)
+            {
+                var r=requests[i];
+                gpuParticleRequests[i]=new GpuParticleEmitRequest(r.Position,r.Size,r.Velocity,r.Lifetime,
+                    r.Color,r.Count,r.EmitterId,r.SizeY,r.Seed,r.RotationRadians,r.AngularSpeedRadians,r.ShapeRotation);
+            }
+            if(requests.Length>0) renderer.EmitGpuParticles(gpuParticleRequests.AsSpan(0,requests.Length));
+            renderer.StepGpuParticles(step.DeltaTime,System.Numerics.Vector3.Zero,0);
+        }
         var desired=VideoPlan(plan,root);
         PruneVideos(desired);
         SyncTargets(plan.Targets);
@@ -264,13 +282,13 @@ internal sealed class RendererBridge : IDisposable
             Post(view.PostProcess);
             var sourceLevel = view.Level ?? context.Level;
             renderer.RenderView(Filter(sourceLevel, view.Features, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), view.Camera, root,
-                target.Id, view.ClipPlane, Options(view.Features,view.MatchMainViewportAspect,view.Camera.OrthographicSize), sourceLevel);
+                target.Id, view.ClipPlane, Options(view.Features,plan.GpuParticleDraws,view.MatchMainViewportAspect,view.Camera.OrthographicSize), sourceLevel);
         }
         Post(plan.PostProcess);
         if (temporalCamera != null && (!ReferenceEquals(temporalCamera, context.Camera) ||
             temporalHistoryRevision != context.Camera.TemporalHistoryRevision))
             renderer.ResetTemporalHistory(0);
-        renderer.RenderView(Filter(context.Level, plan.Main, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), context.Camera, root, 0, plan.MainClipPlane, Options(plan.Main,orthographicSize:context.Camera.OrthographicSize), context.Level);
+        renderer.RenderView(Filter(context.Level, plan.Main, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), context.Camera, root, 0, plan.MainClipPlane, Options(plan.Main,plan.GpuParticleDraws,orthographicSize:context.Camera.OrthographicSize), context.Level);
         temporalCamera = context.Camera;
         temporalHistoryRevision = context.Camera.TemporalHistoryRevision;
         context.FrameCaptures.Process(renderer.ReadMainFrame,context.Log);
