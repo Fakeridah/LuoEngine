@@ -19,13 +19,17 @@ public readonly struct GpuParticleEmitRequest
     public readonly float Lifetime;
     public readonly Vector4 Color;
     public readonly float Rotation, AngularSpeed;
-    public readonly uint Seed, Count;
-    public readonly uint EmitterId, Pad0, Pad1, Pad2;
+    public readonly uint Seed, Count, EmitterId;
+    public readonly float SizeY;
+    public readonly uint Pad0, Pad1;
+    public GpuParticleEmitRequest(Vector3 position,float size,Vector3 velocity,float lifetime,
+        Vector4 color,uint count,uint emitterId,float sizeY,uint seed=1,float rotation=0,float angularSpeed=0)
+    { Position=position; Size=size; Velocity=velocity; Lifetime=lifetime; Color=color;
+      Count=count; EmitterId=emitterId; SizeY=sizeY; Seed=seed; Rotation=rotation; AngularSpeed=angularSpeed;
+      Pad0=Pad1=0; }
     public GpuParticleEmitRequest(Vector3 position,float size,Vector3 velocity,float lifetime,
         Vector4 color,uint count,uint emitterId,uint seed=1,float rotation=0,float angularSpeed=0)
-    { Position=position; Size=size; Velocity=velocity; Lifetime=lifetime; Color=color;
-      Count=count; EmitterId=emitterId; Seed=seed; Rotation=rotation; AngularSpeed=angularSpeed;
-      Pad0=Pad1=Pad2=0; }
+        : this(position,size,velocity,lifetime,color,count,emitterId,size,seed,rotation,angularSpeed) { }
 }
 // UV uses a top-left origin. A null UV selects the entire texture.
 public sealed record ParticleBatch(IReadOnlyList<BillboardParticle> Particles,string? Texture=null,
@@ -49,6 +53,9 @@ internal static unsafe class ParticleNative
     [DllImport("LuoNative",CallingConvention=CallingConvention.Cdecl,ExactSpelling=true)]
     internal static extern int LuoRendererGpuParticleStep(nint renderer,float deltaTime,Vector3 gravity,float drag);
     [DllImport("LuoNative",CallingConvention=CallingConvention.Cdecl,ExactSpelling=true)]
+    internal static extern int LuoRendererConfigureGpuParticleEmitter(nint renderer,uint emitterId,
+        GpuParticleEmitterDefinitionData* definition);
+    [DllImport("LuoNative",CallingConvention=CallingConvention.Cdecl,ExactSpelling=true)]
     internal static extern int LuoRendererDrawGpuParticles(nint renderer,GpuParticleDrawData* draw);
 }
 
@@ -60,6 +67,38 @@ internal struct GpuParticleDrawData
     public uint Texture;
     public int Blend;
     public uint EmitterId;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct GpuParticleEmitterDefinitionData
+{
+    public uint Shape,Space,SubEmitterId,SubEmitterCount;
+    public uint SubEmitterTrigger,LutCount,Flags,Reserved0;
+    public Vector3 ShapeExtents;
+    public float ConeAngle;
+    public float SpeedMin,SpeedMax,LifetimeMin,LifetimeMax;
+    public float VelocityDivergence,Drag,TurbulenceIntensity,TurbulenceFrequency;
+    public float SubEmitterTime,CollisionBounce,MaxSizeScale,Reserved1;
+    public Vector3 Gravity;
+    public float GravityPad;
+    public Vector3 Force;
+    public float ForcePad;
+    public Vector3 VelocityOverLife;
+    public float VelocityPad;
+    public Vector4 CollisionPlane;
+    public uint ForceFieldCount;
+    private fixed uint reserved2[3];
+    public fixed byte ForceFields[144];
+    public fixed float SizeLut[64];
+    public fixed float ColorLut[256];
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct GpuParticleForceFieldData
+{
+    public uint Type;
+    public float Strength,Radius;
+    public Vector3 Position,Direction;
 }
 
 public sealed partial class Renderer
@@ -83,6 +122,55 @@ public sealed partial class Renderer
         if (!float.IsFinite(deltaTime) || !ParticleFinite(gravity) || !float.IsFinite(drag))
             throw new ArgumentOutOfRangeException(nameof(deltaTime));
         Check(ParticleNative.LuoRendererGpuParticleStep(handle,deltaTime,gravity,drag));
+    }
+
+    public unsafe void ConfigureGpuParticleEmitter(uint emitterId,SceneParticleEmitterSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if(settings.ForceFields is null || settings.ForceFields.Count>4 ||
+           settings.SizeOverLife is null || settings.ColorOverLife is null)
+            throw new ArgumentException("Invalid GPU particle emitter settings.",nameof(settings));
+        if (Marshal.SizeOf<GpuParticleEmitterDefinitionData>()!=1600 || Marshal.SizeOf<GpuParticleForceFieldData>()!=36)
+            throw new TypeLoadException("GPU particle emitter definition ABI layout mismatch.");
+        if(Marshal.OffsetOf<GpuParticleEmitterDefinitionData>(nameof(GpuParticleEmitterDefinitionData.ForceFields)).ToInt32()!=176 ||
+           Marshal.OffsetOf<GpuParticleEmitterDefinitionData>(nameof(GpuParticleEmitterDefinitionData.SizeLut)).ToInt32()!=320 ||
+           Marshal.OffsetOf<GpuParticleEmitterDefinitionData>(nameof(GpuParticleEmitterDefinitionData.ColorLut)).ToInt32()!=576)
+            throw new TypeLoadException("GPU particle emitter definition field offsets mismatch.");
+        var data=new GpuParticleEmitterDefinitionData {
+            Shape=(uint)settings.Shape,Space=(uint)settings.Space,
+            SubEmitterId=settings.SubEmitterId ?? uint.MaxValue,SubEmitterCount=(uint)settings.SubEmitterCount,
+            SubEmitterTrigger=(uint)settings.SubEmitterTrigger,LutCount=64,Flags=3,
+            ShapeExtents=settings.ShapeExtents,ConeAngle=settings.ConeAngleRadians,
+            SpeedMin=settings.Speed.Min,SpeedMax=settings.Speed.Max,
+            LifetimeMin=settings.LifetimeSeconds.Min,LifetimeMax=settings.LifetimeSeconds.Max,
+            VelocityDivergence=settings.VelocityDivergenceRadians,Drag=settings.Drag,
+            TurbulenceIntensity=settings.TurbulenceIntensity,TurbulenceFrequency=settings.TurbulenceFrequency,
+            SubEmitterTime=settings.SubEmitterTime,CollisionBounce=settings.CollisionBounce,
+            Gravity=settings.Gravity,Force=settings.Force,VelocityOverLife=settings.VelocityOverLife,
+            CollisionPlane=settings.CollisionPlane,ForceFieldCount=(uint)settings.ForceFields.Count
+        };
+        fixed(byte* raw=data.ForceFields)
+        {
+            var fields=(GpuParticleForceFieldData*)raw;
+            for(int i=0;i<settings.ForceFields.Count;i++)
+            {
+                var f=settings.ForceFields[i];
+                fields[i]=new GpuParticleForceFieldData { Type=(uint)f.Type,Strength=f.Strength,
+                    Radius=f.Radius,Position=f.Position,Direction=f.Direction };
+            }
+        }
+        fixed(float* sizes=data.SizeLut)
+        fixed(float* colors=data.ColorLut)
+        {
+            for(int i=0;i<64;i++)
+            {
+                float t=i/63f, size=MathF.Max(0,settings.SizeOverLife.Evaluate(t));
+                Vector4 color=settings.ColorOverLife.Evaluate(t);
+                sizes[i]=size; data.MaxSizeScale=MathF.Max(data.MaxSizeScale,size);
+                int j=i*4; colors[j]=color.X; colors[j+1]=color.Y; colors[j+2]=color.Z; colors[j+3]=color.W;
+            }
+        }
+        Check(ParticleNative.LuoRendererConfigureGpuParticleEmitter(handle,emitterId,&data));
     }
 
     public unsafe void DrawGpuParticles(uint emitterId,string? texture,string contentRoot,Vector3 right,Vector3 up,

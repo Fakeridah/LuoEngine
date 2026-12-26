@@ -4,7 +4,11 @@ namespace Luo.Engine;
 
 public enum SceneParticleBlend { Alpha=0, Additive=1 }
 public enum SceneParticleSpace { World=0, Local=1 }
-public enum SceneParticleShape { Point=0, Box=1, Sphere=2, Cone=3 }
+public enum SceneParticleShape { Point=0, Box=1, Sphere=2, Cone=3, Circle=4 }
+public enum SceneParticleSubEmitterTrigger { None=0, Death=1, Collision=2, NormalizedTime=3 }
+public enum SceneParticleForceType { Directional=0, Attract=1, Repel=2, Vortex=3 }
+public readonly record struct SceneParticleForceField(SceneParticleForceType Type,Vector3 Position,
+    Vector3 Direction,float Strength,float Radius=0);
 
 public readonly record struct SceneParticle(Vector3 Position, Vector2 Size, Vector4 Color,
     float RotationRadians=0, Vector4? Uv=null);
@@ -51,9 +55,11 @@ public sealed class ParticleCurve
     }
 }
 public readonly record struct ParticleColorKey(float Time, Vector4 Color);
+public readonly record struct ParticleAlphaKey(float Time, float Alpha);
 public sealed class ParticleGradient
 {
-    private readonly ParticleColorKey[] keys;
+    private readonly ParticleColorKey[] colorKeys;
+    private readonly ParticleAlphaKey[] alphaKeys;
     public static ParticleGradient White => new(new(0,Vector4.One),new(1,Vector4.One));
     internal static bool ValidColor(Vector4 c) => float.IsFinite(c.X) && float.IsFinite(c.Y) &&
         float.IsFinite(c.Z) && float.IsFinite(c.W) && c.X>=0 && c.Y>=0 && c.Z>=0 && c.W>=0 && c.W<=1;
@@ -61,23 +67,63 @@ public sealed class ParticleGradient
     {
         ArgumentNullException.ThrowIfNull(keys);
         if(keys.Length==0) throw new ArgumentException("A particle gradient needs a key.",nameof(keys));
-        this.keys=(ParticleColorKey[])keys.Clone();
+        colorKeys=(ParticleColorKey[])keys.Clone();
         float last=-1;
-        foreach(var key in this.keys)
+        foreach(var key in colorKeys)
         {
             if(!float.IsFinite(key.Time) || key.Time<0 || key.Time>1 || key.Time<=last || !ValidColor(key.Color))
                 throw new ArgumentException("Invalid particle gradient key.",nameof(keys));
+            last=key.Time;
+        }
+        alphaKeys=colorKeys.Select(k=>new ParticleAlphaKey(k.Time,k.Color.W)).ToArray();
+    }
+    public ParticleGradient(IReadOnlyList<ParticleColorKey> colors,IReadOnlyList<ParticleAlphaKey> alphas)
+    {
+        ArgumentNullException.ThrowIfNull(colors); ArgumentNullException.ThrowIfNull(alphas);
+        if(colors.Count==0 || alphas.Count==0) throw new ArgumentException("A gradient needs color and alpha keys.");
+        colorKeys=colors.ToArray(); alphaKeys=alphas.ToArray();
+        float last=-1;
+        foreach(var key in colorKeys)
+        {
+            if(!float.IsFinite(key.Time) || key.Time<0 || key.Time>1 || key.Time<=last ||
+               !float.IsFinite(key.Color.X) || !float.IsFinite(key.Color.Y) || !float.IsFinite(key.Color.Z) ||
+               key.Color.X<0 || key.Color.Y<0 || key.Color.Z<0)
+                throw new ArgumentException("Invalid particle color key.",nameof(colors));
+            last=key.Time;
+        }
+        last=-1;
+        foreach(var key in alphaKeys)
+        {
+            if(!float.IsFinite(key.Time) || key.Time<0 || key.Time>1 || key.Time<=last ||
+               !float.IsFinite(key.Alpha) || key.Alpha<0 || key.Alpha>1)
+                throw new ArgumentException("Invalid particle alpha key.",nameof(alphas));
             last=key.Time;
         }
     }
     public Vector4 Evaluate(float t)
     {
         if(!float.IsFinite(t)) throw new ArgumentOutOfRangeException(nameof(t));
-        if(t<=keys[0].Time) return keys[0].Color;
-        for(int i=1;i<keys.Length;i++)
-            if(t<=keys[i].Time)
-                return Vector4.Lerp(keys[i-1].Color,keys[i].Color,(t-keys[i-1].Time)/(keys[i].Time-keys[i-1].Time));
-        return keys[^1].Color;
+        Vector3 rgb=EvaluateColor(t); float alpha=EvaluateAlpha(t);
+        return new(rgb,alpha);
+    }
+    private Vector3 EvaluateColor(float t)
+    {
+        if(t<=colorKeys[0].Time) return new(colorKeys[0].Color.X,colorKeys[0].Color.Y,colorKeys[0].Color.Z);
+        for(int i=1;i<colorKeys.Length;i++)
+            if(t<=colorKeys[i].Time)
+                return Vector3.Lerp(new(colorKeys[i-1].Color.X,colorKeys[i-1].Color.Y,colorKeys[i-1].Color.Z),
+                    new(colorKeys[i].Color.X,colorKeys[i].Color.Y,colorKeys[i].Color.Z),
+                    (t-colorKeys[i-1].Time)/(colorKeys[i].Time-colorKeys[i-1].Time));
+        var c=colorKeys[^1].Color; return new(c.X,c.Y,c.Z);
+    }
+    private float EvaluateAlpha(float t)
+    {
+        if(t<=alphaKeys[0].Time) return alphaKeys[0].Alpha;
+        for(int i=1;i<alphaKeys.Length;i++)
+            if(t<=alphaKeys[i].Time)
+                return alphaKeys[i-1].Alpha+(alphaKeys[i].Alpha-alphaKeys[i-1].Alpha)*
+                    ((t-alphaKeys[i-1].Time)/(alphaKeys[i].Time-alphaKeys[i-1].Time));
+        return alphaKeys[^1].Alpha;
     }
 }
 public sealed record SceneParticleEmitterSettings
@@ -91,6 +137,7 @@ public sealed record SceneParticleEmitterSettings
     public int Seed { get; init; }=1;
     public ParticleRange LifetimeSeconds { get; init; }=new(1,1);
     public ParticleRange Speed { get; init; }=new(1,1);
+    public float VelocityDivergenceRadians { get; init; }
     public ParticleRange RotationRadians { get; init; }=new(0,0);
     public ParticleRange AngularSpeedRadians { get; init; }=new(0,0);
     public Vector2 StartSize { get; init; }=Vector2.One;
@@ -98,6 +145,18 @@ public sealed record SceneParticleEmitterSettings
     public ParticleCurve SizeOverLife { get; init; }=ParticleCurve.Constant(1);
     public ParticleGradient ColorOverLife { get; init; }=ParticleGradient.White;
     public Vector3 Gravity { get; init; }
+    public Vector3 Force { get; init; }
+    public IReadOnlyList<SceneParticleForceField> ForceFields { get; init; }=Array.Empty<SceneParticleForceField>();
+    public Vector3 VelocityOverLife { get; init; }
+    public float Drag { get; init; }
+    public float TurbulenceIntensity { get; init; }
+    public float TurbulenceFrequency { get; init; }=1;
+    public uint? SubEmitterId { get; init; }
+    public int SubEmitterCount { get; init; }
+    public SceneParticleSubEmitterTrigger SubEmitterTrigger { get; init; }
+    public float SubEmitterTime { get; init; }=1;
+    public Vector4 CollisionPlane { get; init; }
+    public float CollisionBounce { get; init; }=1;
     public SceneParticleSpace Space { get; init; }=SceneParticleSpace.World;
     public SceneParticleShape Shape { get; init; }=SceneParticleShape.Point;
     public Vector3 ShapeExtents { get; init; }=Vector3.One;
@@ -135,6 +194,8 @@ public sealed class SceneParticleEmitter
     public double TimeSeconds => time;
     private static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
     private static bool Finite(Vector2 v) => float.IsFinite(v.X) && float.IsFinite(v.Y);
+    private static bool Finite(Vector4 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) &&
+        float.IsFinite(v.Z) && float.IsFinite(v.W);
     public SceneParticleEmitter(SceneParticleEmitterSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -143,9 +204,26 @@ public sealed class SceneParticleEmitter
            !float.IsFinite(settings.RatePerSecond) || settings.RatePerSecond<0 || settings.RatePerSecond>100000 ||
            settings.MaxParticles<1 || settings.MaxParticles>262144 ||
            !settings.LifetimeSeconds.Valid || settings.LifetimeSeconds.Min<=0 ||
-           !settings.Speed.Valid || !settings.RotationRadians.Valid || !settings.AngularSpeedRadians.Valid ||
+           !settings.Speed.Valid || !float.IsFinite(settings.VelocityDivergenceRadians) ||
+           settings.VelocityDivergenceRadians<0 || settings.VelocityDivergenceRadians>MathF.PI ||
+           !settings.RotationRadians.Valid || !settings.AngularSpeedRadians.Valid ||
            !Finite(settings.StartSize) || settings.StartSize.X<=0 || settings.StartSize.Y<=0 ||
-           !ParticleGradient.ValidColor(settings.StartColor) || !Finite(settings.Gravity) ||
+           !ParticleGradient.ValidColor(settings.StartColor) || !Finite(settings.Gravity) || !Finite(settings.Force) ||
+           !Finite(settings.VelocityOverLife) || !float.IsFinite(settings.Drag) || settings.Drag<0 ||
+           settings.ForceFields is null || settings.ForceFields.Count>4 ||
+           settings.ForceFields.Any(f=>!Enum.IsDefined(f.Type) || !Finite(f.Position) || !Finite(f.Direction) ||
+               !float.IsFinite(f.Strength) || !float.IsFinite(f.Radius) || f.Radius<0 ||
+               ((f.Type is SceneParticleForceType.Directional or SceneParticleForceType.Vortex) &&
+                f.Direction.LengthSquared()<1e-12f)) ||
+           !float.IsFinite(settings.TurbulenceIntensity) || settings.TurbulenceIntensity<0 ||
+           !float.IsFinite(settings.TurbulenceFrequency) || settings.TurbulenceFrequency<0 ||
+           (settings.SubEmitterId.HasValue && settings.SubEmitterId.Value>=1024) ||
+           settings.SubEmitterCount<0 || settings.SubEmitterCount>262144 ||
+           !Enum.IsDefined(settings.SubEmitterTrigger) ||
+           (settings.SubEmitterTrigger!=SceneParticleSubEmitterTrigger.None && !settings.SubEmitterId.HasValue) ||
+           !float.IsFinite(settings.SubEmitterTime) || settings.SubEmitterTime<0 || settings.SubEmitterTime>1 ||
+           !Finite(settings.CollisionPlane) || !float.IsFinite(settings.CollisionBounce) ||
+           settings.CollisionBounce<0 || settings.CollisionBounce>1 ||
            !Finite(settings.ShapeExtents) || settings.ShapeExtents.X<0 || settings.ShapeExtents.Y<0 || settings.ShapeExtents.Z<0 ||
            !float.IsFinite(settings.ConeAngleRadians) || settings.ConeAngleRadians<0 || settings.ConeAngleRadians>MathF.PI ||
            !Enum.IsDefined(settings.Space) || !Enum.IsDefined(settings.Shape) || !Enum.IsDefined(settings.Blend) ||
@@ -260,6 +338,10 @@ public sealed class SceneParticleEmitter
                     float angle=2*MathF.PI*random.NextSingle(), sin=MathF.Sqrt(MathF.Max(0,1-cos*cos));
                     dir=new(sin*MathF.Cos(angle),sin*MathF.Sin(angle),cos);
                     pos=new Vector3(dir.X,dir.Y,0)*settings.ShapeExtents; break;
+                case SceneParticleShape.Circle:
+                    float radius=MathF.Sqrt(random.NextSingle())*settings.ShapeExtents.X;
+                    float theta=2*MathF.PI*random.NextSingle();
+                    pos=new(radius*MathF.Cos(theta),radius*MathF.Sin(theta),0); break;
             }
             Vector3 velocity=dir*settings.Speed.Sample(random);
             if(settings.Space==SceneParticleSpace.World)

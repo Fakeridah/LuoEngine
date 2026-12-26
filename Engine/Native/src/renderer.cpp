@@ -335,7 +335,8 @@ struct Renderer {
     ComPtr<ID3D11VertexShader> depthVs, depthSkinVs, depthLightmapVs;
     ComPtr<ID3D11PixelShader> occlusionCopyPs, occlusionReducePs;
     ComPtr<ID3D11ComputeShader> occlusionCs;
-    ComPtr<ID3D11ComputeShader> particleEmitCs, particleResetCs, particleDispatchArgsCs, particleUpdateCs, particleDrawArgsCs;
+    ComPtr<ID3D11ComputeShader> particleEmitCs, particleResetCs, particleDispatchArgsCs, particleBuildFreeArgsCs;
+    ComPtr<ID3D11ComputeShader> particleUpdateCs, particleDrawArgsCs, particleCommitFreeCs;
     ComPtr<ID3D11ComputeShader> particleCullCs, particleResetViewCountCs, particleViewDrawArgsCs;
     ComPtr<ID3D11VertexShader> gpuParticleVs;
     ComPtr<ID3D11PixelShader> gpuParticlePs;
@@ -369,10 +370,12 @@ struct Renderer {
     ComPtr<ID3D11Buffer> frameBuffer, objectBuffer, postBuffer, decalBuffer, aoBuffer, localLightsBuffer, skyBuffer, environmentBuffer, environmentBuildBuffer, spriteBuffer, ambientProbeBuffer, surfaceBuffer;
     ComPtr<ID3D11Buffer> particleBuffer, particleInstances;
     UINT particleCapacity=0;
-    ComPtr<ID3D11Buffer> gpuParticlePool, gpuParticleFreeSlots, gpuParticleActive[2], gpuParticleCounts;
+    ComPtr<ID3D11Buffer> gpuParticlePool, gpuParticleFreeSlots, gpuParticleActive[2], gpuParticleCounts, gpuParticlePendingFree;
     ComPtr<ID3D11Buffer> gpuParticleEmitRequests, gpuParticleSimBuffer, gpuParticleDrawArgs, gpuParticleEmitterFilter;
+    ComPtr<ID3D11Buffer> gpuParticleEmitterDefinitions;
     ComPtr<ID3D11ShaderResourceView> gpuParticlePoolSrv, gpuParticleActiveSrv[2], gpuParticleEmitSrv, gpuParticleEmitterFilterSrv;
-    ComPtr<ID3D11UnorderedAccessView> gpuParticlePoolUav, gpuParticleFreeUav, gpuParticleActiveUav[2], gpuParticleCountsUav, gpuParticleDrawArgsUav;
+    ComPtr<ID3D11ShaderResourceView> gpuParticleEmitterDefinitionsSrv;
+    ComPtr<ID3D11UnorderedAccessView> gpuParticlePoolUav, gpuParticleFreeUav, gpuParticleActiveUav[2], gpuParticleCountsUav, gpuParticleDrawArgsUav, gpuParticlePendingFreeUav;
     std::array<LuoGpuParticleEmitRequest,LUO_MAX_GPU_PARTICLE_EMIT_REQUESTS> gpuEmitRequests{};
     std::array<LuoGpuParticleDraw,32> gpuParticleDraws{};
     UINT gpuEmitRequestCount=0, gpuParticleDrawCount=0, gpuParticleCurrent=0;
@@ -534,6 +537,8 @@ struct Renderer {
         particleEmitCs=ComputeShader(file,"CS_Emit");
         particleResetCs=ComputeShader(file,"CS_ResetNextCount");
         particleDispatchArgsCs=ComputeShader(file,"CS_BuildDispatchArgs");
+        particleBuildFreeArgsCs=ComputeShader(file,"CS_BuildFreeArgs");
+        particleCommitFreeCs=ComputeShader(file,"CS_CommitFree");
         particleUpdateCs=ComputeShader(file,"CS_Update");
         particleDrawArgsCs=ComputeShader(file,"CS_BuildDrawArgs");
         particleCullCs=ComputeShader(file,"CS_CullParticles");
@@ -561,11 +566,20 @@ struct Renderer {
         structured(capacity,sizeof(GpuParticle),nullptr,"Create GPU particle pool",gpuParticlePool,&gpuParticlePoolSrv,&gpuParticlePoolUav);
         for(UINT i=0;i<2;++i)
             structured(capacity,sizeof(uint32_t),nullptr,"Create GPU particle active slots",gpuParticleActive[i],&gpuParticleActiveSrv[i],&gpuParticleActiveUav[i]);
-        uint32_t countData[4]={capacity,0,0,0};
-        structured(4,sizeof(uint32_t),countData,"Create GPU particle counters",gpuParticleCounts,nullptr,&gpuParticleCountsUav);
+        uint32_t countData[8]={capacity,0,0,0,0,0,0,0};
+        structured(8,sizeof(uint32_t),countData,"Create GPU particle counters",gpuParticleCounts,nullptr,&gpuParticleCountsUav);
+        structured(capacity,sizeof(uint32_t),nullptr,"Create GPU particle pending free list",gpuParticlePendingFree,nullptr,&gpuParticlePendingFreeUav);
         structured(LUO_MAX_GPU_PARTICLE_EMIT_REQUESTS,sizeof(LuoGpuParticleEmitRequest),nullptr,
             "Create GPU particle emit requests",gpuParticleEmitRequests,&gpuParticleEmitSrv,nullptr,true);
         structured(32,sizeof(uint32_t),nullptr,"Create GPU particle emitter filter",gpuParticleEmitterFilter,&gpuParticleEmitterFilterSrv,nullptr,true);
+        std::vector<LuoGpuParticleEmitterDefinition> definitions(LUO_MAX_GPU_PARTICLE_EMITTERS);
+        for(auto& def:definitions) {
+            def.subEmitterId=UINT32_MAX; def.lutCount=LUO_PARTICLE_LUT_SAMPLES;
+            def.lifetimeMin=def.lifetimeMax=1; def.maxSizeScale=1;
+            for(UINT i=0;i<LUO_PARTICLE_LUT_SAMPLES;++i) { def.sizeLut[i]=1; def.colorLut[i]={1,1,1,1}; }
+        }
+        structured(LUO_MAX_GPU_PARTICLE_EMITTERS,sizeof(LuoGpuParticleEmitterDefinition),definitions.data(),
+            "Create GPU particle emitter definitions",gpuParticleEmitterDefinitions,&gpuParticleEmitterDefinitionsSrv,nullptr);
         gpuParticleSimBuffer=ConstantBuffer(sizeof(ParticleSimGpu));
         D3D11_BUFFER_DESC args{}; args.ByteWidth=16; args.Usage=D3D11_USAGE_DEFAULT;
         args.BindFlags=D3D11_BIND_UNORDERED_ACCESS;
@@ -577,10 +591,10 @@ struct Renderer {
         Check(device->CreateUnorderedAccessView(gpuParticleDrawArgs.Get(),&ud,&gpuParticleDrawArgsUav),"Create GPU particle args UAV");
     }
     void ClearParticleComputeBindings() {
-        ID3D11UnorderedAccessView* noUav[5]{};
-        ID3D11ShaderResourceView* noSrv[5]{};
-        context->CSSetUnorderedAccessViews(0,5,noUav,nullptr);
-        context->CSSetShaderResources(0,5,noSrv);
+        ID3D11UnorderedAccessView* noUav[6]{};
+        ID3D11ShaderResourceView* noSrv[6]{};
+        context->CSSetUnorderedAccessViews(0,6,noUav,nullptr);
+        context->CSSetShaderResources(0,6,noSrv);
         context->CSSetShader(nullptr,nullptr,0);
     }
     void StepGpuParticles(float dt,LuoVec3 gravity,float drag) {
@@ -602,8 +616,9 @@ struct Renderer {
             ID3D11UnorderedAccessView* uavs[]={gpuParticleCountsUav.Get(),gpuParticleFreeUav.Get(),
                 gpuParticlePoolUav.Get(),gpuParticleActiveUav[gpuParticleCurrent].Get(),nullptr};
             context->CSSetUnorderedAccessViews(0,5,uavs,nullptr);
-            ID3D11ShaderResourceView* srvs[]={gpuParticleEmitSrv.Get(),nullptr};
-            context->CSSetShaderResources(0,2,srvs); context->CSSetShader(particleEmitCs.Get(),nullptr,0);
+            ID3D11ShaderResourceView* srvs[6]={gpuParticleEmitSrv.Get(),nullptr,nullptr,nullptr,nullptr,
+                gpuParticleEmitterDefinitionsSrv.Get()};
+            context->CSSetShaderResources(0,6,srvs); context->CSSetShader(particleEmitCs.Get(),nullptr,0);
             context->Dispatch((gpuEmitRequestCount+63)/64,1,1);
             ClearParticleComputeBindings();
         }
@@ -622,11 +637,25 @@ struct Renderer {
         context->Dispatch(1,1,1); ClearParticleComputeBindings();
 
         ID3D11UnorderedAccessView* updateUavs[]={gpuParticleCountsUav.Get(),gpuParticleFreeUav.Get(),
-            gpuParticlePoolUav.Get(),gpuParticleActiveUav[1-gpuParticleCurrent].Get(),nullptr};
-        context->CSSetUnorderedAccessViews(0,5,updateUavs,nullptr);
-        ID3D11ShaderResourceView* activeIn[]={nullptr,gpuParticleActiveSrv[gpuParticleCurrent].Get()};
-        context->CSSetShaderResources(0,2,activeIn); context->CSSetConstantBuffers(0,1,&cb);
+            gpuParticlePoolUav.Get(),gpuParticleActiveUav[1-gpuParticleCurrent].Get(),nullptr,
+            gpuParticlePendingFreeUav.Get()};
+        context->CSSetUnorderedAccessViews(0,6,updateUavs,nullptr);
+        ID3D11ShaderResourceView* activeIn[6]={nullptr,gpuParticleActiveSrv[gpuParticleCurrent].Get(),
+            nullptr,nullptr,nullptr,gpuParticleEmitterDefinitionsSrv.Get()};
+        context->CSSetShaderResources(0,6,activeIn); context->CSSetConstantBuffers(0,1,&cb);
         context->CSSetShader(particleUpdateCs.Get(),nullptr,0);
+        context->DispatchIndirect(gpuParticleDrawArgs.Get(),0); ClearParticleComputeBindings();
+
+        ID3D11UnorderedAccessView* freeArgsUavs[5]={gpuParticleCountsUav.Get(),nullptr,nullptr,nullptr,argsUav};
+        context->CSSetUnorderedAccessViews(0,5,freeArgsUavs,nullptr);
+        context->CSSetConstantBuffers(0,1,&cb);
+        context->CSSetShader(particleBuildFreeArgsCs.Get(),nullptr,0);
+        context->Dispatch(1,1,1); ClearParticleComputeBindings();
+
+        ID3D11UnorderedAccessView* commitUavs[6]={gpuParticleCountsUav.Get(),gpuParticleFreeUav.Get(),
+            nullptr,nullptr,nullptr,gpuParticlePendingFreeUav.Get()};
+        context->CSSetUnorderedAccessViews(0,6,commitUavs,nullptr);
+        context->CSSetConstantBuffers(0,1,&cb); context->CSSetShader(particleCommitFreeCs.Get(),nullptr,0);
         context->DispatchIndirect(gpuParticleDrawArgs.Get(),0); ClearParticleComputeBindings();
 
         sim.currentCountIndex=sim.nextCountIndex;
@@ -669,9 +698,10 @@ struct Renderer {
         ID3D11UnorderedAccessView* cullUavs[5]={gpuParticleCountsUav.Get(),nullptr,nullptr,
             gpuParticleActiveUav[1-gpuParticleCurrent].Get(),nullptr};
         context->CSSetUnorderedAccessViews(0,5,cullUavs,nullptr);
-        ID3D11ShaderResourceView* cullSrvs[5]={nullptr,gpuParticleActiveSrv[gpuParticleCurrent].Get(),
-            gpuParticlePoolSrv.Get(),hiz.srv.Get(),gpuParticleEmitterFilterSrv.Get()};
-        context->CSSetShaderResources(0,5,cullSrvs);
+        ID3D11ShaderResourceView* cullSrvs[6]={nullptr,gpuParticleActiveSrv[gpuParticleCurrent].Get(),
+            gpuParticlePoolSrv.Get(),hiz.srv.Get(),gpuParticleEmitterFilterSrv.Get(),
+            gpuParticleEmitterDefinitionsSrv.Get()};
+        context->CSSetShaderResources(0,6,cullSrvs);
         context->CSSetConstantBuffers(0,1,&simCb); context->CSSetConstantBuffers(7,1,&cameraCb);
         context->CSSetShader(particleCullCs.Get(),nullptr,0);
         context->DispatchIndirect(gpuParticleDrawArgs.Get(),0); ClearParticleComputeBindings();
@@ -680,6 +710,44 @@ struct Renderer {
         context->CSSetUnorderedAccessViews(0,5,viewArgsUavs,nullptr);
         context->CSSetConstantBuffers(0,1,&simCb); context->CSSetShader(particleViewDrawArgsCs.Get(),nullptr,0);
         context->Dispatch(1,1,1); ClearParticleComputeBindings();
+    }
+    void ConfigureGpuParticleEmitter(uint32_t emitterId,const LuoGpuParticleEmitterDefinition& d) {
+        Idle();
+        if(emitterId>=LUO_MAX_GPU_PARTICLE_EMITTERS || d.shape>LUO_PARTICLE_SHAPE_CIRCLE || d.space>1 ||
+           d.subEmitterTrigger>LUO_PARTICLE_SUB_TIME || (d.flags&~3u)!=0 ||
+           (d.subEmitterId!=UINT32_MAX && d.subEmitterId>=LUO_MAX_GPU_PARTICLE_EMITTERS) ||
+           (d.subEmitterTrigger!=LUO_PARTICLE_SUB_NONE && d.subEmitterId==UINT32_MAX) ||
+           d.subEmitterCount>LUO_MAX_GPU_PARTICLES || !d.lutCount || d.lutCount>LUO_PARTICLE_LUT_SAMPLES ||
+           d.forceFieldCount>LUO_MAX_PARTICLE_FORCE_FIELDS ||
+           !Finite(d.shapeExtents) || d.shapeExtents.x<0 || d.shapeExtents.y<0 || d.shapeExtents.z<0 ||
+           !Finite(d.coneAngle) || d.coneAngle<0 || d.coneAngle>3.141592653589793f ||
+           !Finite(d.speedMin) || !Finite(d.speedMax) || d.speedMin<0 || d.speedMax<d.speedMin ||
+           !Finite(d.lifetimeMin) || !Finite(d.lifetimeMax) || d.lifetimeMin<=0 || d.lifetimeMax<d.lifetimeMin ||
+           !Finite(d.velocityDivergence) || d.velocityDivergence<0 || d.velocityDivergence>3.141592653589793f ||
+           !Finite(d.drag) || d.drag<0 || !Finite(d.turbulenceIntensity) || d.turbulenceIntensity<0 ||
+           !Finite(d.turbulenceFrequency) || d.turbulenceFrequency<0 || !Finite(d.subEmitterTime) ||
+           d.subEmitterTime<0 || d.subEmitterTime>1 || !Finite(d.collisionBounce) || d.collisionBounce<0 ||
+           d.collisionBounce>1 || !Finite(d.gravity) || !Finite(d.force) || !Finite(d.velocityOverLife) ||
+           !Finite(d.collisionPlane) || !Finite(d.maxSizeScale) || d.maxSizeScale<0)
+            Fail("Invalid GPU particle emitter definition");
+        for(UINT i=0;i<d.forceFieldCount;++i) {
+            const auto& f=d.forceFields[i];
+            if(f.type>LUO_PARTICLE_FORCE_VORTEX || !Finite(f.strength) || !Finite(f.radius) || f.radius<0 ||
+               !Finite(f.position) || !Finite(f.direction) ||
+               ((f.type==LUO_PARTICLE_FORCE_DIRECTIONAL || f.type==LUO_PARTICLE_FORCE_VORTEX) &&
+                f.direction.x*f.direction.x+f.direction.y*f.direction.y+f.direction.z*f.direction.z<1e-12f))
+                Fail("Invalid GPU particle force field");
+        }
+        for(UINT i=0;i<d.lutCount;++i) {
+            const auto& c=d.colorLut[i];
+            if(!Finite(d.sizeLut[i]) || d.sizeLut[i]<0 || d.sizeLut[i]>d.maxSizeScale ||
+               !Finite(c) || c.x<0 || c.y<0 || c.z<0 || c.x>65504 || c.y>65504 ||
+               c.z>65504 || c.w<0 || c.w>1)
+                Fail("Invalid GPU particle LUT");
+        }
+        UINT left=emitterId*sizeof(LuoGpuParticleEmitterDefinition);
+        D3D11_BOX box{left,0,0,left+sizeof(LuoGpuParticleEmitterDefinition),1,1};
+        context->UpdateSubresource(gpuParticleEmitterDefinitions.Get(),0,&box,&d,0,0);
     }
     explicit Renderer(HWND hwnd, int width, int height, const wchar_t* shaderPath) : window(hwnd) {
         if (!IsWindow(hwnd) || GetWindowThreadProcessId(hwnd, nullptr) != thread || !SizeOk(width, height) || !shaderPath || !*shaderPath)
@@ -2300,8 +2368,9 @@ struct Renderer {
         context->UpdateSubresource(particleBuffer.Get(),0,nullptr,&constants,0,0);
         ID3D11Buffer* cb=particleBuffer.Get(); context->VSSetConstantBuffers(7,1,&cb);
         context->PSSetConstantBuffers(7,1,&cb);
-        ID3D11ShaderResourceView* particleSrvs[]={gpuParticleActiveSrv[1-gpuParticleCurrent].Get(),gpuParticlePoolSrv.Get()};
-        context->VSSetShaderResources(0,2,particleSrvs);
+        ID3D11ShaderResourceView* particleSrvs[6]={gpuParticleActiveSrv[1-gpuParticleCurrent].Get(),
+            gpuParticlePoolSrv.Get(),nullptr,nullptr,nullptr,gpuParticleEmitterDefinitionsSrv.Get()};
+        context->VSSetShaderResources(0,6,particleSrvs);
         context->IASetInputLayout(nullptr); context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         ID3D11Buffer* noVertex=nullptr; UINT zero=0; context->IASetVertexBuffers(0,1,&noVertex,&zero,&zero);
         context->IASetIndexBuffer(nullptr,DXGI_FORMAT_UNKNOWN,0);
@@ -2313,7 +2382,7 @@ struct Renderer {
         context->PSSetShaderResources(0,1,&texture); context->PSSetSamplers(0,1,&sampler);
         context->OMSetBlendState(reactive ? nullptr : draw.blend==LUO_PARTICLE_ADDITIVE ? additiveBlend.Get() : alphaBlend.Get(),nullptr,0xffffffff);
         context->DrawInstancedIndirect(gpuParticleDrawArgs.Get(),0);
-        ID3D11ShaderResourceView* empty[2]{}; context->VSSetShaderResources(0,2,empty);
+        ID3D11ShaderResourceView* empty[6]{}; context->VSSetShaderResources(0,6,empty);
         context->PSSetShaderResources(0,1,empty);
     }
     void QueueSprite(const LuoScreenSprite* sprite, const LuoVec4* opacity, const LuoVec4* clip=nullptr, bool mipmapped=false) {
@@ -2798,9 +2867,9 @@ int32_t LUO_CALL LuoRendererEmitGpuParticles(void* renderer,const LuoGpuParticle
             if(!Finite(p.position) || !Finite(p.size) || p.size<=0 || !Finite(p.velocity) ||
                !Finite(p.lifetime) || p.lifetime<=0 || !Finite(p.color) ||
                p.color.x<0 || p.color.y<0 || p.color.z<0 || p.color.x>65504 || p.color.y>65504 ||
-               p.color.z>65504 || p.color.w<0 || p.color.w>1 ||
+               p.color.z>65504 || p.color.w<0 || p.color.w>1 || !Finite(p.sizeY) || p.sizeY<=0 || p.sizeY>65504 ||
                !Finite(p.rotation) || !Finite(p.angularSpeed) || !p.count || p.count>LUO_MAX_GPU_PARTICLES ||
-               p.emitterId>0xffffu)
+               p.emitterId>=LUO_MAX_GPU_PARTICLE_EMITTERS)
                 Fail("Invalid GPU particle emit request");
             r.gpuEmitRequests[r.gpuEmitRequestCount++]=p;
         }
@@ -2810,12 +2879,20 @@ int32_t LUO_CALL LuoRendererEmitGpuParticles(void* renderer,const LuoGpuParticle
 int32_t LUO_CALL LuoRendererGpuParticleStep(void* renderer,float deltaTime,LuoVec3 gravity,float drag) {
     return Safe<int32_t>(0,[&] { Get(renderer).StepGpuParticles(deltaTime,gravity,drag); return 1; });
 }
+int32_t LUO_CALL LuoRendererConfigureGpuParticleEmitter(void* renderer,uint32_t emitterId,
+    const LuoGpuParticleEmitterDefinition* definition) {
+    return Safe<int32_t>(0,[&] {
+        if(!definition) Fail("Null GPU particle emitter definition");
+        Get(renderer).ConfigureGpuParticleEmitter(emitterId,*definition); return 1;
+    });
+}
 int32_t LUO_CALL LuoRendererDrawGpuParticles(void* renderer,const LuoGpuParticleDraw* draw) {
     return Safe<int32_t>(0,[&] {
         auto& r=Get(renderer); r.Active();
         if(!draw || r.gpuParticleDrawCount>=r.gpuParticleDraws.size() ||
            (draw->blend!=LUO_PARTICLE_ALPHA && draw->blend!=LUO_PARTICLE_ADDITIVE) ||
-           !Finite(draw->sortDepth) || !Finite(draw->right) || !Finite(draw->up) || draw->emitterId>0xffffu)
+           !Finite(draw->sortDepth) || !Finite(draw->right) || !Finite(draw->up) ||
+           draw->emitterId>=LUO_MAX_GPU_PARTICLE_EMITTERS)
             Fail("Invalid GPU particle draw");
         auto length=[](LuoVec3 v) { return v.x*v.x+v.y*v.y+v.z*v.z; };
         float dot=draw->right.x*draw->up.x+draw->right.y*draw->up.y+draw->right.z*draw->up.z;

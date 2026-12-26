@@ -26,12 +26,17 @@ struct alignas(16) ParticleSimGpu {
     uint32_t hizMipCount, emitterFilterCount, simPad[2];
     float depthBias; float gravity[3];
 };
+static_assert(sizeof(LuoParticleForceField)==36 && sizeof(LuoGpuParticleEmitterDefinition)==1600
+    && offsetof(LuoGpuParticleEmitterDefinition,forceFields)==176
+    && offsetof(LuoGpuParticleEmitterDefinition,sizeLut)==320
+    && offsetof(LuoGpuParticleEmitterDefinition,colorLut)==576);
 static_assert(sizeof(LuoParticle)==64 && offsetof(LuoParticle,color)==32 && offsetof(LuoParticle,uv)==48);
 static_assert(sizeof(ParticleGpu)==112);
 static_assert(sizeof(GpuParticle)==64 && offsetof(GpuParticle,colorRG)==48
     && offsetof(GpuParticle,emitterId)==56 && offsetof(GpuParticle,flags)==60);
 static_assert(sizeof(LuoGpuParticleEmitRequest)==80 && offsetof(LuoGpuParticleEmitRequest,color)==32
     && offsetof(LuoGpuParticleEmitRequest,rotation)==48 && offsetof(LuoGpuParticleEmitRequest,emitterId)==64
+    && offsetof(LuoGpuParticleEmitRequest,sizeY)==68
     && sizeof(ParticleSimGpu)==64 && offsetof(ParticleSimGpu,depthBias)==48
     && offsetof(ParticleSimGpu,gravity)==52);
 static_assert(sizeof(LuoGpuParticleDraw)==40 && offsetof(LuoGpuParticleDraw,emitterId)==36);
