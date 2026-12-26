@@ -1,6 +1,6 @@
 # 通用 GPU 粒子系统方案（PARTICLE_SYSTEM_PLAN）
 
-> 状态：**代码与资产已落地**。P4 已提取 13 份 Unity 序列化契约并生成 13 个 JSON 运行资产；下表逐项标注尚未移植的图材质、纹理或输出差异。`Luo.Rendering` Release 构建通过；`LUO.Game` 构建被现有 Portal/SourcePlayer 编译错误挡住。没有 Unity 编辑器，暂不能做像素级验收。
+> 状态：**P1–P4 实现已落地**。P4 已提取 13 份 Unity 序列化契约并生成 13 个 JSON 运行资产；下表逐项标注尚未移植的图材质、纹理或输出差异。干净隔离 worktree 的 `LUO.Game` Release 与 `LuoNative` Release 构建均通过；没有 Unity 编辑器，暂不能做像素级验收。
 > 来源权威：`D:\Unity\LUO`（只读）> Source > `MASTER_PLAN.md`。冲突优先级见 `AGENTS.md`。
 
 ## 0. 给 Codex 的开工指引

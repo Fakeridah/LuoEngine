@@ -25,6 +25,16 @@
 - [ ] T-M8 程序化材质预设 lit.checker/noise/brick
 - [ ] T-M9（可选，用户点名）旧关转换工具
 
+## particles（通用 GPU 粒子系统；开场 lane=particles）
+
+> 完整方案见 `Workstreams/PARTICLE_SYSTEM_PLAN.md`，逐条实现步骤/写读路径/审查清单见 `MASTER_PLAN.md` §13。一条任务=一个对话，按队列从上到下做第一条 `[ ]`。
+
+- [x] 6d46847 T-P0 S1 GPU 粒子底座：ParticleSim.hlsl + 粒子池/free-list/indirect draw + 原生 ABI + 托管封装
+- [x] 0639656 T-P1 S2 通用模拟模块：形状/曲线/渐变(HDR)/重力/阻力/噪声/力场/旋转/子发射器
+- [x] 0639656 T-P2 S3 特效资产格式 + EffectManager：JSON 定义 + 生命周期/播放控制/池化/事件解耦，迁移并删除 WeaponParticleSystems 硬编码
+- [x] 0639656 T-P3 S4 渲染增强：软粒子/Trail-Ribbon/Mesh 输出/Billboard 朝向模式
+- [x] 0639656 T-P4 S5 Unity .vfx 契约提取与 13 效果逐项复刻：提取器 + 资产 + 对照表
+
 ## webcore（默认 Codex 窗口 B 或 Grok 窗口 B；开场 lane=webcore）
 
 - [x] d444a3e T-W0 环境核对 + 安装清单
