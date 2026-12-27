@@ -74,10 +74,23 @@ internal static class Program
         int portalWalkStartIndex = Array.IndexOf(args, "--portal-walk-start-frame");
         int? portalWalkStartFrame = portalWalkStartIndex >= 0 && portalWalkStartIndex + 1 < args.Length &&
             int.TryParse(args[portalWalkStartIndex + 1], out int parsedWalkStartFrame) ? parsedWalkStartFrame : null;
+        int? portalWalkCaptureStartFrame = null, portalWalkCaptureEndFrame = null;
+        int portalWalkCaptureRangeIndex = Array.IndexOf(args, "--portal-walk-capture-frames");
         bool launcherRequested = args.Contains("--launcher");
         bool fromLauncher = args.Contains("--from-launcher");
         try
         {
+            if (portalWalkCaptureRangeIndex >= 0)
+            {
+                if (portalWalkCaptureRangeIndex + 1 >= args.Length)
+                    throw new ArgumentException("--portal-walk-capture-frames requires start:end");
+                string[] range = args[portalWalkCaptureRangeIndex + 1].Split(':', StringSplitOptions.TrimEntries);
+                if (range.Length != 2 || !int.TryParse(range[0], out int startFrame) ||
+                    !int.TryParse(range[1], out int endFrame) || startFrame < 0 || endFrame < startFrame || endFrame > 255)
+                    throw new ArgumentException("--portal-walk-capture-frames requires a range from 0:0 through 255:255");
+                portalWalkCaptureStartFrame = startFrame;
+                portalWalkCaptureEndFrame = endFrame;
+            }
             string? project = null, level = null;
             for (int i = 0; i < args.Length; i++)
             {
@@ -86,6 +99,7 @@ internal static class Program
                 else if (args[i] == "--capture") { if (++i >= args.Length) throw new ArgumentException("--capture requires a path"); }
                 else if (args[i] == "--portal-overlap") { if (++i >= args.Length) throw new ArgumentException("--portal-overlap requires a case"); }
                 else if (args[i] == "--portal-walk-start-frame") { if (++i >= args.Length) throw new ArgumentException("--portal-walk-start-frame requires a frame number"); }
+                else if (args[i] == "--portal-walk-capture-frames") { if (++i >= args.Length) throw new ArgumentException("--portal-walk-capture-frames requires start:end"); }
                 else if (args[i] == "--verify" || args[i] == "--render-check" ||
                          args[i] == "--from-launcher" || args[i] == "--launcher" ||
                          args[i] == "--no-ring" || args[i] == "--shoot-portals" ||
@@ -125,7 +139,9 @@ internal static class Program
                     portalOverlapForceLatestFringeVisible: args.Contains("--portal-overlap-force-latest-fringe-visible"),
                     portalOverlapHideFringes: args.Contains("--portal-overlap-hide-fringes"),
                     portalOverlapRenderMappedCamera: args.Contains("--portal-overlap-render-mapped-camera"),
-                    portalWalkStartFrame: portalWalkStartFrame);
+                    portalWalkStartFrame: portalWalkStartFrame,
+                    portalWalkCaptureStartFrame: portalWalkCaptureStartFrame,
+                    portalWalkCaptureEndFrame: portalWalkCaptureEndFrame);
                 return 0;
             }
             if (verify)

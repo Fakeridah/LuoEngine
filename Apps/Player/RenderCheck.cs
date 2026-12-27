@@ -43,7 +43,7 @@ internal static class RenderCheck
         Console.WriteLine("Render check passed: " + game.Context.Level.Id);
     }
 
-    public static void Capture(ProjectFile project, string? level, ISaveStore saves, string outputPng, bool weaponRing, bool shootPortals = false, bool walkPortal = false, string? portalOverlapCase = null, bool portalOverlapNoFringeSort = false, bool portalOverlapForceLatestFringeVisible = false, bool portalOverlapHideFringes = false, bool portalOverlapRenderMappedCamera = false, int? portalWalkStartFrame = null)
+    public static void Capture(ProjectFile project, string? level, ISaveStore saves, string outputPng, bool weaponRing, bool shootPortals = false, bool walkPortal = false, string? portalOverlapCase = null, bool portalOverlapNoFringeSort = false, bool portalOverlapForceLatestFringeVisible = false, bool portalOverlapHideFringes = false, bool portalOverlapRenderMappedCamera = false, int? portalWalkStartFrame = null, int? portalWalkCaptureStartFrame = null, int? portalWalkCaptureEndFrame = null)
     {
         if (portalOverlapCase is not null)
             Environment.SetEnvironmentVariable("LUO_PORTAL_OVERLAP_DIAGNOSTICS", "1");
@@ -167,6 +167,19 @@ internal static class RenderCheck
                 LogPortalOverlapDiagnostics(game);
             if (walkPortal && (i % 20 == 0 || i == 255))
                 Console.WriteLine($"PortalWalkCapture frame={i} camera={Format(game.Context.Camera.Position)}");
+            if (walkPortal && portalWalkCaptureStartFrame is int captureStart &&
+                portalWalkCaptureEndFrame is int captureEnd && i >= captureStart && i <= captureEnd)
+            {
+                string capturePath = Path.GetFullPath(outputPng);
+                string framePath = Path.Combine(Path.GetDirectoryName(capturePath)!,
+                    $"{Path.GetFileNameWithoutExtension(capturePath)}_frame_{i:D3}{Path.GetExtension(capturePath)}");
+                game.Context.FrameCaptures.Request(frame =>
+                {
+                    using var stream = File.Create(framePath);
+                    frame.WritePng(stream);
+                });
+                Console.WriteLine($"PortalWalkFrame frame={i} camera={Format(game.Context.Camera.Position)} path={framePath}");
+            }
             if (portalOverlapCase is not null && i == 255)
             {
                 LogPortalOverlapDiagnostics(game);
