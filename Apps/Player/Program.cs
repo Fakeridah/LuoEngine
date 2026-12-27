@@ -68,6 +68,12 @@ internal static class Program
         bool renderCheck = args.Contains("--render-check");
         int captureIndex = Array.IndexOf(args, "--capture");
         string? capturePath = captureIndex >= 0 && captureIndex + 1 < args.Length ? args[captureIndex + 1] : null;
+        int portalOverlapIndex = Array.IndexOf(args, "--portal-overlap");
+        string? portalOverlapCase = portalOverlapIndex >= 0 && portalOverlapIndex + 1 < args.Length
+            ? args[portalOverlapIndex + 1] : null;
+        int portalWalkStartIndex = Array.IndexOf(args, "--portal-walk-start-frame");
+        int? portalWalkStartFrame = portalWalkStartIndex >= 0 && portalWalkStartIndex + 1 < args.Length &&
+            int.TryParse(args[portalWalkStartIndex + 1], out int parsedWalkStartFrame) ? parsedWalkStartFrame : null;
         bool launcherRequested = args.Contains("--launcher");
         bool fromLauncher = args.Contains("--from-launcher");
         try
@@ -78,10 +84,15 @@ internal static class Program
                 if (args[i] == "--project") project = ++i < args.Length ? args[i] : throw new ArgumentException("--project requires a path");
                 else if (args[i] == "--level") level = ++i < args.Length ? args[i] : throw new ArgumentException("--level requires an ID");
                 else if (args[i] == "--capture") { if (++i >= args.Length) throw new ArgumentException("--capture requires a path"); }
+                else if (args[i] == "--portal-overlap") { if (++i >= args.Length) throw new ArgumentException("--portal-overlap requires a case"); }
+                else if (args[i] == "--portal-walk-start-frame") { if (++i >= args.Length) throw new ArgumentException("--portal-walk-start-frame requires a frame number"); }
                 else if (args[i] == "--verify" || args[i] == "--render-check" ||
                          args[i] == "--from-launcher" || args[i] == "--launcher" ||
                          args[i] == "--no-ring" || args[i] == "--shoot-portals" ||
-                         args[i] == "--walk-portal") { }
+                         args[i] == "--walk-portal" || args[i] == "--portal-overlap-no-fringe-sort" ||
+                         args[i] == "--portal-overlap-force-latest-fringe-visible" ||
+                         args[i] == "--portal-overlap-hide-fringes" ||
+                         args[i] == "--portal-overlap-render-mapped-camera") { }
                 else if (args[i] == "--dump-proc") { if (++i >= args.Length) throw new ArgumentException("--dump-proc requires level id"); }
                 else if (args[i].EndsWith(".luoproject", StringComparison.OrdinalIgnoreCase)) project = args[i];
                 else throw new ArgumentException("Unknown argument: " + args[i]);
@@ -108,7 +119,13 @@ internal static class Program
                 RenderCheck.Capture(ProjectFile.Open(project), level, new MemorySaves(), capturePath,
                     weaponRing: !args.Contains("--no-ring"),
                     shootPortals: args.Contains("--shoot-portals"),
-                    walkPortal: args.Contains("--walk-portal"));
+                    walkPortal: args.Contains("--walk-portal"),
+                    portalOverlapCase: portalOverlapCase,
+                    portalOverlapNoFringeSort: args.Contains("--portal-overlap-no-fringe-sort"),
+                    portalOverlapForceLatestFringeVisible: args.Contains("--portal-overlap-force-latest-fringe-visible"),
+                    portalOverlapHideFringes: args.Contains("--portal-overlap-hide-fringes"),
+                    portalOverlapRenderMappedCamera: args.Contains("--portal-overlap-render-mapped-camera"),
+                    portalWalkStartFrame: portalWalkStartFrame);
                 return 0;
             }
             if (verify)

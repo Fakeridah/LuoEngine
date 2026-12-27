@@ -32,17 +32,16 @@ FullscreenVertex VSFull(uint id : SV_VertexID)
 
 // Unity PortalApertureRendererFeature.cs:202-205 passes _OverlapColor from
 // GetMostRecentlyPlacedPortalColor(); fallback is (0, 0.58431375, 1, 1).
-float4 CompositeSample(FullscreenVertex input, float4 overlapColor) : SV_Target
+float4 CompositeSample(FullscreenVertex input) : SV_Target
 {
-    if (any(input.uv < 0.0) || any(input.uv > 1.0))
-        return overlapColor;
-    float4 c = PortalView.SampleLevel(LinearClamp, input.uv, 0);
-    return any(isnan(c.rgb)) ? overlapColor : c;
+    // Unity PortalApertureRendererFeature samples _MainTex directly; an
+    // invalid/out-of-range sample is not replaced with the overlap color.
+    return PortalView.SampleLevel(LinearClamp, input.uv, 0);
 }
 
 float4 PSComposite(FullscreenVertex input) : SV_Target
 {
-    return CompositeSample(input, OverlapColor);
+    return CompositeSample(input);
 }
 
 float4 PSOverlap(FullscreenVertex input) : SV_Target

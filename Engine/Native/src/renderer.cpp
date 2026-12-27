@@ -24,6 +24,8 @@
 #include <DirectXMath.h>
 #include <wrl/client.h>
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -53,13 +55,17 @@ constexpr uint32_t Transparent = LUO_TRANSPARENT, AlphaClip = LUO_ALPHA_CLIP, Do
 constexpr uint32_t ScreenTexture = 32;
 // Unity _OverlapColor is passed per-frame via LuoFrame.portalOverlapColor.
 constexpr uint32_t PortalSlot1 = 256;
+// Unity Portal.SetPortalEffectRenderOrder: later placed VFX renders after its partner.
+constexpr uint32_t PortalFringeRenderAfterPartner = 128;
 // Managed flag: Portals/Outline mesh on the main view (stencil ref 0).
 // portalWhite / portalBlack noise fringe (alpha clip), drawn after portal composite.
 constexpr uint32_t PortalFringe = 1024;
 constexpr uint32_t PortalGunStencil = 2048;
-// Bits 12-13 encode RecursivePortal pair batch (Unity: one PortalAperture pass per pair).
+// Bits 12-15 encode up to 16 RecursivePortal pair batches (one pass per pair).
 constexpr uint32_t PortalBatchBit0 = 4096;
 constexpr uint32_t PortalBatchBit1 = 8192;
+constexpr uint32_t PortalBatchBit2 = 16384;
+constexpr uint32_t PortalBatchBit3 = 32768;
 
 [[noreturn]] void Fail(const std::string& message) { throw std::runtime_error(message); }
 void Check(HRESULT hr, const char* operation) {
@@ -146,7 +152,7 @@ bool ValidDraw(const LuoDraw& d) {
         Finite(m.normalStrength) && Finite(m.occlusionStrength) &&
         (!(m.flags & ScreenTexture) || m.baseTexture != 0) &&
         (!(m.flags & LuoPreserveTransparentSpecular) || ((m.flags & Transparent) && !(m.flags & (AlphaClip | LUO_RENDER_UNLIT | ScreenTexture)))) &&
-        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalSlot1 | PortalFringe | PortalGunStencil | PortalBatchBit0 | PortalBatchBit1));
+        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalFringeRenderAfterPartner | PortalSlot1 | PortalFringe | PortalGunStencil | PortalBatchBit0 | PortalBatchBit1 | PortalBatchBit2 | PortalBatchBit3));
 }
 template<class T, class F> T Safe(T fallback, F&& f) noexcept {
     try { LuoSetError(""); return f(); }
@@ -913,7 +919,7 @@ struct Renderer {
         Check(device->CreateDepthStencilState(&d, &noDepth), "Create no-depth state");
         D3D11_RASTERIZER_DESC markRast{};
         markRast.FillMode = D3D11_FILL_SOLID;
-        markRast.CullMode = D3D11_CULL_NONE;
+        markRast.CullMode = D3D11_CULL_BACK;
         markRast.DepthClipEnable = TRUE;
         markRast.DepthBias = -1;
         markRast.SlopeScaledDepthBias = -1.f;
@@ -922,7 +928,10 @@ struct Renderer {
             D3D11_BUFFER_DESC cbd{};
             cbd.Usage = D3D11_USAGE_DEFAULT;
             cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-            cbd.ByteWidth = sizeof(LuoMat4) * 2 + sizeof(LuoVec4) * 4;
+            // PortalNearCapGpu also carries Unity's _OverlapColor after the
+            // four portal vectors. Keep the native buffer at the full HLSL ABI
+            // size so PSOverlap does not read past its constant buffer.
+            cbd.ByteWidth = sizeof(LuoMat4) * 2 + sizeof(LuoVec4) * 5;
             Check(device->CreateBuffer(&cbd, nullptr, &portalCapBuffer), "Create portal cap constant buffer");
         }
         for (int p = 0; p < 2; ++p) {
@@ -1049,6 +1058,50 @@ struct Renderer {
         auto i = images.find(id); if (i != images.end()) return i->second.srv.Get();
         auto t = targets.find(id); if (t != targets.end()) return t->second.color.srv.Get();
         Fail("Unknown texture or target handle");
+    }
+    void LogPortalColorProbe(ID3D11RenderTargetView* view, const char* label) {
+        if (!view || frame.target != 0 || !(frame.portalOverlapFlags & 0x80000000u) ||
+            std::getenv("LUO_PORTAL_OVERLAP_DIAGNOSTICS") == nullptr) return;
+        ComPtr<ID3D11RenderTargetView> previousColor;
+        ComPtr<ID3D11DepthStencilView> previousDepth;
+        context->OMGetRenderTargets(1, previousColor.GetAddressOf(), previousDepth.GetAddressOf());
+        ComPtr<ID3D11Resource> resource;
+        view->GetResource(&resource);
+        ComPtr<ID3D11Texture2D> texture;
+        if (SUCCEEDED(resource.As(&texture))) {
+            D3D11_TEXTURE2D_DESC desc{};
+            texture->GetDesc(&desc);
+            if (desc.SampleDesc.Count == 1) {
+                D3D11_TEXTURE2D_DESC stagingDesc = desc;
+                stagingDesc.Usage = D3D11_USAGE_STAGING;
+                stagingDesc.BindFlags = 0;
+                stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+                stagingDesc.MiscFlags = 0;
+                ComPtr<ID3D11Texture2D> staging;
+                if (SUCCEEDED(device->CreateTexture2D(&stagingDesc, nullptr, &staging))) {
+                    context->OMSetRenderTargets(0, nullptr, nullptr);
+                    context->CopyResource(staging.Get(), texture.Get());
+                    D3D11_MAPPED_SUBRESOURCE mapped{};
+                    if (SUCCEEDED(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped))) {
+                        UINT bytesPerPixel = desc.Format == DXGI_FORMAT_R32G32B32A32_FLOAT ? 16u :
+                            desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ? 8u : 4u;
+                        UINT y = desc.Height / 2u - 60u;
+                        UINT xs[] = {desc.Width / 2u - 40u, desc.Width / 2u + 40u};
+                        const auto* bytes = static_cast<const uint8_t*>(mapped.pData);
+                        std::fprintf(stderr, "PortalColorProbe %s format=%u pixels=", label, static_cast<unsigned>(desc.Format));
+                        for (int i = 0; i < 2; ++i) {
+                            const auto* pixel = bytes + static_cast<size_t>(y) * mapped.RowPitch + static_cast<size_t>(xs[i]) * bytesPerPixel;
+                            std::fprintf(stderr, "%s(%u,%u)=", i ? "/" : "", xs[i], y);
+                            for (UINT b = 0; b < bytesPerPixel; ++b) std::fprintf(stderr, "%02X", pixel[b]);
+                        }
+                        std::fprintf(stderr, "\n");
+                        context->Unmap(staging.Get(), 0);
+                    }
+                }
+            }
+        }
+        ID3D11RenderTargetView* restoreColor = view;
+        context->OMSetRenderTargets(1, &restoreColor, previousDepth.Get());
     }
     Target& TargetFor(uint32_t id) {
         if (!id) return back;
@@ -1736,6 +1789,8 @@ struct Renderer {
     };
     bool BuildPortalNearCapParams(const LuoDraw& d, PortalNearCapGpu& out, bool depthFix) {
         out.overlapColor = frame.portalOverlapColor;
+        if (d.material.flags & PortalGunStencil)
+            out.overlapColor = d.material.baseColor;
         const auto& m = MeshFor(d.mesh);
         XMMATRIX world = Matrix(d.world);
         XMVECTOR det;
@@ -1797,7 +1852,8 @@ struct Renderer {
     static int PortalCompositeBatch(const LuoDraw& d) {
         const uint32_t f = d.material.flags;
         if (!(f & PortalGunStencil)) return -1;
-        return static_cast<int>(((f & PortalBatchBit0) ? 1 : 0) | ((f & PortalBatchBit1) ? 2 : 0));
+        return static_cast<int>(((f & PortalBatchBit0) ? 1 : 0) | ((f & PortalBatchBit1) ? 2 : 0) |
+            ((f & PortalBatchBit2) ? 4 : 0) | ((f & PortalBatchBit3) ? 8 : 0));
     }
     void SyncPortalFringeTime() {
         auto now = std::chrono::steady_clock::now();
@@ -1822,8 +1878,20 @@ struct Renderer {
             BindMaterial(d.material, false, nullptr);
             context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
         };
-        for (size_t i = 0; i < draws.size(); ++i) {
-            if (!DrawIsVisible(i) || !(draws[i].material.flags & PortalFringe)) continue;
+        std::vector<size_t> fringeDraws;
+        fringeDraws.reserve(draws.size());
+        for (size_t i = 0; i < draws.size(); ++i)
+            if (DrawIsVisible(i) && (draws[i].material.flags & PortalFringe))
+                fringeDraws.push_back(i);
+        // Managed code carries Unity's relative sortingOrder as an explicit
+        // draw flag. This makes the actual D3D11 submissions honor the later
+        // portal even if the surrounding scene object list is reordered.
+        std::stable_sort(fringeDraws.begin(), fringeDraws.end(), [&](size_t a, size_t b) {
+            const bool afterA = (draws[a].material.flags & PortalFringeRenderAfterPartner) != 0;
+            const bool afterB = (draws[b].material.flags & PortalFringeRenderAfterPartner) != 0;
+            return !afterA && afterB;
+        });
+        for (size_t i : fringeDraws) {
             const auto& d = draws[i];
             int slot = PortalSlot(d);
             UINT ref = slot == 0 ? 4u : 8u;
@@ -1837,7 +1905,7 @@ struct Renderer {
         context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
         context->OMSetDepthStencilState(depthRead.Get(), 0);
     }
-    void CompositePortalDraw(size_t drawIndex, bool gunStencilPair, bool fullyCoincident, int frontSlot,
+    void CompositePortalDraw(size_t drawIndex, bool portalStencilPair, bool fullyCoincident, int frontSlot,
         ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light,
         bool depthFixCap) {
         int slot = PortalSlot(draws[drawIndex]);
@@ -1867,12 +1935,15 @@ struct Renderer {
         context->OMSetDepthStencilState(portalDepthClear[slot].Get(), ref);
         context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
         context->Draw(3, 0);
-        if (gunStencilPair && fullyCoincident && slot != frontSlot) {
+        if (portalStencilPair && fullyCoincident && slot != frontSlot) {
             SetFrame(frame, light, shadows, clipPlane, aoReady);
             return;
         }
         PortalNearCapGpu compositeGpu{};
-        compositeGpu.overlapColor = frame.portalOverlapColor;
+        const int compositeBatch = PortalCompositeBatch(d);
+        compositeGpu.overlapColor = portalStencilPair && compositeBatch != 0
+            ? d.material.baseColor
+            : frame.portalOverlapColor;
         context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &compositeGpu, 0, 0);
         ID3D11Buffer* portalCb = portalCapBuffer.Get();
         ID3D11ShaderResourceView* view = ImageView(d.material.baseTexture);
@@ -1883,7 +1954,7 @@ struct Renderer {
         context->PSSetConstantBuffers(0, 1, &portalCb);
         context->OMSetRenderTargets(1, &color, depth);
         context->OMSetDepthStencilState(
-            (gunStencilPair && fullyCoincident) ? portalCompositeFull[slot].Get() : portalTest[slot].Get(), ref);
+            (portalStencilPair && fullyCoincident) ? portalCompositeFull[slot].Get() : portalTest[slot].Get(), ref);
         context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
         context->Draw(3, 0);
         Unbind();
@@ -1925,21 +1996,96 @@ struct Renderer {
             DrawPortalFringes(color, depth, shadows, light, true, false);
             return;
         }
-        auto runPairComposite = [&](std::vector<size_t>& portalIndices, bool gunOverlapBatch) {
+        auto runPairComposite = [&](std::vector<size_t>& portalIndices, int batchId) {
             if (portalIndices.empty()) return;
+            const uint32_t overlapShift = static_cast<uint32_t>(batchId) * 2u;
+            const uint32_t pairOverlapFlags = (frame.portalOverlapFlags >> overlapShift) & 3u;
+            const bool fullyCoincident = (pairOverlapFlags & 1u) != 0;
+            const int frontSlot = static_cast<int>((pairOverlapFlags >> 1) & 1u);
+            static bool loggedPortalMainPair = false;
+            const bool diagnosticFrame = (frame.portalOverlapFlags & 0x80000000u) != 0;
+            const bool logPortalMainPair = !loggedPortalMainPair && frame.target == 0 &&
+                portalIndices.size() >= 2 && diagnosticFrame &&
+                std::getenv("LUO_PORTAL_OVERLAP_DIAGNOSTICS") != nullptr;
+            if (logPortalMainPair) {
+                const uint32_t diagnosticPortalFlags = frame.portalOverlapFlags & 0x7fffffffu;
+                std::fprintf(stderr, "PortalPass target=0 batch=%d flags=0x%08X pairFlags=0x%X fullyCoincident=%d frontSlot=%d before=",
+                    batchId, diagnosticPortalFlags, pairOverlapFlags, fullyCoincident ? 1 : 0, frontSlot);
+                for (size_t index : portalIndices) {
+                    const uint32_t texture = draws[index].material.baseTexture;
+                    auto target = targets.find(texture);
+                    auto image = images.find(texture);
+                    const auto& mesh = MeshFor(draws[index].mesh);
+                    std::fprintf(stderr, "%s%d:index%zu:mesh%u/%u:tex%u:mat%08X:source=%s",
+                        index == portalIndices.front() ? "" : ",", PortalSlot(draws[index]), index,
+                        draws[index].mesh, mesh.indexCount, texture, draws[index].material.flags,
+                        image != images.end() ? "image" : target != targets.end() ? "target" : "missing");
+                    if (target != targets.end()) {
+                        auto& source = target->second.color;
+                        std::fprintf(stderr, "(%ux%u)", source.width, source.height);
+                        if (source.texture) {
+                            D3D11_TEXTURE2D_DESC desc{};
+                            source.texture->GetDesc(&desc);
+                            D3D11_TEXTURE2D_DESC stagingDesc = desc;
+                            stagingDesc.Usage = D3D11_USAGE_STAGING;
+                            stagingDesc.BindFlags = 0;
+                            stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+                            stagingDesc.MiscFlags = 0;
+                            ComPtr<ID3D11Texture2D> staging;
+                            HRESULT createHr = device->CreateTexture2D(&stagingDesc, nullptr, &staging);
+                            if (SUCCEEDED(createHr) && stagingDesc.SampleDesc.Count == 1) {
+                                Unbind();
+                                context->CopyResource(staging.Get(), source.texture.Get());
+                                D3D11_MAPPED_SUBRESOURCE mapped{};
+                                HRESULT mapHr = context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
+                                if (SUCCEEDED(mapHr)) {
+                                    UINT bytesPerPixel = desc.Format == DXGI_FORMAT_R32G32B32A32_FLOAT ? 16u :
+                                        desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ? 8u : 4u;
+                                    std::fprintf(stderr, " samples=");
+                                    const UINT xs[] = {source.width / 4u, source.width / 2u, (source.width * 3u) / 4u};
+                                    const UINT ys[] = {source.height / 2u, source.height / 2u, source.height / 2u};
+                                    for (int sample = 0; sample < 3; ++sample) {
+                                        const auto* pixel = static_cast<const uint8_t*>(mapped.pData) +
+                                            static_cast<size_t>(ys[sample]) * mapped.RowPitch + static_cast<size_t>(xs[sample]) * bytesPerPixel;
+                                        std::fprintf(stderr, "%s%02X%02X%02X%02X%02X%02X%02X%02X",
+                                            sample ? "/" : "", pixel[0], pixel[1], pixel[2], pixel[3],
+                                            pixel[4], pixel[5], pixel[6], pixel[7]);
+                                    }
+                                    context->Unmap(staging.Get(), 0);
+                                } else std::fprintf(stderr, " mapHr=0x%08X", static_cast<unsigned>(mapHr));
+                            } else std::fprintf(stderr, " stagingHr=0x%08X", static_cast<unsigned>(createHr));
+                        }
+                    }
+                }
+            }
             if (portalIndices.size() == 1) {
                 context->OMSetRenderTargets(1, &color, depth);
                 SetFrame(frame, light, shadows, clipPlane, aoReady);
                 context->OMSetDepthStencilState(portalStencilClear.Get(), 0);
                 context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
                 context->Draw(3, 0);
-                CompositePortalDraw(portalIndices[0], gunOverlapBatch, false, 0, color, depth, shadows, light, true);
+                CompositePortalDraw(portalIndices[0], true, false, 0, color, depth, shadows, light, true);
                 return;
             }
-            // Unity GetPortalRenderOrder: far portal first, then near.
-            std::sort(portalIndices.begin(), portalIndices.end(), [&](size_t a, size_t b) {
-                return Distance(draws[a]) > Distance(draws[b]);
+            // PortalViews.GetFrontPortalIndex evaluates the live portal roots
+            // with Unity's depth/facing tolerances and stable tie-break. Use
+            // that slot directly: the draw mesh is deliberately offset from
+            // the portal root and must not be used to recompute render order.
+            std::stable_sort(portalIndices.begin(), portalIndices.end(), [&](size_t a, size_t b) {
+                const int slotA = PortalSlot(draws[a]);
+                const int slotB = PortalSlot(draws[b]);
+                if (slotA == slotB) return false;
+                return slotA != frontSlot;
             });
+            if (logPortalMainPair) {
+                std::fprintf(stderr, " after=");
+                for (size_t index : portalIndices)
+                    std::fprintf(stderr, "%s%d:index%zu:tex%u:mat%08X", index == portalIndices.front() ? "" : ",",
+                        PortalSlot(draws[index]), index, draws[index].material.baseTexture,
+                        draws[index].material.flags);
+                std::fprintf(stderr, "\n");
+                loggedPortalMainPair = true;
+            }
             context->OMSetRenderTargets(1, &color, depth);
             SetFrame(frame, light, shadows, clipPlane, aoReady);
             context->OMSetDepthStencilState(portalStencilClear.Get(), 0);
@@ -1969,6 +2115,45 @@ struct Renderer {
                     SetFrame(frame, light, shadows, clipPlane, aoReady);
                 }
             }
+            if (logPortalMainPair) {
+                ComPtr<ID3D11Resource> depthResource;
+                depth->GetResource(&depthResource);
+                ComPtr<ID3D11Texture2D> depthTexture;
+                if (SUCCEEDED(depthResource.As(&depthTexture))) {
+                    D3D11_TEXTURE2D_DESC depthDesc{};
+                    depthTexture->GetDesc(&depthDesc);
+                    D3D11_TEXTURE2D_DESC stagingDesc = depthDesc;
+                    stagingDesc.Usage = D3D11_USAGE_STAGING;
+                    stagingDesc.BindFlags = 0;
+                    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+                    stagingDesc.MiscFlags = 0;
+                    ComPtr<ID3D11Texture2D> staging;
+                    HRESULT createHr = device->CreateTexture2D(&stagingDesc, nullptr, &staging);
+                    if (SUCCEEDED(createHr) && depthDesc.SampleDesc.Count == 1) {
+                        context->OMSetRenderTargets(0, nullptr, nullptr);
+                        context->CopyResource(staging.Get(), depthTexture.Get());
+                        D3D11_MAPPED_SUBRESOURCE mapped{};
+                        HRESULT mapHr = context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
+                        if (SUCCEEDED(mapHr)) {
+                            const UINT x = depthDesc.Width / 2u;
+                            const UINT y = depthDesc.Height / 2u - 60u;
+                            const UINT xs[] = {x - 40u, x + 40u};
+                            const auto* bytes = static_cast<const uint8_t*>(mapped.pData);
+                            std::fprintf(stderr, "PortalStencilProbe format=%u size=%ux%u samples=%u pixels=",
+                                static_cast<unsigned>(depthDesc.Format), depthDesc.Width, depthDesc.Height,
+                                depthDesc.SampleDesc.Count);
+                            for (int i = 0; i < 2; ++i) {
+                                const auto* pixel = bytes + static_cast<size_t>(y) * mapped.RowPitch + static_cast<size_t>(xs[i]) * 4u;
+                                std::fprintf(stderr, "%s(%u,%u)=0x%02X:%02X%02X%02X",
+                                    i ? "/" : "", xs[i], y, pixel[3], pixel[0], pixel[1], pixel[2]);
+                            }
+                            std::fprintf(stderr, "\n");
+                            context->Unmap(staging.Get(), 0);
+                        } else std::fprintf(stderr, "PortalStencilProbe mapHr=0x%08X\n", static_cast<unsigned>(mapHr));
+                    } else std::fprintf(stderr, "PortalStencilProbe stagingHr=0x%08X samples=%u\n",
+                        static_cast<unsigned>(createHr), depthDesc.SampleDesc.Count);
+                }
+            }
             for (size_t k = 0; k < portalIndices.size(); ++k) {
                 int slot = PortalSlot(draws[portalIndices[k]]);
                 UINT ref = slot == 0 ? 4 : 8;
@@ -1978,10 +2163,15 @@ struct Renderer {
                 context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
                 context->Draw(3, 0);
             }
-            const bool fullyCoincident = gunOverlapBatch && (frame.portalOverlapFlags & 1u) != 0;
-            const int frontSlot = static_cast<int>((frame.portalOverlapFlags >> 1) & 1u);
             PortalNearCapGpu compositeGpu{};
-            compositeGpu.overlapColor = frame.portalOverlapColor;
+            // Batch zero carries the per-frame Unity _OverlapColor selected by
+            // GetMostRecentlyPlacedPortalColor. Do not derive it from the
+            // first item in portalIndices: that list is sorted far-to-near,
+            // which is unrelated to placement order. Additional authored
+            // portal pairs keep their pair-specific color on the surface.
+            compositeGpu.overlapColor = batchId == 0
+                ? frame.portalOverlapColor
+                : draws[portalIndices[0]].material.baseColor;
             context->UpdateSubresource(portalCapBuffer.Get(), 0, nullptr, &compositeGpu, 0, 0);
             ID3D11Buffer* portalCb = portalCapBuffer.Get();
             for (size_t k = 0; k < portalIndices.size(); ++k) {
@@ -2001,7 +2191,46 @@ struct Renderer {
                 context->Draw(3, 0);
                 Unbind();
             }
-            if (gunOverlapBatch && portalIndices.size() >= 2 && !fullyCoincident) {
+            if (logPortalMainPair) {
+                ComPtr<ID3D11Resource> colorResource;
+                color->GetResource(&colorResource);
+                ComPtr<ID3D11Texture2D> colorTexture;
+                if (SUCCEEDED(colorResource.As(&colorTexture))) {
+                    D3D11_TEXTURE2D_DESC colorDesc{};
+                    colorTexture->GetDesc(&colorDesc);
+                    D3D11_TEXTURE2D_DESC stagingDesc = colorDesc;
+                    stagingDesc.Usage = D3D11_USAGE_STAGING;
+                    stagingDesc.BindFlags = 0;
+                    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+                    stagingDesc.MiscFlags = 0;
+                    ComPtr<ID3D11Texture2D> staging;
+                    HRESULT createHr = device->CreateTexture2D(&stagingDesc, nullptr, &staging);
+                    if (SUCCEEDED(createHr) && colorDesc.SampleDesc.Count == 1) {
+                        context->OMSetRenderTargets(0, nullptr, nullptr);
+                        context->CopyResource(staging.Get(), colorTexture.Get());
+                        D3D11_MAPPED_SUBRESOURCE mapped{};
+                        HRESULT mapHr = context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
+                        if (SUCCEEDED(mapHr)) {
+                            UINT bytesPerPixel = colorDesc.Format == DXGI_FORMAT_R32G32B32A32_FLOAT ? 16u :
+                                colorDesc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ? 8u : 4u;
+                            const UINT y = colorDesc.Height / 2u - 60u;
+                            const UINT xs[] = {colorDesc.Width / 2u - 40u, colorDesc.Width / 2u + 40u};
+                            const auto* bytes = static_cast<const uint8_t*>(mapped.pData);
+                            std::fprintf(stderr, "PortalColorProbe afterComposite format=%u size=%ux%u pixels=",
+                                static_cast<unsigned>(colorDesc.Format), colorDesc.Width, colorDesc.Height);
+                            for (int i = 0; i < 2; ++i) {
+                                const auto* pixel = bytes + static_cast<size_t>(y) * mapped.RowPitch + static_cast<size_t>(xs[i]) * bytesPerPixel;
+                                std::fprintf(stderr, "%s(%u,%u)=", i ? "/" : "", xs[i], y);
+                                for (UINT b = 0; b < bytesPerPixel; ++b) std::fprintf(stderr, "%02X", pixel[b]);
+                            }
+                            std::fprintf(stderr, "\n");
+                            context->Unmap(staging.Get(), 0);
+                        } else std::fprintf(stderr, "PortalColorProbe mapHr=0x%08X\n", static_cast<unsigned>(mapHr));
+                    } else std::fprintf(stderr, "PortalColorProbe stagingHr=0x%08X samples=%u\n",
+                        static_cast<unsigned>(createHr), colorDesc.SampleDesc.Count);
+                }
+            }
+            if (portalIndices.size() >= 2 && !fullyCoincident) {
                 Fullscreen(portalVs.Get(), portalOverlapPs.Get());
                 context->PSSetConstantBuffers(0, 1, &portalCb);
                 context->OMSetRenderTargets(1, &color, depth);
@@ -2013,6 +2242,9 @@ struct Renderer {
             SetFrame(frame, light, shadows, clipPlane, aoReady);
             for (size_t k = 0; k < portalIndices.size(); ++k) {
                 int slot = PortalSlot(draws[portalIndices[k]]);
+                // Unity PortalApertureRendererFeature.cs:327-344 skips depth
+                // restoration for the non-front portal when fully coincident.
+                if (fullyCoincident && slot != frontSlot) continue;
                 UINT ref = slot == 0 ? 4 : 8;
                 const auto& d = draws[portalIndices[k]];
                 BindMesh(d, false, nullptr);
@@ -2039,9 +2271,23 @@ struct Renderer {
         batchOrder.reserve(batches.size());
         for (auto& entry : batches) batchOrder.push_back(entry.first);
         std::sort(batchOrder.begin(), batchOrder.end());
-        for (int batchId : batchOrder)
-            runPairComposite(batches[batchId], batchId == 0);
+        for (int batchId : batchOrder) {
+            if (frame.portalOverlapFlags & 0x80000000u) {
+                std::fprintf(stderr, "PortalBatchProbe batch=%d count=%zu draws=", batchId, batches[batchId].size());
+                for (size_t index : batches[batchId])
+                    std::fprintf(stderr, "%s(slot%d,mesh%u,tex%u,flags%08X)", index == batches[batchId].front() ? "" : ",",
+                        PortalSlot(draws[index]), draws[index].mesh, draws[index].material.baseTexture, draws[index].material.flags);
+                std::fprintf(stderr, "\n");
+            }
+            runPairComposite(batches[batchId], batchId);
+            if (frame.portalOverlapFlags & 0x80000000u) {
+                char label[48]{};
+                std::snprintf(label, sizeof(label), "afterBatch%d", batchId);
+                LogPortalColorProbe(color, label);
+            }
+        }
         DrawPortalFringes(color, depth, shadows, light, true, true);
+        LogPortalColorProbe(color, "afterPortalPass");
     }
     void Fullscreen(ID3D11VertexShader* vertex, ID3D11PixelShader* pixel) {
         context->IASetInputLayout(nullptr); context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -2673,6 +2919,7 @@ struct Renderer {
             const auto identity=StoreMatrix(XMMatrixIdentity());
             for(const auto& o:overlays) { SetFrame(o.view,identity,false,{}); DrawReactive(o.draw); }
         }
+        LogPortalColorProbe(color, "afterTransparent");
         Unbind();
         if(temporal && multisample)
             context->ResolveSubresource(temporal->motion.texture.Get(),0,temporalMsMotion.texture.Get(),0,DXGI_FORMAT_R16G16B16A16_FLOAT);
