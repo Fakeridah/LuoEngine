@@ -7,6 +7,7 @@ namespace LUO.Game.Weapons;
 /// <summary>Unity ParticleWeapon: primary and secondary continuously emit their glow effects.</summary>
 public sealed class ParticleWeapon : WeaponController
 {
+    private const float FireRate = 250f;
     private readonly ParticleSystem primary;
     private readonly ParticleSystem secondary;
 
@@ -14,8 +15,8 @@ public sealed class ParticleWeapon : WeaponController
     {
         this.primary = primary;
         this.secondary = secondary;
-        primary.Pause();
-        secondary.Pause();
+        primary.SetEmitterRate("WhiteGlow", 0);
+        secondary.SetEmitterRate("BlackGlow", 0);
     }
 
     public override void FixedUpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt) { }
@@ -25,16 +26,14 @@ public sealed class ParticleWeapon : WeaponController
         var pose = ParticleMuzzle(player);
         primary.Pose = pose;
         secondary.Pose = pose;
-        Set(primary, input.PrimaryFireHeld && LockShoot);
-        Set(secondary, input.SecondaryFireHeld && !input.PrimaryFireHeld && LockShoot);
+        primary.SetEmitterRate("WhiteGlow", input.PrimaryFireHeld && LockShoot ? FireRate : 0);
+        secondary.SetEmitterRate("BlackGlow", input.SecondaryFireHeld && !input.PrimaryFireHeld && LockShoot ? FireRate : 0);
     }
 
-    internal void Clear() { primary.Pause(); secondary.Pause(); }
-
-    private static void Set(ParticleSystem system, bool emitting)
+    internal void Clear()
     {
-        if (emitting && system.State == ParticleSystemPlaybackState.Paused) system.Resume();
-        else if (!emitting && system.State == ParticleSystemPlaybackState.Playing) system.Pause();
+        primary.SetEmitterRate("WhiteGlow", 0);
+        secondary.SetEmitterRate("BlackGlow", 0);
     }
 
     private static Matrix4x4 ParticleMuzzle(SourcePlayer player) =>
@@ -45,12 +44,13 @@ public sealed class ParticleWeapon : WeaponController
 /// <summary>Unity ParticleBullet: primary fire emits Sparks while held.</summary>
 public sealed class ParticleBulletWeapon : WeaponController
 {
+    private const float FireRate = 10f;
     private readonly ParticleSystem sparks;
 
     public ParticleBulletWeapon(ParticleSystem sparks)
     {
         this.sparks = sparks;
-        sparks.Pause();
+        sparks.SetEmitterRate("Sparks", 0);
     }
 
     public override void FixedUpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt) { }
@@ -59,14 +59,11 @@ public sealed class ParticleBulletWeapon : WeaponController
     {
         sparks.Pose = Matrix4x4.CreateTranslation(player.EyePosition +
             Vector3.Transform(new Vector3(0, 0, 0.62f), player.ViewRotation));
-        if (input.PrimaryFireHeld && LockShoot && sparks.State == ParticleSystemPlaybackState.Paused)
-            sparks.Resume();
-        else if ((!input.PrimaryFireHeld || !LockShoot) && sparks.State == ParticleSystemPlaybackState.Playing)
-            sparks.Pause();
+        sparks.SetEmitterRate("Sparks", input.PrimaryFireHeld && LockShoot ? FireRate : 0);
     }
 
     internal void Clear()
     {
-        if (sparks.State == ParticleSystemPlaybackState.Playing) sparks.Pause();
+        sparks.SetEmitterRate("Sparks", 0);
     }
 }

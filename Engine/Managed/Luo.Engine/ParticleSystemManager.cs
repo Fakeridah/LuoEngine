@@ -338,6 +338,16 @@ public sealed class ParticleSystemManager : IDisposable
         }
         throw new KeyNotFoundException("Unknown particle parameter: "+name);
     }
+    internal void SetEmitterRate(ParticleSystemInstanceState state,ulong generation,string name,float ratePerSecond)
+    {
+        var current=Get(state,generation);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if(!float.IsFinite(ratePerSecond) || ratePerSecond<0) throw new ArgumentOutOfRangeException(nameof(ratePerSecond));
+        var emitter=FindEmitter(current,name);
+        if(emitter.Asset.Input!=ParticleEmitterInput.Rate)
+            throw new InvalidOperationException("Only rate-input emitters have a configurable emission rate.");
+        emitter.Settings=emitter.Settings with { RatePerSecond=ratePerSecond };
+    }
     internal void ClearInputs(ParticleSystemInstanceState state,ulong generation)
     { var current=Get(state,generation); current.LineSegmentCount=current.LineMarkerCount=current.ImpactCount=0; current.TrailHead=current.TrailCount=0; }
     internal void AddLineSegment(ParticleSystemInstanceState state,ulong generation,Vector3 start,Vector3 end)

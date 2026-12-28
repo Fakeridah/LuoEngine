@@ -23,6 +23,7 @@ public sealed class ParticleSystem
     public void Restart()=>manager.Restart(state,generation);
     public bool SendEvent(string name)=>manager.SendEvent(state,generation,name);
     public void SetParameter(string name,float value)=>manager.SetParameter(state,generation,name,value);
+    public void SetEmitterRate(string emitter,float ratePerSecond)=>manager.SetEmitterRate(state,generation,emitter,ratePerSecond);
     public void ClearInputs()=>manager.ClearInputs(state,generation);
     public void AddLineSegment(Vector3 start,Vector3 end)=>manager.AddLineSegment(state,generation,start,end);
     public void AddLineMarker(Vector3 position)=>manager.AddLineMarker(state,generation,position);

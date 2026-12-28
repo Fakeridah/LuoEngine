@@ -177,7 +177,7 @@
 
 ### 12.1 静态完成项与待试玩项
 
-- **武器运行时接线**：PortalGun 使用独立 aperture/fringe 渲染；MagnetGun 按主/副火启动 `MagnetWave`；LaserGun 按持续主火提交 `Laser` 线段/交叉点/命中输入；ParticleWeapon 主/副火分别播放 `WhiteGlow`/`BlackGlow`；ParticleBullet 主火播放 `Sparks`。ParticleWeapon/ParticleBullet 由数字键 4/5 与武器环选择。后两项复用本地 VFX 资产代替 Unity prefab 内置 ParticleSystem，空间位置和粒子外观标记为待试玩对照。
+- **武器运行时接线**：PortalGun 使用独立 aperture/fringe 渲染；MagnetGun 按主/副火启动 `MagnetWave`；LaserGun 按持续主火提交 `Laser` 线段/交叉点/命中输入；ParticleWeapon 左键主火与“左键未按时右键副火”各自设发射率 250/0；ParticleBullet 左键设发射率 10/0。发射率为 0 时保留已发粒子继续模拟。两种粒子武器由数字键 4/5 与武器环选择，复用本地 VFX 资产代替 Unity prefab 内置 ParticleSystem；空间位置和粒子外观待试玩对照。
 - **静态核对通过**：13/13 源文件 hash；隔离重生成的 13/13 运行 JSON 结构一致；10/10 PNG 与仓库字节一致；14 个运行 JSON 的顶层、Emitter、Output 字段均匹配运行时类型；所有运行资产贴图引用可解析。GPU 排序代码通过 MSVC Release 联编，`CS_CullParticles`、`CS_SortVisibleParticles`、`CS_BuildViewDrawArgs` 通过 Windows SDK `fxc cs_5_0`。
 - **构建与预览同步通过**：`LUO.Game` Release 构建 0 警告/错误；`LuoPlayer` Release 构建 0 错误、9 个现有分析/依赖警告；`LuoNative.dll` Release 联编成功。同步目录：`Out/D33-Preview-20261223-01-T-P4`，包含当前 Player 输出、`LuoNative.dll`、`Games/LUO/LUO.luoproject`、当前 `Content/` 与 `Shaders/ParticleSim.hlsl`。
 - **试玩/画面对照待做**：用户可选在 Unity 与 LuoEngine 相同相机、时间点看 13 个效果的亮度、尺寸、混合、软粒子与材质结果；Unity Main Menu Volume Profile 序列化值为 Bloom intensity `0.2`、threshold `1.7`、scatter `0.604`、Tonemapping mode `2`，需先确认实际相机与 Volume 生效。`Sparkle` 纹理的 Unity `.meta` 未随当前源项目提供，因此 `FromGrayScale` 导入 alpha 的最终画面对照也列在此处。
