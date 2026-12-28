@@ -468,6 +468,9 @@ internal sealed class PlayerWindow : IDisposable
             {
                 PrimaryFirePressed = renderPrimaryFire,
                 SecondaryFirePressed = renderSecondaryFire,
+                PrimaryFireHeld = !menuInputActive && (leftMouseHeld || gamepadSouthHeld),
+                SecondaryFireHeld = !menuInputActive && (rightMouseHeld || gamepadEastHeld),
+                AlternateFireHeld = !menuInputActive && middleMouseHeld,
                 Look = menuInputActive ? Vector2.Zero : mouseLook,
             };
         }
