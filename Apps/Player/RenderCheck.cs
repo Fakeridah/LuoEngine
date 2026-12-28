@@ -43,19 +43,23 @@ internal static class RenderCheck
         Console.WriteLine("Render check passed: " + game.Context.Level.Id);
     }
 
-    public static void Capture(ProjectFile project, string? level, ISaveStore saves, string outputPng, bool weaponRing, bool shootPortals = false, bool walkPortal = false, string? portalOverlapCase = null, bool portalOverlapNoFringeSort = false, bool portalOverlapForceLatestFringeVisible = false, bool portalOverlapHideFringes = false, bool portalOverlapRenderMappedCamera = false, int? portalWalkStartFrame = null, int? portalWalkCaptureStartFrame = null, int? portalWalkCaptureEndFrame = null)
+    public static void Capture(ProjectFile project, string? level, ISaveStore saves, string outputPng, bool weaponRing, bool shootPortals = false, bool walkPortal = false, string? portalOverlapCase = null, bool portalOverlapNoFringeSort = false, bool portalOverlapForceLatestFringeVisible = false, bool portalOverlapHideFringes = false, bool portalOverlapRenderMappedCamera = false, int? portalWalkStartFrame = null, int? portalWalkCaptureStartFrame = null, int? portalWalkCaptureEndFrame = null, bool shootLaser = false, bool portalNearCap = false)
     {
         if (portalOverlapCase is not null)
             Environment.SetEnvironmentVariable("LUO_PORTAL_OVERLAP_DIAGNOSTICS", "1");
-        (int firstSlot, int secondSlot, bool partialOverlap) = portalOverlapCase switch
+        (int firstSlot, int secondSlot, bool partialOverlap, bool fringeOnlyOverlap) = portalOverlapCase switch
         {
-            "partial-black-last" => (0, 1, true),
-            "partial-white-last" => (1, 0, true),
-            "coincident-black-last" => (0, 1, false),
-            "coincident-white-last" => (1, 0, false),
-            null => (-1, -1, false),
+            "partial-black-last" => (0, 1, true, false),
+            "partial-white-last" => (1, 0, true, false),
+            "partial-fringe-black-last" => (0, 1, true, true),
+            "partial-fringe-white-last" => (1, 0, true, true),
+            "coincident-black-last" => (0, 1, false, false),
+            "coincident-white-last" => (1, 0, false, false),
+            null => (-1, -1, false, false),
             _ => throw new ArgumentException("Unknown --portal-overlap case: " + portalOverlapCase)
         };
+        if (portalNearCap && portalOverlapCase is null)
+            throw new ArgumentException("--portal-near-cap requires --portal-overlap to place a portal pair.");
         using var window = new RenderCheckWindow();
         const int width = 1280, height = 720;
         using var game = new GameSession(project, level, saves, Console.WriteLine);
@@ -70,25 +74,12 @@ internal static class RenderCheck
         for (int i = 0; i < 256; i++)
         {
             var pressed = new HashSet<string>(StringComparer.Ordinal);
+            if (portalOverlapCase is not null && i == 0) pressed.Add("F3");
             if (weaponRing && i == 8) pressed.Add("Tab");
+            if (shootLaser && i == 8) pressed.Add("D3");
             var look = Vector2.Zero;
             bool primary = false, secondary = false;
-            if (portalOverlapCase is not null)
-            {
-                if (i == 10 && firstSlot >= 0)
-                {
-                    primary = firstSlot == 0;
-                    secondary = firstSlot == 1;
-                }
-                else if (i == 30 && partialOverlap)
-                    look = new Vector2(0.05f, 0f);
-                else if (i == 40 && secondSlot >= 0)
-                {
-                    primary = secondSlot == 0;
-                    secondary = secondSlot == 1;
-                }
-            }
-            else if (shootPortals)
+            if (shootPortals)
             {
                 if (i == 10) look = new Vector2(-0.45f, 0.45f);
                 else if (i == 20) primary = true;
@@ -96,6 +87,8 @@ internal static class RenderCheck
                 else if (i == 40) secondary = true;
                 else if (i == 50) look = new Vector2(-0.45f, 0f);
             }
+            else if (shootLaser)
+                primary = i >= 30;
             var frameInput = new InputState
             {
                 Pressed = pressed,
@@ -107,7 +100,12 @@ internal static class RenderCheck
                 SecondaryFirePressed = secondary,
                 SecondaryFireHeld = secondary
             };
+            if (portalOverlapCase is not null)
+                ResetPortalOverlapCapturePose(game);
             game.FixedUpdate(frameInput, dt);
+            if (portalOverlapCase is not null && (i == 10 || i == 40))
+                PlacePortalOverlapFixture(game, i == 10 ? firstSlot : secondSlot, partialOverlap, fringeOnlyOverlap,
+                    i == 10 ? 0 : 1);
             presentation.Reset();
             presentation.Width = width;
             presentation.Height = height;
@@ -116,6 +114,17 @@ internal static class RenderCheck
             if (weaponRing && game.Context.WeaponRingMenuOpen)
                 presentation.PointerMove?.Invoke(new Vector2(.52f, .26f));
             game.Update(dt);
+            if (portalNearCap && i == 255)
+            {
+                string latestName = secondSlot == 0 ? "portalWhite 90001" : "portalBlack 90002";
+                var portal = game.Context.Level.Objects.FirstOrDefault(obj => obj.Name == latestName)
+                    ?? throw new InvalidOperationException($"Portal near-cap capture could not find {latestName}.");
+                Vector3 normal = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, portal.Rotation));
+                game.Context.Camera.Position = portal.Position;
+                game.Context.Camera.Rotation = Quaternion.Normalize(portal.Rotation *
+                    Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI));
+                Console.WriteLine($"PortalNearCapCapture slot={secondSlot} position={Format(portal.Position)} normal={Format(normal)} camera={Format(game.Context.Camera.Position)}");
+            }
             if (portalOverlapCase is not null)
             {
                 // Capture the portal compositor independently of unrelated GPU VFX assets.
@@ -147,7 +156,10 @@ internal static class RenderCheck
             if (portalOverlapNoFringeSort)
             {
                 foreach (var obj in game.Context.Level.Objects)
+                {
                     obj.Properties.Remove("portalFringeRenderAfterPartner");
+                    obj.Properties.Remove("portalFringeRenderBeforePartner");
+                }
             }
             if (portalOverlapForceLatestFringeVisible && portalOverlapCase is not null)
             {
@@ -245,6 +257,61 @@ internal static class RenderCheck
     private static long PlacementSequence(LUO.Game.Weapons.PlayerPortalPlacement placement, int slot) =>
         placement.GetPlacementSequence(slot);
 
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.NonPublicMethods,
+        typeof(LUO.Game.LuoGameModule))]
+    private static void ResetPortalOverlapCapturePose(GameSession game)
+    {
+        object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
+            ?? throw new InvalidOperationException("RenderCheck cannot find the active game module.");
+        var player = (LUO.Game.Movement.SourcePlayer)(typeof(LUO.Game.LuoGameModule)
+            .GetField("player", PrivateInstance)?.GetValue(module)
+            ?? throw new InvalidOperationException("RenderCheck cannot find the active player."));
+        // Snapshot read from the open Unity Play Mode hierarchy. RidahFPS is
+        // a child of Player, so its Inspector position is local; add the
+        // Player parent position to reproduce the actual world camera pose.
+        Vector3 playerRoot = new(-4.23061f, 0f, 0.48611f);
+        Vector3 ridahLocal = new(-27.5327f, 0.5015188f, 16.27015f);
+        Vector3 feet = playerRoot + ridahLocal;
+        Quaternion yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -94.9f * (MathF.PI / 180f));
+        Quaternion pitch = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -22.65f * (MathF.PI / 180f));
+        Quaternion view = Quaternion.Normalize(yaw * pitch);
+        player.Reset(feet, view);
+    }
+
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields, typeof(LUO.Game.LuoGameModule))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicMethods,
+        typeof(LUO.Game.Weapons.PlayerPortalPlacement))]
+    private static void PlacePortalOverlapFixture(GameSession game, int slot, bool partialOverlap, bool fringeOnlyOverlap, int placementOrder)
+    {
+        var wall = game.Context.Level.Objects.FirstOrDefault(static obj => obj.Name == "Cube (8)")
+            ?? throw new InvalidOperationException("Portal overlap capture requires Unity's Cube (8) wall in luo.first-level.");
+        var placement = GetPortalPlacement(game);
+        Vector3 unityWhitePortalCenter = new(-34.859f, 3.422768f, 15.62578f);
+        Vector3 unityBlackPortalCenter = new(-34.859f, 2.650661f,
+            partialOverlap && !fringeOnlyOverlap ? 16.42578f : 16.79041f);
+        Vector3 unityPortalCenter = partialOverlap
+            ? slot == 0 ? unityWhitePortalCenter : unityBlackPortalCenter
+            : unityWhitePortalCenter;
+        Vector3 wallLocalCenter = Vector3.Transform(unityPortalCenter - wall.Position, Quaternion.Inverse(wall.Rotation));
+        wallLocalCenter.X = wall.Scale.X * 0.5f;
+        Vector3 hitPoint = wall.Position + Vector3.Transform(wallLocalCenter, wall.Rotation);
+        Vector3 normal = Vector3.Normalize(Vector3.Transform(Vector3.UnitX, wall.Rotation));
+        var hit = new PhysicsHit(0, wall.Id, 0f, 0f, normal, hitPoint);
+        Quaternion view = game.Context.Camera.Rotation;
+
+        placement.ResetVfxScale(slot);
+        if (!placement.TryPlace(game.Context.WorldQuery ?? game.Context.Physics, slot, hit, view,
+                game.Context.Level.Objects, out string? error))
+            throw new InvalidOperationException($"Unity-position portal fixture failed for slot {slot}: {error}");
+        placement.SetPortalPlaced(slot, true);
+        object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
+            ?? throw new InvalidOperationException("RenderCheck cannot find the active game module.");
+        MethodInfo sync = typeof(LUO.Game.LuoGameModule).GetMethod("SyncGunPortalsAfterPlace", PrivateInstance)
+            ?? throw new InvalidOperationException("RenderCheck cannot find SyncGunPortalsAfterPlace.");
+        sync.Invoke(module, [game.Context]);
+        Console.WriteLine($"PortalOverlapCapture placed slot={slot} order={placementOrder} position={Format(hitPoint)} normal={Format(normal)} partial={partialOverlap} fringeOnly={fringeOnlyOverlap}");
+    }
+
     private static void LogPortalOverlapShot(GameSession game, int frame, int slot)
     {
         var placement = GetPortalPlacement(game);
@@ -303,6 +370,7 @@ internal static class RenderCheck
         string orangeAfter = frameArgs[3] is SceneObject o && o.Properties.TryGetValue("portalFringeRenderAfterPartner", out string? op) ? op : "0";
         int renderViews = game.Context.Rendering.Views.Count;
         int enabledViews = game.Context.Rendering.Views.Count(static view => view.Enabled);
+        int occlusionDisabledViews = game.Context.Rendering.Views.Count(static view => view.Features.DisableOcclusionCulling);
         int renderTargets = game.Context.Rendering.Targets.Count;
         string viewStates = string.Join(",", game.Context.Rendering.Views
             .Where(static view => view.Target.StartsWith("luo.portal.gun.", StringComparison.Ordinal))
@@ -313,9 +381,12 @@ internal static class RenderCheck
         string portalTextures = string.Join(",", objects.Where(static obj => obj.Material?.BaseTexture?.StartsWith("luo.portal.", StringComparison.Ordinal) == true)
             .Select(static obj => $"{obj.Name}#{obj.Id}:mesh={obj.Mesh}:pos={Format(obj.Position)}:rot={Format(obj.Rotation)}:scale={Format(obj.Scale)}:color={Format(obj.Material!.BaseColor)}->{obj.Material.BaseTexture}"));
         bool apertureReady = placement.ArePortalRenderersReady;
+        string mainOverlays = string.Join(",", game.Context.Rendering.Main.Overlays.Select(static overlay =>
+            $"{overlay.Object.Name}:mesh={overlay.Object.Mesh}:visible={overlay.Object.Visible}:pos={Format(overlay.Object.Position)}:scale={Format(overlay.Object.Scale)}"));
+        Console.WriteLine($"PortalOverlapCapture mainViewModelOverlays={game.Context.Rendering.Main.Overlays.Count} [{mainOverlays}]");
         string blueInfo = frameArgs[2] is SceneObject bInfo ? $"{bInfo.Name}#{bInfo.Id}:visible={bInfo.Visible}" : "missing";
         string orangeInfo = frameArgs[3] is SceneObject oInfo ? $"{oInfo.Name}#{oInfo.Id}:visible={oInfo.Visible}" : "missing";
-        Console.WriteLine($"PortalOverlapCapture diagnostics: TryGetWeaponGunFrames=true overlapping={overlapping} fullyCoincident={fullyCoincident} latestPlaced={latestPlaced} front={front} blueSeq={blueSequence} orangeSeq={orangeSequence} apertureReady={apertureReady} PortalOverlapFlags=0x{game.Context.Level.PortalOverlapFlags:X8} _OverlapColor={Format(game.Context.Level.PortalOverlapColor)} fringeDrawList=blue@{blueFringeIndex}({blueInfo},after={blueAfter},hidden={blueHidden},ids={blueIdOwners}),orange@{orangeFringeIndex}({orangeInfo},after={orangeAfter},hidden={orangeHidden},ids={orangeIdOwners}) renderViews={renderViews} enabledViews={enabledViews} renderTargets={renderTargets} viewTargets=[{viewStates}] viewPortalObjects=[{viewPortalObjects}] portalTextures=[{portalTextures}]");
+        Console.WriteLine($"PortalOverlapCapture diagnostics: TryGetWeaponGunFrames=true overlapping={overlapping} fullyCoincident={fullyCoincident} latestPlaced={latestPlaced} front={front} blueSeq={blueSequence} orangeSeq={orangeSequence} apertureReady={apertureReady} PortalOverlapFlags=0x{game.Context.Level.PortalOverlapFlags:X8} _OverlapColor={Format(game.Context.Level.PortalOverlapColor)} fringeDrawList=blue@{blueFringeIndex}({blueInfo},after={blueAfter},hidden={blueHidden},ids={blueIdOwners}),orange@{orangeFringeIndex}({orangeInfo},after={orangeAfter},hidden={orangeHidden},ids={orangeIdOwners}) renderViews={renderViews} enabledViews={enabledViews} occlusionDisabledViews={occlusionDisabledViews} renderTargets={renderTargets} viewTargets=[{viewStates}] viewPortalObjects=[{viewPortalObjects}] portalTextures=[{portalTextures}]");
     }
 
     private static string Format(Vector4 value) => string.Create(CultureInfo.InvariantCulture,
@@ -330,6 +401,7 @@ internal static class RenderCheck
     private static void CopyRenderFeatures(SceneRenderFeatures source, SceneRenderFeatures destination)
     {
         destination.Clear();
+        destination.DisableOcclusionCulling = source.DisableOcclusionCulling;
         destination.AmbientProbe = source.AmbientProbe;
         destination.CameraBackground = source.CameraBackground;
         foreach (var pair in source.SurfaceEffects) destination.SurfaceEffects[pair.Key] = pair.Value;
