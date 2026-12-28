@@ -464,6 +464,7 @@
         "z": 0.04
       },
       "texture": "Content/Vfx/Textures/Sparkle.png",
+      "planarPrimitive": "Quad",
       "blend": "Additive",
       "durationRangeSeconds": {
         "min": 0.20000000298023224,

@@ -163,6 +163,7 @@
         "z": 0
       },
       "texture": "Content/Vfx/Textures/shockwave.png",
+      "planarPrimitive": "Quad",
       "blend": "Additive",
       "sizeOverLifeComposition": "Add",
       "sizeOverLifeSampleMode": "OverLife",

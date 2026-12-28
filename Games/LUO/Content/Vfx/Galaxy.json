@@ -253,6 +253,7 @@
         "z": 0.8600000143051147
       },
       "texture": "Content/Vfx/Textures/DotCircle.png",
+      "planarPrimitive": "Quad",
       "blend": "Opaque",
       "bursts": [
         {

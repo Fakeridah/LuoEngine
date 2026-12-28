@@ -59,6 +59,7 @@
     {
       "name": "CrossoverMarkers",
       "input": "LineMarkers",
+      "planarPrimitive": "Quad",
       "durationSeconds": 1,
       "loop": true,
       "maxParticles": 64,
@@ -197,6 +198,7 @@
         "z": 0.04
       },
       "texture": "Content/Vfx/Sparkle.png",
+      "planarPrimitive": "Quad",
       "blend": "Additive",
       "lineWidth": 0.07,
       "lineMarkerSize": 0.18,

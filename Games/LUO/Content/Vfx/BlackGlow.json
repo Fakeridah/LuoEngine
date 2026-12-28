@@ -75,6 +75,7 @@
         "z": 0
       },
       "texture": "Content/Vfx/Textures/DefaultDot.png",
+      "planarPrimitive": "Quad",
       "blend": "Alpha",
       "sizeOverLifeComposition": "Multiply",
       "sizeOverLifeSampleMode": "OverLife",
