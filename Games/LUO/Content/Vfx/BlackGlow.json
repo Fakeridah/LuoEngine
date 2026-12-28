@@ -6,7 +6,7 @@
   "compatibilityNotes": [
     "ShaderGraph texture alpha power is evaluated in the generic particle material stage.",
     "BlackGlow leaves ShaderGraph Base Color unconnected at its serialized 0.5 default; particle Color and Alpha remain Unity's default white and one.",
-    "Unity transparent sorting criteria and per-output scope are preserved in the runtime asset and draw descriptor; depth ordering is not yet applied by the GPU renderer.",
+    "Unity sorting is applied per visible GPU particle for DistanceToCamera, YoungestInFront and CameraDepth modes, including reversed order and own-output isolation. Custom sort attributes are not serialized by these assets; Unity visual comparison remains pending.",
     "ShaderGraph alpha clip threshold 0.0199999996 is applied by the generic particle material."
   ],
   "emitters": [

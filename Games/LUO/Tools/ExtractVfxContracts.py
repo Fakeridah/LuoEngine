@@ -731,7 +731,7 @@ def context_set_attribute(contract: dict[str, Any], context: dict[str, Any], att
     return set_attribute_node(contract, context, attribute)
 
 
-def tga_rgba(path: Path) -> tuple[int, int, bytes]:
+def tga_rgba(path: Path, alpha_source: int | None = None) -> tuple[int, int, bytes]:
     data = path.read_bytes()
     if len(data) < 18:
         raise ValueError(f"Truncated TGA: {path}")
@@ -767,15 +767,35 @@ def tga_rgba(path: Path) -> tuple[int, int, bytes]:
                 raise ValueError(f"Invalid TGA RLE packets: {path}")
     top_origin = bool(descriptor & 0x20)
     right_origin = bool(descriptor & 0x10)
-    has_alpha = depth == 32 and (descriptor & 0x0f) > 0
+    has_alpha = depth == 32 and (alpha_source != 0 if alpha_source is not None else (descriptor & 0x0f) > 0)
     output = bytearray(width * height * 4)
     for raw_index, pixel in enumerate(pixels):
         raw_y, raw_x = divmod(raw_index, width)
         x = width - 1 - raw_x if right_origin else raw_x
         y = raw_y if top_origin else height - 1 - raw_y
         target = (y * width + x) * 4
-        output[target:target + 4] = bytes((pixel[2], pixel[1], pixel[0], pixel[3] if has_alpha else 255))
+        red, green, blue = pixel[2], pixel[1], pixel[0]
+        if alpha_source == 2:
+            alpha = int(0.299 * red + 0.587 * green + 0.114 * blue + 0.5)
+        else:
+            alpha = pixel[3] if has_alpha else 255
+        output[target:target + 4] = bytes((red, green, blue, alpha))
     return width, height, bytes(output)
+
+
+def unity_texture_alpha_source(path: Path) -> int | None:
+    meta = path.with_name(path.name + ".meta")
+    if not meta.is_file():
+        return None
+    try:
+        text = meta.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    match = re.search(r"^  (?:alphaSource|alphaUsage):\s*(\d+)\s*$", text, re.MULTILINE)
+    if not match:
+        return None
+    # Unity TextureImporterAlphaSource: 0=None, 1=FromInput, 2=FromGrayScale.
+    return int(match.group(1))
 
 
 def png_chunk(kind: bytes, payload: bytes) -> bytes:
@@ -898,6 +918,9 @@ def resolve_texture_references(contract: dict[str, Any], unity_root: Path, vfx_r
         suffix = source.suffix.lower()
         if suffix not in {".png", ".tga", ".tif", ".tiff", ".psd"}:
             continue
+        alpha_source = unity_texture_alpha_source(source)
+        if alpha_source is not None:
+            reference["alphaSource"] = alpha_source
         target = texture_dir / f"{source.stem}.png"
         converted = False
         if suffix == ".png" and source.is_file():
@@ -906,7 +929,7 @@ def resolve_texture_references(contract: dict[str, Any], unity_root: Path, vfx_r
             converted = True
         elif suffix == ".tga" and source.is_file():
             texture_dir.mkdir(parents=True, exist_ok=True)
-            write_png(target, *tga_rgba(source))
+            write_png(target, *tga_rgba(source, alpha_source))
             converted = True
         elif suffix in {".tif", ".tiff"} and source.is_file():
             texture_dir.mkdir(parents=True, exist_ok=True)
@@ -1158,7 +1181,7 @@ def runtime_asset(contract: dict[str, Any], contract_lookup: dict[str, dict[str,
             emitter["colorMultiplyOverLife"], emitter["alphaMultiplyOverLife"] = gradient_keys(multiply)
         notes += ["Unity Fire and Color Over Life gradients are independently baked and multiplied in the GPU vertex shader.",
                   "The output scale curve keeps its serialized Add composition and BySpeed sampling, lowered into a size multiplier LUT.",
-                  "Sparkle.tga resolves from the Unity VFXGraph PackageCache; Content/Vfx/Textures/Sparkle.png matches its decoded RGBA pixels.",
+                  "Sparkle.tga resolves from the Unity VFXGraph PackageCache; Content/Vfx/Textures/Sparkle.png uses luminance-derived alpha for Unity alphaSource=FromGrayScale. Exact output comparison remains pending.",
                   "The serialized Perlin 3D Curl noise, density-derived mass, absolute force mode, and exponential drag are evaluated by the generic GPU update shader."]
     elif profile in {"WhiteGlow", "BlackGlow", "Trails"}:
         rate = float(next((v for v in property_values(contract, "Rate") if isinstance(v, (int, float))), 15.92))
@@ -1377,7 +1400,7 @@ def runtime_asset(contract: dict[str, Any], contract_lookup: dict[str, dict[str,
         notes += ["Head maps the serialized ten-point sequential circle and the uniformly sampled velocity vector range, 2–6 second lifetime, HDR gradient, and randomized signed 0.25 rad/s Y-axis position rotation.",
                   f"Unity QuadStripOutput is represented by bounded GPU TrailSegment children emitted by the serialized {event_rate_trigger} GPUEventRate at {event_rate:g} per {'unit distance' if event_rate_trigger == 'OverDistance' else 'second'} (clampToOne={str(event_rate_clamp).lower()}); each child inherits event position, size, and color curves.",
                   "The trail output's enabled soft-particle depth fade uses its serialized distance or Unity's 1.0 default.",
-                  "The built-in DefaultDot texture is used for both outputs; the second Unity texture GUID is unresolved in the local Assets tree and uses DefaultDot as its fallback."]
+                  "The built-in DefaultDot texture is intentionally used for both outputs; the optional second Unity texture is absent from the source project and is not required by this runtime asset."]
     else:
         color_gradient = params.get("New Gradient") or params.get("GridColor")
         if profile == "BiggerCloud":
@@ -1794,7 +1817,7 @@ def runtime_asset(contract: dict[str, Any], contract_lookup: dict[str, dict[str,
         apply_output_orientation(contract, outputs[0] if outputs else None, emitter, params)
     has_sorted_output = apply_contract_output_sorting(emitter, additional_emitters, outputs)
     if has_sorted_output:
-        notes.append("Unity transparent sorting criteria and per-output scope are preserved in the runtime asset and draw descriptor; depth ordering is not yet applied by the GPU renderer.")
+        notes.append("Unity sorting is applied per visible GPU particle for DistanceToCamera, YoungestInFront and CameraDepth modes, including reversed order and own-output isolation. Custom sort attributes are not serialized by these assets; Unity visual comparison remains pending.")
     source_spaces = {
         int(node["serializedFields"]["m_Space"])
         for node in contract.get("nodes", [])

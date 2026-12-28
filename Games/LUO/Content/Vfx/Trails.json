@@ -21,7 +21,7 @@
     "The Unity graph is a local-space Rate emitter with billboard particles; its AlwaysVisible graph color and alpha-power are mapped to the generic output material.",
     "ShaderGraph texture alpha power is evaluated in the generic particle material stage.",
     "The Unity VFX Graph default particle texture is DefaultDot.tga; its package pixels are copied to Content/Vfx/Textures/DefaultDot.png and sampled by the generic additive quad. Unity image comparison remains pending.",
-    "Unity transparent sorting criteria and per-output scope are preserved in the runtime asset and draw descriptor; depth ordering is not yet applied by the GPU renderer."
+    "Unity sorting is applied per visible GPU particle for DistanceToCamera, YoungestInFront and CameraDepth modes, including reversed order and own-output isolation. Custom sort attributes are not serialized by these assets; Unity visual comparison remains pending."
   ],
   "emitters": [
     {

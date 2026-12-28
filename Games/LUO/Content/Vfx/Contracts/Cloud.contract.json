@@ -12644,6 +12644,7 @@
       "guid": "2ccc466291fc19d4b8853f7cd3e51f76",
       "type": null,
       "path": "Assets/Ridah/GameFramework/UI/Menu/Art/LegacySource/VFX/Textures/Smoke/WispySmoke03b_8x8_N.tga",
+      "alphaSource": 0,
       "runtimePath": "Content/Vfx/Textures/WispySmoke03b_8x8_N.png"
     },
     {
@@ -12651,6 +12652,7 @@
       "guid": "60f92892ba8a7754190e2b5930086bc0",
       "type": null,
       "path": "Assets/Ridah/GameFramework/UI/Menu/Art/LegacySource/VFX/Textures/Smoke/WispySmoke01_8x8.tga",
+      "alphaSource": 1,
       "runtimePath": "Content/Vfx/Textures/WispySmoke01_8x8.png"
     }
   ],

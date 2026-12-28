@@ -343,7 +343,7 @@ struct Renderer {
     ComPtr<ID3D11ComputeShader> occlusionCs;
     ComPtr<ID3D11ComputeShader> particleEmitCs, particleResetCs, particleDispatchArgsCs, particleBuildFreeArgsCs;
     ComPtr<ID3D11ComputeShader> particleUpdateCs, particleDrawArgsCs, particleCommitFreeCs;
-    ComPtr<ID3D11ComputeShader> particleCullCs, particleResetViewCountCs, particleViewDrawArgsCs;
+    ComPtr<ID3D11ComputeShader> particleCullCs, particleSortCs, particleResetViewCountCs, particleViewDrawArgsCs;
     ComPtr<ID3D11VertexShader> gpuParticleVs;
     ComPtr<ID3D11PixelShader> gpuParticlePs,gpuParticleReactivePs;
     ComPtr<ID3D11PixelShader> smaaGammaPs, smaaEdgesPs, smaaWeightsPs, smaaBlendPs, ditherOnlyPs;
@@ -386,6 +386,7 @@ struct Renderer {
     ColorBuffer gpuParticleSceneCopy;
     std::array<LuoGpuParticleEmitRequest,LUO_MAX_GPU_PARTICLE_EMIT_REQUESTS> gpuEmitRequests{};
     std::array<LuoGpuParticleDraw,LUO_MAX_GPU_PARTICLE_DRAWS> gpuParticleDraws{};
+    std::array<uint32_t,LUO_MAX_GPU_PARTICLE_EMITTERS> gpuParticleEmitterMaxParticles{};
     UINT gpuEmitRequestCount=0, gpuParticleDrawCount=0, gpuParticleCurrent=0;
     ComPtr<ID3D11RasterizerState> raster[2][2][2], spriteScissorRaster;
     ComPtr<ID3D11DepthStencilState> depthWrite, depthRead, noDepth, depthAlways;
@@ -551,6 +552,7 @@ struct Renderer {
         particleUpdateCs=ComputeShader(file,"CS_Update");
         particleDrawArgsCs=ComputeShader(file,"CS_BuildDrawArgs");
         particleCullCs=ComputeShader(file,"CS_CullParticles");
+        particleSortCs=ComputeShader(file,"CS_SortVisibleParticles");
         particleResetViewCountCs=ComputeShader(file,"CS_ResetViewCount");
         particleViewDrawArgsCs=ComputeShader(file,"CS_BuildViewDrawArgs");
         gpuParticleVs=VertexShader(file,"VSGpuParticle"); gpuParticlePs=PixelShader(file,"PSGpuParticle");
@@ -694,9 +696,11 @@ struct Renderer {
             ? (filters[0].meshPrimitive==1 ? 1152u : 36u) :
             filters[0].output==0 && filters[0].planarPrimitive==0 ? 3u :
             filters[0].output==0 && filters[0].planarPrimitive==2 ? 24u : 6u;
+        const uint32_t viewVertexCount=sim.simPad[0];
         context->UpdateSubresource(gpuParticleSimBuffer.Get(),0,nullptr,&sim,0,0);
         ParticleGpu camera{}; camera.viewProjection=frame.viewProjection;
         camera.right=filters[0].right; camera.up=filters[0].up; camera.clip=clipPlane;
+        camera.cameraPosition=frame.cameraPosition;
         camera.invScreenSize[0]=1.f/hiz.width; camera.invScreenSize[1]=1.f/hiz.height;
         camera.outputMode=filters[0].output; camera.subpixelAA=filters[0].subpixelAA;
         context->UpdateSubresource(particleBuffer.Get(),0,nullptr,&camera,0,0);
@@ -723,6 +727,48 @@ struct Renderer {
         context->CSSetConstantBuffers(0,1,&simCb); context->CSSetConstantBuffers(7,1,&cameraCb);
         context->CSSetShader(particleCullCs.Get(),nullptr,0);
         context->DispatchIndirect(gpuParticleDrawArgs.Get(),0); ClearParticleComputeBindings();
+
+        if(filters[0].sortFlags&1u) {
+            uint32_t maximumVisible=0;
+            std::array<uint64_t,(LUO_MAX_GPU_PARTICLE_EMITTERS+63u)/64u> seenEmitters{};
+            for(UINT i=0;i<filterCount;++i) {
+                uint32_t id=filters[i].emitterId;
+                uint64_t mask=uint64_t{1}<<(id&63u);
+                auto& word=seenEmitters[id>>6u];
+                if((word&mask)==0) {
+                    word|=mask;
+                    maximumVisible=std::min<uint32_t>(LUO_MAX_GPU_PARTICLES,
+                        maximumVisible+gpuParticleEmitterMaxParticles[id]);
+                }
+            }
+            uint32_t sortCapacity=1;
+            while(sortCapacity<maximumVisible && sortCapacity<LUO_MAX_GPU_PARTICLES) sortCapacity<<=1;
+            if(sortCapacity>1) {
+                ID3D11UnorderedAccessView* sortUavs[4]={gpuParticleCountsUav.Get(),nullptr,nullptr,
+                    gpuParticleActiveUav[1-gpuParticleCurrent].Get()};
+                ID3D11ShaderResourceView* sortSrvs[6]={nullptr,nullptr,gpuParticlePoolSrv.Get(),nullptr,nullptr,
+                    gpuParticleEmitterDefinitionsSrv.Get()};
+                context->CSSetUnorderedAccessViews(0,4,sortUavs,nullptr);
+                context->CSSetShaderResources(0,6,sortSrvs);
+                context->CSSetConstantBuffers(7,1,&cameraCb);
+                context->CSSetShader(particleSortCs.Get(),nullptr,0);
+                const UINT groups=(sortCapacity+63u)/64u;
+                sim.capacity=sortCapacity;
+                for(uint32_t width=2;width<=sortCapacity;width<<=1) {
+                    for(uint32_t stride=width>>1;stride>0;stride>>=1) {
+                        sim.nextCountIndex=stride; sim.simPad[0]=width; sim.simPad[1]=filters[0].sortFlags;
+                        context->UpdateSubresource(gpuParticleSimBuffer.Get(),0,nullptr,&sim,0,0);
+                        context->CSSetConstantBuffers(0,1,&simCb);
+                        context->Dispatch(groups,1,1);
+                    }
+                }
+                ClearParticleComputeBindings();
+            }
+        }
+
+        sim.nextCountIndex=gpuParticleCurrent ? 1u : 2u;
+        sim.capacity=LUO_MAX_GPU_PARTICLES; sim.simPad[0]=viewVertexCount; sim.simPad[1]=0;
+        context->UpdateSubresource(gpuParticleSimBuffer.Get(),0,nullptr,&sim,0,0);
 
         ID3D11UnorderedAccessView* viewArgsUavs[5]={gpuParticleCountsUav.Get(),nullptr,nullptr,nullptr,argsUav};
         context->CSSetUnorderedAccessViews(0,5,viewArgsUavs,nullptr);
@@ -845,6 +891,7 @@ struct Renderer {
         D3D11_BOX box{left,0,0,left+sizeof(LuoGpuParticleEmitterDefinition),1,1};
         context->UpdateSubresource(gpuParticleEmitterDefinitions.Get(),0,&box,&d,0,0);
         gpuParticlePortalMaterials[emitterId]=d.materialMode==2;
+        gpuParticleEmitterMaxParticles[emitterId]=d.maxParticles;
     }
     explicit Renderer(HWND hwnd, int width, int height, const wchar_t* shaderPath) : window(hwnd) {
         if (!IsWindow(hwnd) || GetWindowThreadProcessId(hwnd, nullptr) != thread || !SizeOk(width, height) || !shaderPath || !*shaderPath)
@@ -3009,7 +3056,8 @@ struct Renderer {
             const auto& head=*transparent[first].gpu;
             while(next<transparent.size() && transparent[next].gpu && count<batch.size()) {
                 const auto& candidate=*transparent[next].gpu;
-                if(candidate.texture!=head.texture || candidate.noiseTexture!=head.noiseTexture ||
+                if(((head.sortFlags&16u)!=0u && candidate.emitterId!=head.emitterId) ||
+                   candidate.texture!=head.texture || candidate.noiseTexture!=head.noiseTexture ||
                    candidate.normalTexture!=head.normalTexture ||
                    candidate.blend!=head.blend || candidate.output!=head.output ||
                    candidate.meshPrimitive!=head.meshPrimitive || !SameParticleAxes(candidate.right,head.right) ||

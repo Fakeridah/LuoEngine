@@ -165,8 +165,8 @@
     "Head maps the serialized ten-point sequential circle and the uniformly sampled velocity vector range, 2–6 second lifetime, HDR gradient, and randomized signed 0.25 rad/s Y-axis position rotation.",
     "Unity QuadStripOutput is represented by bounded GPU TrailSegment children emitted by the serialized OverDistance GPUEventRate at 200 per unit distance (clampToOne=true); each child inherits event position, size, and color curves.",
     "The trail output's enabled soft-particle depth fade uses its serialized distance or Unity's 1.0 default.",
-    "The built-in DefaultDot texture is used for both outputs; the second Unity texture GUID is unresolved in the local Assets tree and uses DefaultDot as its fallback.",
-    "Unity transparent sorting criteria and per-output scope are preserved in the runtime asset and draw descriptor; depth ordering is not yet applied by the GPU renderer."
+    "The built-in DefaultDot texture is intentionally used for both outputs; the optional second Unity texture is absent from the source project and is not required by this runtime asset.",
+    "Unity sorting is applied per visible GPU particle for DistanceToCamera, YoungestInFront and CameraDepth modes, including reversed order and own-output isolation. Custom sort attributes are not serialized by these assets; Unity visual comparison remains pending."
   ],
   "emitters": [
     {

@@ -1753,6 +1753,7 @@
       "guid": "fae7ef5791b387447bfdad90496e62d3",
       "type": null,
       "path": "Assets/Ridah/RidahWeapons/Effects/Pointer/Textures/perlin.png",
+      "alphaSource": 1,
       "runtimePath": "Content/Vfx/Textures/perlin.png"
     }
   ],

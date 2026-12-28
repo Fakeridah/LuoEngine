@@ -81,7 +81,7 @@
     "ParticleId, position-distance, frame rate, and DeltaTime operators use reusable deterministic curve modules in the GPU emitter.",
     "The Unity planar primitive, crop factor, and normal-bending factor are represented by reusable GPU output settings.",
     "The 8x8 smoke flipbook and paired normal texture are sampled by the generic GPU material stage.",
-    "Unity transparent sorting criteria and per-output scope are preserved in the runtime asset and draw descriptor; depth ordering is not yet applied by the GPU renderer."
+    "Unity sorting is applied per visible GPU particle for DistanceToCamera, YoungestInFront and CameraDepth modes, including reversed order and own-output isolation. Custom sort attributes are not serialized by these assets; Unity visual comparison remains pending."
   ],
   "emitters": [
     {

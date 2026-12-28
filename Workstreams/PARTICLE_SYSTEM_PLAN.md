@@ -1,7 +1,7 @@
 # 通用 GPU 粒子系统方案（PARTICLE_SYSTEM_PLAN）
 
-> 状态：**P1–P4 实现已落地**。P4 已提取 13 份 Unity 序列化契约并生成 13 个 JSON 运行资产；下表逐项标注尚未移植的图材质、纹理或输出差异。干净隔离 worktree 的 `LUO.Game` Release 与 `LuoNative` Release 构建均通过；没有 Unity 编辑器，暂不能做像素级验收。
-> 来源权威：`D:\Unity\LUO`（只读）> Source > `MASTER_PLAN.md`。冲突优先级见 `AGENTS.md`。
+> 状态：P1–P3 已落地；P4 的 13 份契约 SHA-256 均与 Unity 源文件一致，提取器重生成的 13 个 JSON 与仓库逐项一致，10 张提取贴图字节一致；GPU 粒子排序通过 MSVC C++ 语法检查和 `cs_5_0` 编译；`LUO.Game` net8 V1 构建通过（0 警告/错误）。Unity 导入 alpha 的精确像素与 13 项画面对照尚未核实。PointerDance 缺失贴图按用户决定采用 `DefaultDot`。
+> 来源权威：`E:\Ridah\Unity\Projects\LUO`（只读）> Source > `MASTER_PLAN.md`。冲突优先级见 `AGENTS.md`。
 
 ## 0. 给 Codex 的开工指引
 
@@ -159,18 +159,24 @@
 
 | 效果 | Unity 契约 | LuoEngine 资产映射 | 一致? |
 |---|---|---|---|
-| Sparks | rate 10；burst 10–320；loop 0.2–1s；life 0.5–2s；size 0.01–0.04；gravity `(0,-9.81,0)`；drag 0.1；noise 0.02；HDR fire gradient 到 `r=1087.5884`；另有 Color Over Life gradient | `Sparks.json` 映射 burst、时长、寿命、size、双 HDR gradient（GPU 中相乘）、BySpeed scale、Curl noise 与 `Sparkle.png`；纹理像素与 PackageCache 源图一致 | 部分：Unity 实机画面对照未完成 |
-| Trails | `Trail head` composed particle output；rate 15.92；life 1s；size curve 0.08673→0.48959；cyan `(0,0.684254,1,0)`；`useSoftParticle=0`；AlwaysVisible.shadergraph | `Trails.json` 映射 rate/life/size/cyan tint、DefaultDot 和 AlwaysVisible alpha-power，软粒子保持关闭 | 部分：静态材质映射已实现，Unity 实机画面未核对 |
+| Sparks | rate 10；burst 10–320；loop 0.2–1s；life 0.5–2s；size 0.01–0.04；gravity `(0,-9.81,0)`；drag 0.1；noise 0.02；HDR fire gradient 到 `r=1087.5884`；另有 Color Over Life gradient | `Sparks.json` 映射 burst、时长、寿命、size、双 HDR gradient（GPU 中相乘）、BySpeed scale、Curl noise 与 `Sparkle.png`；按 FromGrayScale 生成亮度 alpha | 部分：Unity 源项目中未找到该 texture GUID 对应的 `.meta`，alpha 导入语义与 Unity 实机画面对照待确认 |
+| Trails | `Trail head` composed particle output；rate 15.92；life 1s；size curve 0.08673→0.48959；cyan `(0,0.684254,1,0)`；`useSoftParticle=0`；AlwaysVisible.shadergraph | `Trails.json` 映射 rate/life/size/cyan tint、DefaultDot 和 AlwaysVisible alpha-power，软粒子保持关闭 | 部分：GPU 已实现粒子内排序、sort mode/reversal 与 ownOutput 隔离；Unity 实机画面未核对 |
 | WhiteGlow | rate 15.92；life 1s；size curve 0.08673→0.48959；白色参数 alpha 0 | `WhiteGlow.json` 映射 rate、life、size 曲线、根颜色和 soft particle 参数 | 部分：输出材质/纹理画面未与 Unity 核对 |
-| BlackGlow | rate 15.92；life 1s；size curve 0.08673→0.48959；AlphaPower 6.46；soft particle | `BlackGlow.json` 映射 AlphaPower、alpha clip 阈值、size 曲线与 soft fade | 部分：ShaderGraph 公式已进入通用材质路径，实机像素结果未核对 |
+| BlackGlow | rate 15.92；life 1s；size curve 0.08673→0.48959；AlphaPower 6.46；soft particle | `BlackGlow.json` 映射 AlphaPower、alpha clip 阈值、size 曲线与 soft fade | 部分：GPU 已实现粒子内排序、sort mode/reversal 与 ownOutput 隔离；ShaderGraph 实机像素未核对 |
 | MagnetWave | rate 20；life 0.5s；Size/Color 曲线；Pos/Dir；shockwave.tif | `MagnetWave.json` 映射 rate、additive 曲线、方向和 `shockwave.png` | 部分：输出材质的实机像素结果未核对 |
 | MagnetWave 1 | rate 10；独立 Size/Color 曲线；Pos/Dir；shockwave.tif | `MagnetWave1.json` 映射独立 additive 曲线、方向和 `shockwave.png` | 部分：输出材质的实机像素结果未核对 |
 | Portal | sphere Mesh；position y=8.292983；scale 2；AlphaScale 1；DisplacementAngle -10；Thickness 0.7；PortalDistortion.shadergraph + Perlin，`NoiseTime` 接 `VfxTotalTime` | `Portal.json` 映射 sphere Mesh、变换、Perlin、alpha clip、Pixel Depth `/3`；GPU 材质按 ShaderGraph 的 Raw Screen Position A（clip W）做深度衰减，以 `rotatedUVDelta / float2(ddx(centeredUV.x), ddy(centeredUV.y))` 偏移默认 screen UV 再采样 Scene Color，并令 Perlin 时间跟随效果总时间 | 部分：静态契约已映射；ShaderGraph 输出与 Unity 实机画面仍未核对 |
-| PointerDance | head rate 10；GPUEventRate OverDistance 200、clampToOne；QuadStripOutput；Head/Trail HDR gradients（head `r=8054.1743`）；StartVelocity `(0,1,0)`；velocity Random Uniform | `PointerDance.json` 映射按距离触发的 bounded TrailSegment 子发射器、每粒子每帧至多一次、HDR gradient 和共享一个随机样本的三轴速度范围 | 部分：第二纹理 GUID 本机缺失，按用户许可暂用 `DefaultDot`；实机画面未核对 |
-| BiggerCloud | burst 128（Unity data capacity 64）；arc torus major/minor radius 12/3；TransformPosition Euler `(-69.6°,158.8°,-34°)`；size 4–12；position Z uniform offset −1..1；lifetime 1s；texIndex 1–50；8×8 flipbook 1fps、normal map、Octagon/crop、normal bending、receive shadows | `BiggerCloud.json` 映射上述初始化、local transform、flipbook 与 URP lit 输出契约 | 部分：Unity 实机画面对照未完成 |
-| Cloud | burst 32/0.03s；capacity 128；Vortex 初始/更新位置曲线；size 0.5–1.27；texIndex 0–59.2；8×8 flipbook 3fps；normal map；Octagon/crop；normal bending、soft fade 0.1001；CameraFade 1–3 alpha/cull | `Cloud.json` 映射 burst、曲线形状/旋转/更新 orbit、CameraFade、flipbook 与 URP lit 输出契约 | 部分：Unity 实机画面对照未完成 |
+| PointerDance | head rate 10；GPUEventRate OverDistance 200、clampToOne；QuadStripOutput；Head/Trail HDR gradients（head `r=8054.1743`）；StartVelocity `(0,1,0)`；velocity Random Uniform | `PointerDance.json` 映射按距离触发的 bounded TrailSegment 子发射器、每粒子每帧至多一次、HDR gradient 和共享一个随机样本的三轴速度范围 | 部分：用户接受以 `DefaultDot` 作为第二输出纹理；GPU 已实现粒子内排序、sort mode/reversal 与 ownOutput 隔离；实机画面未核对 |
+| BiggerCloud | burst 128（Unity data capacity 64）；arc torus major/minor radius 12/3；TransformPosition Euler `(-69.6°,158.8°,-34°)`；size 4–12；position Z uniform offset −1..1；lifetime 1s；texIndex 1–50；8×8 flipbook 1fps、normal map、Octagon/crop、normal bending、receive shadows | `BiggerCloud.json` 映射上述初始化、local transform、flipbook 与 URP lit 输出契约 | 部分：GPU 已实现粒子内排序、sort mode/reversal 与 ownOutput 隔离；Unity 实机画面对照未完成 |
+| Cloud | burst 32/0.03s；capacity 128；Vortex 初始/更新位置曲线；size 0.5–1.27；texIndex 0–59.2；8×8 flipbook 3fps；normal map；Octagon/crop；normal bending、soft fade 0.1001；CameraFade 1–3 alpha/cull | `Cloud.json` 映射 burst、曲线形状/旋转/更新 orbit、CameraFade、flipbook 与 URP lit 输出契约 | 部分：GPU 已实现粒子内排序、sort mode/reversal 与 ownOutput 隔离；Unity 实机画面对照未完成 |
 | CyberLine | 256 个点；grid 8×1×8；轴向 20；每点 size 40；三条 Line 输出分别用轴向单位 targetOffset 与 pivot 0.5；GridColor `(1,0,0.323681,0)` | `CyberLine.json` 映射顺序 8×1×8 grid、40 单位居中线段（长度由粒子 size 缩放）与三轴共享 GPU 仿真 | 部分：Unity 输出材质与实机画面未核对 |
 | Galaxy | Count 749.2；ArcSphere 半径 0.86；Y 轴 −1..1 Uniform 随机偏移；HDR 色；Dots `SubpixelAA`；CornerAlphaAnimation 与 80 周期 | `Galaxy.json` 映射 sphere、HDR gradient、Uniform 随机位置偏移、每粒子随机颜色、距离曲线旋转、Dots 的至少一像素尺寸/面积 alpha 补偿与 Corners 尺寸比 | 部分：Unity 实机画面对照未完成 |
-| MainCloud | `MainCloud.vfx` 展开 `Cloud.vfx` 子图；burst 32/0.03s；capacity 128；life 1s；size 0.5–1.27；shape position/rotation 曲线；8×8 flipbook 3fps、烟雾贴图和 normal map；soft fade 0.1001；CameraFade 1–3 alpha/cull | `MainCloud.json` 将 Cloud 子图展平为同一组通用发射器字段；曲线 LUT、贴图和输出参数与 `Cloud.json` 一致 | 部分：静态运行字段与 Cloud 子图相同；Unity 菜单位置和画面未对照 |
+| MainCloud | `MainCloud.vfx` 展开 `Cloud.vfx` 子图；burst 32/0.03s；capacity 128；life 1s；size 0.5–1.27；shape position/rotation 曲线；8×8 flipbook 3fps、烟雾贴图和 normal map；soft fade 0.1001；CameraFade 1–3 alpha/cull | `MainCloud.json` 将 Cloud 子图展平为同一组通用发射器字段；曲线 LUT、贴图和输出参数与 `Cloud.json` 一致 | 部分：GPU 已实现粒子内排序、sort mode/reversal 与 ownOutput 隔离；Unity 菜单位置和画面未对照 |
 
 `ExtractVfxContracts.py` 默认将运行资产写入 contract 目录的父目录；也可通过 `--runtime-output-dir` 指定。合同数字中的非有限曲线切线在 JSON 中以 `"Infinity"`/`"-Infinity"` 字符串保存，避免生成非标准 JSON。
+
+### 12.1 静态完成项与待试玩项
+
+- **静态核对通过**：13/13 源文件 hash；隔离重生成的 13/13 运行 JSON 结构一致；10/10 PNG 与仓库字节一致；14 个运行 JSON 的顶层、Emitter、Output 字段均匹配运行时类型；所有运行资产贴图引用可解析。GPU 排序代码通过 MSVC Release 联编，`CS_CullParticles`、`CS_SortVisibleParticles`、`CS_BuildViewDrawArgs` 通过 Windows SDK `fxc cs_5_0`。
+- **构建与预览同步通过**：`LUO.Game` Release 构建 0 警告/错误；`LuoPlayer` Release 构建 0 错误、9 个现有分析/依赖警告；`LuoNative.dll` Release 联编成功。同步目录：`Out/D33-Preview-20261223-01-T-P4`，包含当前 Player 输出、`LuoNative.dll`、`Games/LUO/LUO.luoproject`、当前 `Content/` 与 `Shaders/ParticleSim.hlsl`。
+- **试玩/画面对照待做**：用户可选在 Unity 与 LuoEngine 相同相机、时间点看 13 个效果的亮度、尺寸、混合、软粒子与材质结果；Unity Main Menu Volume Profile 序列化值为 Bloom intensity `0.2`、threshold `1.7`、scatter `0.604`、Tonemapping mode `2`，需先确认实际相机与 Volume 生效。`Sparkle` 纹理的 Unity `.meta` 未随当前源项目提供，因此 `FromGrayScale` 导入 alpha 的最终画面对照也列在此处。

@@ -346,7 +346,7 @@
   "compatibilityNotes": [
     "Unity Fire and Color Over Life gradients are independently baked and multiplied in the GPU vertex shader.",
     "The output scale curve keeps its serialized Add composition and BySpeed sampling, lowered into a size multiplier LUT.",
-    "Sparkle.tga resolves from the Unity VFXGraph PackageCache; Content/Vfx/Textures/Sparkle.png matches its decoded RGBA pixels.",
+    "Sparkle.tga resolves from the Unity VFXGraph PackageCache; Content/Vfx/Textures/Sparkle.png uses luminance-derived alpha for Unity alphaSource=FromGrayScale. Exact output comparison remains pending.",
     "The serialized Perlin 3D Curl noise, density-derived mass, absolute force mode, and exponential drag are evaluated by the generic GPU update shader."
   ],
   "emitters": [

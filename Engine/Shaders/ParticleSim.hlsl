@@ -861,6 +861,41 @@ void CS_CullParticles(uint3 id : SV_DispatchThreadID)
     if(visibleIndex<Capacity) ActiveOut[visibleIndex]=slot;
 }
 
+float ParticleSortKey(uint activeIndex,uint sortFlags,uint visibleCount)
+{
+    if(activeIndex>=visibleCount) return asfloat(0x7f7fffffu);
+    GpuParticle p=CullPool[ActiveOut[activeIndex]];
+    uint mode=(sortFlags>>1)&3u;
+    float key;
+    if(mode==1u) key=p.age;
+    else {
+        GpuEmitterDefinition def=EmitterDefinitions[p.emitterId];
+        float3 worldPosition=ParticleWorldPosition(p,def);
+        if(mode==2u) {
+            float4 clip=mul(float4(worldPosition,1),ViewProjection);
+            key=clip.z/max(abs(clip.w),1e-6);
+        } else key=dot(worldPosition-CameraPosition,worldPosition-CameraPosition);
+    }
+    return (sortFlags&8u)!=0u ? key : -key;
+}
+
+[numthreads(64,1,1)]
+void CS_SortVisibleParticles(uint3 id : SV_DispatchThreadID)
+{
+    uint left=id.x;
+    if(left>=Capacity) return;
+    uint right=left^NextCountIndex;
+    if(right>=Capacity || left>=right) return;
+    uint visibleCount=Counts[3];
+    float leftKey=ParticleSortKey(left,SimPad1,visibleCount);
+    float rightKey=ParticleSortKey(right,SimPad1,visibleCount);
+    bool ascending=(left&SimPad0)==0u;
+    if((ascending && leftKey>rightKey) || (!ascending && leftKey<rightKey)) {
+        uint leftSlot=ActiveOut[left],rightSlot=ActiveOut[right];
+        ActiveOut[left]=rightSlot; ActiveOut[right]=leftSlot;
+    }
+}
+
 [numthreads(1,1,1)]
 void CS_BuildViewDrawArgs(uint3 id : SV_DispatchThreadID)
 {

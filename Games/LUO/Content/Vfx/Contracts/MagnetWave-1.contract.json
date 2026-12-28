@@ -4943,6 +4943,7 @@
       "guid": "057ddfedd7b802440ad35e8a817a9560",
       "type": null,
       "path": "Assets/Ridah/RidahWeapons/Magnet/UnityMagnets-master/Assets/Models/Textures/shockwave.tif",
+      "alphaSource": 1,
       "runtimePath": "Content/Vfx/Textures/shockwave.png"
     }
   ],

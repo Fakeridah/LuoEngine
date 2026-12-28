@@ -12534,6 +12534,7 @@
       "guid": "8d5895442d6a13e4eac8806d7abe2531",
       "type": null,
       "path": "Assets/Ridah/GameFramework/UI/Menu/Art/LegacySource/VFX/Textures/ARUI/CornerFrame16.psd",
+      "alphaSource": 1,
       "runtimePath": "Content/Vfx/Textures/CornerFrame16.png"
     },
     {
@@ -12541,6 +12542,7 @@
       "guid": "c0dc007d4e7c7644baa7a4dd05c567af",
       "type": null,
       "path": "Assets/Ridah/GameFramework/UI/Menu/Art/LegacySource/VFX/Textures/Generic/DotCircle.tga",
+      "alphaSource": 1,
       "runtimePath": "Content/Vfx/Textures/DotCircle.png"
     }
   ],

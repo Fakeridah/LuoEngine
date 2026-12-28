@@ -14412,6 +14412,7 @@
       "guid": "49cb5aa34272b034d8b754c65d9cdbfa",
       "type": null,
       "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Textures/Sparkle.tga",
+      "alphaSource": 2,
       "runtimePath": "Content/Vfx/Textures/Sparkle.png"
     }
   ],
