@@ -6,7 +6,7 @@ using LUO.Game.Weapons.Ring;
 
 namespace LUO.Game.Weapons;
 
-public enum WeaponKind { PortalGun, MagnetGun, LaserGun }
+public enum WeaponKind { PortalGun, MagnetGun, LaserGun, ParticleWeapon, ParticleBullet }
 
 public sealed class WeaponLoadout
 {
@@ -54,6 +54,9 @@ public sealed class WeaponLoadout
         if(registeredAssets==0) throw new InvalidDataException("No embedded particle effect assets were found.");
         var laserParticles = particles.PlayEffect("Laser", Matrix4x4.Identity);
         var magnetParticles = particles.PlayEffect("MagnetWave", Matrix4x4.Identity);
+        var primaryParticles = particles.PlayEffect("WhiteGlow", Matrix4x4.Identity);
+        var secondaryParticles = particles.PlayEffect("BlackGlow", Matrix4x4.Identity);
+        var bulletParticles = particles.PlayEffect("Sparks", Matrix4x4.Identity);
         var list = new WeaponController[]
         {
             new PortalPlacementWeapon(placement, refreshPortals, notify),
@@ -64,6 +67,8 @@ public sealed class WeaponLoadout
                 GetUnpairedPortals = placement.GetUnpairedSides,
                 Particles = laserParticles,
             },
+            new ParticleWeapon(primaryParticles, secondaryParticles),
+            new ParticleBulletWeapon(bulletParticles),
         };
         return new WeaponLoadout(list, placement, notify, particles);
     }
@@ -92,11 +97,15 @@ public sealed class WeaponLoadout
         // Input-driven emitters only receive new data from their active weapon.
         if (weapons.Length > 1 && weapons[1] is MagnetWeapon magnet) magnet.SetParticleEmission(false, null);
         if (weapons.Length > 2 && weapons[2] is LaserWeapon laser) laser.ClearParticleInputs();
+        if (weapons.Length > 3 && weapons[3] is ParticleWeapon particleWeapon) particleWeapon.Clear();
+        if (weapons.Length > 4 && weapons[4] is ParticleBulletWeapon particleBullet) particleBullet.Clear();
         notify?.Invoke(ActiveKind switch
         {
             WeaponKind.PortalGun => "Weapon: PortalGun",
             WeaponKind.MagnetGun => "Weapon: MagnetGun",
             WeaponKind.LaserGun => "Weapon: LaserGun",
+            WeaponKind.ParticleWeapon => "Weapon: ParticleWeapon",
+            WeaponKind.ParticleBullet => "Weapon: ParticleBullet",
             _ => ActiveKind.ToString()
         });
     }
@@ -201,12 +210,16 @@ public sealed class WeaponLoadout
         if (PressedKey(input, "D1", "Digit1")) { Select(0); Ring.Close(); }
         if (PressedKey(input, "D2", "Digit2")) { Select(1); Ring.Close(); }
         if (PressedKey(input, "D3", "Digit3")) { Select(2); Ring.Close(); }
+        if (PressedKey(input, "D4", "Digit4")) { Select(3); Ring.Close(); }
+        if (PressedKey(input, "D5", "Digit5")) { Select(4); Ring.Close(); }
         // Unity SurfCharacter.IsWheelUp: wheel is gokz jump (SourcePlayer/PlayerHud), never weapon switching.
 
         if (Ring.IsOpen)
         {
             if (weapons.Length > 1 && weapons[1] is MagnetWeapon magnet) magnet.SetParticleEmission(false, null);
             if (weapons.Length > 2 && weapons[2] is LaserWeapon laser) laser.ClearParticleInputs();
+            if (weapons.Length > 3 && weapons[3] is ParticleWeapon particleWeapon) particleWeapon.Clear();
+            if (weapons.Length > 4 && weapons[4] is ParticleBulletWeapon particleBullet) particleBullet.Clear();
             if (PressedKey(input, "Tab") || PressedKey(input, "Escape"))
                 Ring.Close();
             else if ((input.PrimaryFirePressed || input.Pressed.Contains("MouseLeft")) &&

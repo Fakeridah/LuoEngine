@@ -34,7 +34,7 @@
 - [x] 0639656 T-P1 S2 通用模拟模块：形状/曲线/渐变(HDR)/重力/阻力/噪声/力场/旋转/子发射器
 - [x] 0639656 T-P2 S3 特效资产格式 + EffectManager：JSON 定义 + 生命周期/播放控制/池化/事件解耦，迁移并删除 WeaponParticleSystems 硬编码
 - [x] 0639656 T-P3 S4 渲染增强：软粒子/Trail-Ribbon/Mesh 输出/Billboard 朝向模式
-- [x] particles@2026-12-28 T-P4 S5 Unity .vfx 契约提取与 13 效果逐项复刻：13 份契约/运行 JSON/贴图静态复核通过；GPU 粒子排序、LUO.Game/Player Release 与 LuoNative 联编通过；预览同步到 `Out/D33-Preview-20261223-01-T-P4`。用户可选试玩：13 项 Unity 画面对照及缺失 Unity `.meta` 的 Sparkle 导入 alpha 确认，见 `PARTICLE_SYSTEM_PLAN.md` §12.1
+- [x] particles@2026-12-28 T-P4 S5 Unity .vfx 契约提取与武器运行时接线：13 份契约/运行 JSON/贴图静态复核通过；5 类桌面武器均有 VFX 接线；GPU 粒子排序与 Release 构建通过；预览同步到 `Out/D33-Preview-20261223-01-T-P4`。用户可选试玩：13 项画面对照、Unity Sparkle 导入 alpha 与两种粒子武器的空间/外观对照，见 `PARTICLE_SYSTEM_PLAN.md` §12.1
 
 ## webcore（默认 Codex 窗口 B 或 Grok 窗口 B；开场 lane=webcore）
 
