@@ -22,7 +22,7 @@ public sealed class ParticleWeapon : WeaponController
 
     public override void UpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt)
     {
-        var pose = Matrix4x4.CreateTranslation(player.EyePosition);
+        var pose = ParticleMuzzle(player);
         primary.Pose = pose;
         secondary.Pose = pose;
         Set(primary, input.PrimaryFireHeld && LockShoot);
@@ -36,6 +36,10 @@ public sealed class ParticleWeapon : WeaponController
         if (emitting && system.State == ParticleSystemPlaybackState.Paused) system.Resume();
         else if (!emitting && system.State == ParticleSystemPlaybackState.Playing) system.Pause();
     }
+
+    private static Matrix4x4 ParticleMuzzle(SourcePlayer player) =>
+        Matrix4x4.CreateTranslation(player.EyePosition +
+            Vector3.Transform(new Vector3(0, 0, 0.62f), player.ViewRotation));
 }
 
 /// <summary>Unity ParticleBullet: primary fire emits Sparks while held.</summary>
@@ -53,7 +57,8 @@ public sealed class ParticleBulletWeapon : WeaponController
 
     public override void UpdateWeapon(GameContext context, SourcePlayer player, InputState input, float dt)
     {
-        sparks.Pose = Matrix4x4.CreateTranslation(player.EyePosition);
+        sparks.Pose = Matrix4x4.CreateTranslation(player.EyePosition +
+            Vector3.Transform(new Vector3(0, 0, 0.62f), player.ViewRotation));
         if (input.PrimaryFireHeld && LockShoot && sparks.State == ParticleSystemPlaybackState.Paused)
             sparks.Resume();
         else if ((!input.PrimaryFireHeld || !LockShoot) && sparks.State == ParticleSystemPlaybackState.Playing)
