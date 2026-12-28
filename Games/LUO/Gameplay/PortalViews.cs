@@ -24,10 +24,11 @@ public sealed class PortalViews : IDisposable
     private const float PortalWhiteIntensity = 6.31f; // Unity PortalWrite.mat:111 _Intensity
     private const float PortalFringeLocalOffset = 0.005f; // Player.prefab portalWhite/portalBlack local z = -0.005
     private readonly Dictionary<uint, int> portalSlots = new();
+    private readonly int recursionDepth;
     private readonly List<(List<SceneObject> List, (int Index, SceneObject Obj)[] Slots)> fringeOrderBaselines = [];
 
     private readonly List<string> targetNames = [];
-    private const float PortalTextureScale = 0.75f; // Unity RecursivePortalCamera.cs:60
+    private const float PortalTextureScale = 0.75f; // User: depth 0 full-size, each nested pass scales by 0.75.
     private int width, height;
     private bool disposed;
     private long lastMainTemporalHistoryRevision;
@@ -41,16 +42,17 @@ public sealed class PortalViews : IDisposable
         target.StartsWith("luo.portal.gun.", StringComparison.Ordinal) ||
         target.StartsWith("luo.portal.level.", StringComparison.Ordinal);
 
-    public PortalViews(GameContext context, PortalNetwork network, int depth = 2,
-        int width = 0, int height = 0, int maxViews = 24,
+    public PortalViews(GameContext context, PortalNetwork network, int depth = 7,
+        int width = 0, int height = 0, int maxViews = 56,
         IReadOnlyList<PortalSide>? unpairedSides = null, int lastPlacedPortalIndex = -1,
         IReadOnlyDictionary<uint, float>? vfxScales = null)
     {
         if (width <= 0 || height <= 0)
-            (width, height) = ComputeScaledResolution(context);
+            (width, height) = ComputeBaseResolution(context);
         if (depth < 1 || depth > 10 || width < 1 || height < 1 || maxViews < 1)
             throw new ArgumentOutOfRangeException(nameof(depth));
         this.context = context; this.network = network; this.lastPlacedPortalIndex = lastPlacedPortalIndex;
+        recursionDepth = depth;
         this.width = width; this.height = height;
         var passages = network.Passages;
         var unpaired = unpairedSides ?? Array.Empty<PortalSide>();
@@ -65,9 +67,8 @@ public sealed class PortalViews : IDisposable
         var levelOnly = passages.Where(p => !PortalNetwork.IsWeaponPortal(p.Entry.Id)).ToList();
         var levelPairs = PortalNetwork.EnumerateReciprocalPairs(levelOnly);
 
-        const int reciprocalRtViewBudget = 4;
         int reciprocalPairCount = (weaponGunPipeline ? 1 : 0) + levelPairs.Count;
-        if (reciprocalPairCount * reciprocalRtViewBudget > maxViews)
+        if (reciprocalPairCount * 2 * depth > maxViews)
             throw new InvalidDataException("Portal view budget exceeded.");
 
         var used = context.Level.Objects.Select(o => o.Id).ToHashSet();
@@ -300,7 +301,7 @@ public sealed class PortalViews : IDisposable
             // Unity RecursivePortalPair: aperture mesh local z = -0.001.
             Position = frame.Position + frame.Normal * .001f, Rotation = frame.Rotation,
             Scale = PortalMeshScale(frame, 1f, side.Id),
-            Mesh = "Content/Meshes/portal.obj", Visible = true,
+            Mesh = "Content/Meshes/portal-aperture.obj", Visible = true,
             Material = new LitMaterial
             {
                 BaseColor = PortalSurfaceTint(texture),
@@ -362,25 +363,40 @@ public sealed class PortalViews : IDisposable
     private const float ClipCameraClearanceUnity = 0.01905f;
     private const float FrustumEpsilonUnity = 0.0001905f; // Unity RecursivePortalCamera.cs:22
 
-    private static (int Width, int Height) ComputeScaledResolution(GameContext context)
+    private static (int Width, int Height) ComputeBaseResolution(GameContext context)
     {
         if (context.Presentation is { Width: > 0, Height: > 0 } host)
-            return (Math.Max(1, (int)MathF.Round(host.Width * PortalTextureScale)),
-                    Math.Max(1, (int)MathF.Round(host.Height * PortalTextureScale)));
-        return (960, 540);
+            return (host.Width, host.Height);
+        return (1280, 720);
+    }
+
+    internal static (int Width, int Height) TargetResolution(int width, int height, int depth)
+    {
+        // Unity RecursivePortalCamera.EnsureRenderTextures applies
+        // portalTextureScale once to the screen size, then allocates every
+        // recursion depth at that same resolution.
+        float scale = PortalTextureScale;
+        return (Math.Max(1, (int)MathF.Round(width * scale)),
+                Math.Max(1, (int)MathF.Round(height * scale)));
+    }
+
+    internal static int TargetDepth(string target, int depthCount)
+    {
+        int marker = target.LastIndexOf(".d", StringComparison.Ordinal);
+        if (marker >= 0 && int.TryParse(target.AsSpan(marker + 2), NumberStyles.None,
+                CultureInfo.InvariantCulture, out int depth))
+            return Math.Clamp(depth, 0, depthCount - 1);
+        return depthCount - 1;
     }
 
     private void SyncTargetResolution()
     {
-        var (w, h) = ComputeScaledResolution(context);
+        var (w, h) = ComputeBaseResolution(context);
         if (w == width && h == height) return;
         width = w; height = h;
-        for (int i = 0; i < context.Rendering.Targets.Count; i++)
-        {
-            var t = context.Rendering.Targets[i];
-            if (targetNames.Contains(t.Name))
-                context.Rendering.Targets[i] = new(t.Name, width, height);
-        }
+        unityGunRts?.SyncResolution(width, height);
+        foreach (var levelCam in levelReciprocalCameras)
+            levelCam.SyncResolution(width, height);
     }
 
     /// <summary>
@@ -797,8 +813,20 @@ public sealed class PortalViews : IDisposable
         ForEachOffscreenView(view =>
         {
             if (view.Level is null) return;
+            uint viewFlags = 0;
+            if (weaponPairReady && unityGunRts is { } weaponPair &&
+                weaponPair.TryGetMainOverlap(view.Camera, out bool viewCoincident, out _, out int viewFront))
+                viewFlags = SetCompositeBatchFlags(viewFlags, weaponPair.CompositeBatchIdValue,
+                    viewCoincident, viewFront);
+            foreach (var levelCam in levelReciprocalCameras)
+            {
+                if (!levelCam.TryGetMainOverlap(view.Camera, out bool levelCoincident, out _, out int levelFront))
+                    continue;
+                viewFlags = SetCompositeBatchFlags(viewFlags, levelCam.CompositeBatchIdValue,
+                    levelCoincident, levelFront);
+            }
             view.Level.PortalOverlapColor = overlapColor;
-            view.Level.PortalOverlapFlags = flags;
+            view.Level.PortalOverlapFlags = viewFlags;
         });
         unityGunRts?.ApplyOffscreenCoincident(weaponGunPipeline && fullyCoincident);
     }

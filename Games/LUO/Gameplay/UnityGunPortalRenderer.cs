@@ -106,9 +106,9 @@ internal sealed class UnityGunPortalRenderer
 
         for (int slot = 0; slot < PortalCount; slot++)
         {
-            AddTarget(FallbackTarget(slot));
+            AddTarget(FallbackTarget(slot), recursionDepth - 1);
             for (int d = 0; d < recursionDepth; d++)
-                AddTarget(RtTarget(slot, d));
+                AddTarget(RtTarget(slot, d), d);
         }
 
         for (int slot = 0; slot < PortalCount; slot++)
@@ -129,8 +129,7 @@ internal sealed class UnityGunPortalRenderer
         {
             Target = target,
             Camera = new CameraState(),
-            MatchMainViewportAspect = true,
-            SnapshotTarget = depth + 1 >= recursionDepth ? FallbackTarget(slot) : null
+            MatchMainViewportAspect = true
         };
         SceneLighting.Apply(worldObjects, view.Features);
         var objects = new List<SceneObject>(worldObjects.Length);
@@ -190,6 +189,7 @@ internal sealed class UnityGunPortalRenderer
             var poses = rootVisible ? BuildCameraChain(passage, mainCamera, frustumAspect) : [];
             foreach (var layer in layers.Where(l => l.PortalSlot == slot))
             {
+                layer.View.SnapshotTarget = null;
                 if (!rootVisible || layer.Depth >= poses.Count)
                 {
                     layer.View.Enabled = false;
@@ -214,6 +214,10 @@ internal sealed class UnityGunPortalRenderer
                 layer.EntrySurfaceClone.Material.BaseTexture = childRendered
                     ? RtTarget(slot, layer.Depth + 1)
                     : FallbackTarget(slot);
+                // Unity snapshots the last valid recursion RT, which may be
+                // shallower than recursionDepth when the portal leaves view.
+                if (!childRendered)
+                    layer.View.SnapshotTarget = FallbackTarget(slot);
                 ApplySurfaceTransform(layer.EntrySurfaceClone, passage.Entry.Id, passage.Entry.Frame);
                 CameraState sourceCam = layer.Depth == 0
                     ? mainCamera
@@ -336,7 +340,11 @@ internal sealed class UnityGunPortalRenderer
         {
             var t = context.Rendering.Targets[i];
             if (targetNames.Contains(t.Name))
-                context.Rendering.Targets[i] = new(t.Name, width, height);
+            {
+                var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height,
+                    PortalViews.TargetDepth(t.Name, recursionDepth));
+                context.Rendering.Targets[i] = new(t.Name, targetWidth, targetHeight);
+            }
         }
     }
 
@@ -450,10 +458,11 @@ internal sealed class UnityGunPortalRenderer
 
     private uint CompositeBatchId() => compositeBatchId;
 
-    private void AddTarget(string name)
+    private void AddTarget(string name, int depth)
     {
         targetNames.Add(name);
-        context.Rendering.Targets.Add(new(name, width, height));
+        var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, depth);
+        context.Rendering.Targets.Add(new(name, targetWidth, targetHeight));
     }
 
     private uint AllocateRtSurfaceId() => nextRtSurfaceId++;

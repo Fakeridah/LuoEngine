@@ -529,7 +529,7 @@ public sealed partial class LuoGameModule : IGameModule
             weaponLoadout?.PresentViewModel(context);
         UpdateHud(context);
         PresentScreen(context);
-        if (screen == Screen.Play && !context.Paused && weaponLoadout is { ActiveKind: WeaponKind.PortalGun })
+        if ((screen is Screen.Play or Screen.Pause) && weaponLoadout is { ActiveKind: WeaponKind.PortalGun })
             PortalWeaponCrosshair.Draw(context, weaponLoadout.PortalPlacement);
         weaponLoadout?.PresentRing(context);
     }

@@ -27,7 +27,7 @@
 
 ## 来源与边界（细节见 `MASTER_PLAN.md` §1.1/§2）
 
-- 来源：`D:\Unity\LUO`（只读）> Source > `MASTER_PLAN.md` > 当前代码。不改 Unity 工程；游戏逻辑不写 JS。
+- Unity 来源工程路径按环境映射：家用 `D:\Unity\LUO`，公司 `E:\Ridah\Unity\Projects\LUO`；下文 `D:\Unity\LUO` 均按当前机器映射解析。来源优先级：Unity（只读）> Source > `MASTER_PLAN.md` > 当前代码。不改 Unity 工程；游戏逻辑不写 JS。
 - 依赖边界见 §2；桌面与 Web 共用 `Luo.Engine` / `Luo.Runtime` / `Luo.ProcMesh` / `SourceBrushWorld`。
 
 ## Unity / Source 权威入口（只读，移植必读）

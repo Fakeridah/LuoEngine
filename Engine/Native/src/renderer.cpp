@@ -390,7 +390,7 @@ struct Renderer {
     UINT gpuEmitRequestCount=0, gpuParticleDrawCount=0, gpuParticleCurrent=0;
     ComPtr<ID3D11RasterizerState> raster[2][2][2], spriteScissorRaster;
     ComPtr<ID3D11DepthStencilState> depthWrite, depthRead, noDepth, depthAlways;
-    ComPtr<ID3D11DepthStencilState> portalMark[2], portalNearCap[2], portalDepthClear[2], portalTest[2], portalCompositeFull[2], portalDepthRestore[2], portalStencilClear, portalOverlap, portalFringeOutside[2], portalFringeInside[2];
+    ComPtr<ID3D11DepthStencilState> portalMark[2], portalNearCap[2], portalDepthClear[2], portalTest[2], portalCompositeFull[2], portalDepthRestore[2], portalStencilClear, portalOverlap;
     ComPtr<ID3D11RasterizerState> portalMarkRaster;
     ComPtr<ID3D11BlendState> alphaBlend, premultipliedBlend, additiveBlend, noColor;
     ComPtr<ID3D11SamplerState> materialSampler, materialPointSampler, materialBilinearSampler, clampSampler, shadowSampler, skySampler;
@@ -1107,21 +1107,6 @@ struct Renderer {
             fullView.StencilReadMask = bit;
             Check(device->CreateDepthStencilState(&fullView, &portalCompositeFull[p]), "Create portal full-overlap composite state");
 
-            // Fringe outside this portal's ellipse still depth-tests against the wall.
-            D3D11_DEPTH_STENCIL_DESC outside = test;
-            outside.DepthEnable = TRUE;
-            outside.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
-            outside.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
-            outside.StencilReadMask = bit;
-            outside.FrontFace.StencilFunc = D3D11_COMPARISON_NOT_EQUAL;
-            outside.BackFace.StencilFunc = D3D11_COMPARISON_NOT_EQUAL;
-            Check(device->CreateDepthStencilState(&outside, &portalFringeOutside[p]), "Create portal fringe outside state");
-
-            // Fringe inside this portal's ellipse (including stencil=12 overlap) skips depth test
-            // so restored aperture depth never clips the inner ring or overlapping portal fringes.
-            D3D11_DEPTH_STENCIL_DESC inside = test;
-            inside.StencilReadMask = bit;
-            Check(device->CreateDepthStencilState(&inside, &portalFringeInside[p]), "Create portal fringe inside state");
         }
         {
             D3D11_DEPTH_STENCIL_DESC clearBits{};
@@ -1778,7 +1763,7 @@ struct Renderer {
         std::vector<OcclusionItem> opaqueItems, transparentItems;
         for (size_t i = 0; i < draws.size(); ++i) {
             const auto& d = draws[i];
-            if (d.material.flags & (ScreenTexture | PortalFringe)) { drawVisible[i] = 1; continue; }
+            if (d.material.flags & ScreenTexture) { drawVisible[i] = 1; continue; }
             LuoVec3 lo{}, hi{}; WorldBounds(d, lo, hi);
             if (!FrustumVisible(lo, hi)) continue;
             OcclusionItem item{ lo, 0, hi, 0 };
@@ -1992,12 +1977,12 @@ struct Renderer {
         // Unity Ridah.hlsl: iTime = _Time.y (seconds).
         portalFringePhase = std::chrono::duration<float>(now - portalFringeEpoch).count();
     }
-    void DrawPortalFringes(ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light, bool depthTest, bool usePortalStencil = true) {
+    void DrawPortalFringes(ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light, bool depthTest) {
         context->OMSetRenderTargets(1, &color, depth);
         SetFrame(frame, light, shadows, clipPlane, aoReady);
-        // The outer ring and the inner ring are the same portal 2 mesh. Depth restore
-        // writes the aperture ellipse, which hides the inner ring. Draw that ellipse
-        // with the portal stencil and no depth test; keep depth testing everywhere else.
+        // Unity PortalWhite.shadergraph / PortalBlack.shadergraph + PortalWrite.mat / PortalBlack.mat:
+        // Transparent + AlphaClip (0.01), ZTest LEqual, no stencil participation.
+        // PortalWrite: Premultiply, ZWrite Off. PortalBlack (_ZWrite: 1): Alpha blend, ZWrite On.
         auto drawFringe = [&](const LuoDraw& d, ID3D11DepthStencilState* depthState, UINT stencilRef) {
             const bool white = d.material.emission.x > 1e-4f || d.material.emission.y > 1e-4f || d.material.emission.z > 1e-4f;
             context->OMSetBlendState(white ? premultipliedBlend.Get() : alphaBlend.Get(), nullptr, 0xffffffff);
@@ -2024,14 +2009,8 @@ struct Renderer {
         });
         for (size_t i : fringeDraws) {
             const auto& d = draws[i];
-            int slot = PortalSlot(d);
-            UINT ref = slot == 0 ? 4u : 8u;
-            if (depthTest && frame.target == 0 && usePortalStencil) {
-                drawFringe(d, portalFringeOutside[slot].Get(), ref);
-                drawFringe(d, portalFringeInside[slot].Get(), ref);
-            } else {
-                drawFringe(d, depthTest ? depthRead.Get() : noDepth.Get(), 0);
-            }
+            const bool white = d.material.emission.x > 1e-4f || d.material.emission.y > 1e-4f || d.material.emission.z > 1e-4f;
+            drawFringe(d, depthTest ? (white ? depthRead.Get() : depthWrite.Get()) : noDepth.Get(), 0);
         }
         context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
         context->OMSetDepthStencilState(depthRead.Get(), 0);
@@ -2124,7 +2103,7 @@ struct Renderer {
             context->OMSetDepthStencilState(portalStencilClear.Get(), 0);
             context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
             context->Draw(3, 0);
-            DrawPortalFringes(color, depth, shadows, light, true, false);
+            DrawPortalFringes(color, depth, shadows, light, true);
             return;
         }
         auto runPairComposite = [&](std::vector<size_t>& portalIndices, int batchId) {
@@ -2196,6 +2175,7 @@ struct Renderer {
                 context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
                 context->Draw(3, 0);
                 CompositePortalDraw(portalIndices[0], true, false, 0, color, depth, shadows, light, true);
+                DrawPortalFringes(color, depth, shadows, light, true);
                 return;
             }
             // PortalViews.GetFrontPortalIndex evaluates the live portal roots
@@ -2417,7 +2397,7 @@ struct Renderer {
                 LogPortalColorProbe(color, label);
             }
         }
-        DrawPortalFringes(color, depth, shadows, light, true, true);
+        DrawPortalFringes(color, depth, shadows, light, true);
         LogPortalColorProbe(color, "afterPortalPass");
     }
     void Fullscreen(ID3D11VertexShader* vertex, ID3D11PixelShader* pixel) {
@@ -3008,8 +2988,7 @@ struct Renderer {
             if (!DrawIsVisible(i)) continue;
             const auto& d = draws[i];
             if (d.material.flags & PortalFringe) continue;
-            // Main camera composites apertures in PortalPass. Portal cameras draw
-            // RecursivePortalMask surfaces after opaques, sampling the child RT.
+            // Main and recursive portal masks are submitted after the opaque pass.
             if (d.material.flags & ScreenTexture) continue;
             if ((d.material.flags & Transparent) && !(d.material.flags & AlphaClip)) transparent.push_back({&d,nullptr,nullptr,Distance(d)});
             else if(temporal) DrawTemporal(d,*temporal);
@@ -3025,13 +3004,15 @@ struct Renderer {
             context->OMSetRenderTargets(1,&color,depth); Viewport(target.width,target.height);
             SetFrame(frame,light,shadows,clipPlane,aoReady);
         }
+        // Unity PortalApertureRendererFeature only composites the main camera.
+        // Recursive RTs use an opaque screen-space aperture mesh, sampling the
+        // child RT and writing its actual portal-plane depth.
         if (frame.target == 0) PortalPass(color, depth, shadows, light);
         else {
-            // Unity portal camera: RecursivePortalMask is an opaque screen-space sample of the child view.
             context->OMSetRenderTargets(1, &color, depth);
             context->OMSetDepthStencilState(depthWrite.Get(), 0);
             context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-            SetFrame(frame, light, shadows, clipPlane, aoReady);
+            SetFrame(frame,light,shadows,clipPlane,aoReady);
             for (size_t i = 0; i < draws.size(); ++i) {
                 if (!DrawIsVisible(i) || !(draws[i].material.flags & ScreenTexture)) continue;
                 DrawMesh(draws[i], false, false, &draws[i].lightmap);
