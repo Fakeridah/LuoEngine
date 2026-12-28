@@ -25,20 +25,21 @@ public sealed class ParticleSystem
     public void SetParameter(string name,float value)=>manager.SetParameter(state,generation,name,value);
     public void ClearInputs()=>manager.ClearInputs(state,generation);
     public void AddLineSegment(Vector3 start,Vector3 end)=>manager.AddLineSegment(state,generation,start,end);
+    public void AddLineMarker(Vector3 position)=>manager.AddLineMarker(state,generation,position);
     public void AddTrailPoint(Vector3 position)=>manager.AddTrailPoint(state,generation,position);
     public void AddImpact(Vector3 position)=>manager.AddImpact(state,generation,position);
 }
 
 internal sealed class ParticleEmitterRuntime
 {
-    public required ParticleEmitterAsset Asset;
-    public required SceneParticleEmitterSettings Settings;
-    public required uint EmitterId;
+    public ParticleEmitterAsset Asset=null!;
+    public SceneParticleEmitterSettings Settings=null!;
+    public uint EmitterId;
     public ParticleBurst[] Bursts=[];
     public double Clock,RateRemainder,CycleStart,CycleDuration;
     public long Cycle;
     public int BurstIndex;
-    public uint PendingCount,Seed;
+    public uint PendingCount,Seed,ParticleIndex;
     public bool Completed;
 }
 
@@ -52,13 +53,19 @@ internal sealed class ParticleSystemInstanceState
     public Matrix4x4 Pose=Matrix4x4.Identity;
     public Vector3 Position;
     public Quaternion Rotation=Quaternion.Identity;
+    public double EffectTimeSeconds;
     public double DrainRemaining;
+    public double DrainDuration;
     public bool ClearOnStop;
+    public bool RestartAfterClear;
+    public bool RestartPaused;
     public ParticleEmitterRuntime[] Emitters=[];
-    public readonly Dictionary<string,float> Parameters=new(StringComparer.OrdinalIgnoreCase);
+    public int EmitterCount;
+    public readonly Dictionary<string,float> Parameters=new(128,StringComparer.OrdinalIgnoreCase);
     public readonly SceneParticleLineSegment[] LineSegments=new SceneParticleLineSegment[128];
+    public readonly Vector3[] LineMarkers=new Vector3[128];
     public readonly Vector3[] Impacts=new Vector3[128];
     public readonly Vector3[] TrailPoints=new Vector3[128];
     public readonly float[] TrailAges=new float[128];
-    public int LineSegmentCount,ImpactCount,TrailHead,TrailCount;
+    public int LineSegmentCount,LineMarkerCount,ImpactCount,TrailHead,TrailCount;
 }

@@ -116,7 +116,8 @@ internal sealed class RendererBridge : IDisposable
     {
         if (currentPost == settings) return;
         renderer.SetPostProcess(settings is { } p
-            ? new PostSettings(p.Exposure, p.BloomIntensity, p.BloomThreshold, p.Vignette, p.ToneMapping, (BloomFilter)p.BloomFilter, p.FastApproximateAntialiasing, p.Dithering)
+            ? new PostSettings(p.Exposure, p.BloomIntensity, p.BloomThreshold, p.Vignette, p.ToneMapping,
+                (BloomFilter)p.BloomFilter, p.FastApproximateAntialiasing, p.Dithering,p.BloomScatter)
             : null);
         if (settings is { Antialiasing: { } mode }) renderer.SetAntialiasingMode((int)mode);
         currentPost = settings;
@@ -213,15 +214,9 @@ internal sealed class RendererBridge : IDisposable
             ? new CameraBackground(b.Texture,b.Opacity,b.Rect,b.Uv,(CameraBackgroundFit)b.Fit,b.SourceSize) : null,
         SurfaceEffects=features.SurfaceEffects.ToDictionary(p=>p.Key,p=>new SurfaceEffect(
             (SurfaceEffectKind)p.Value.Kind,p.Value.TimeSeconds,p.Value.TextureScaleOffset)),
-        ScreenSprites=features.ScreenSprites.Select(s=>new ScreenSprite(s.Rect,s.Color,s.Texture,s.Uv,s.DesignSize,s.CornerOpacity,s.FadeOutsideDesign,s.ClipRect,s.Slice,s.Mipmapped)).ToArray(),
+        ScreenSprites=features.ScreenSprites.Select(s=>new ScreenSprite(s.Rect,s.Color,s.Texture,s.Uv,s.DesignSize,s.CornerOpacity,s.FadeOutsideDesign,s.ClipRect,s.Slice,s.Mipmapped,s.RotationDegrees)).ToArray(),
         ScreenTexts=features.ScreenTexts.Select(t=>new ScreenText(t.Text,t.Rect,t.Color,t.FontSize,t.FontFile,t.FontFamily,t.Bold,(ScreenTextAlign)t.Horizontal,(ScreenTextAlign)t.Vertical,t.DesignSize,t.BaselineOffsetEm,(ScreenTextLayout)t.Layout,t.ClipRect) { AlignToPixels=t.AlignToPixels }).ToArray(),
-        ParticleBatches = features.ParticleBatches.Select(b => new ParticleBatch(
-            b.Particles.Select(p => new BillboardParticle(p.Position,p.Size,p.Color,p.RotationRadians,p.Uv)).ToArray(),
-            b.Texture,b.Blend switch {
-                SceneParticleBlend.Alpha => ParticleBlend.Alpha,
-                SceneParticleBlend.Additive => ParticleBlend.Additive,
-                _ => throw new InvalidDataException("Invalid particle blend.")
-            })).ToArray(),
+        SceneParticleBatches=features.ParticleBatches,
         GpuParticleDraws=gpuParticleDraws,
         UnlitObjects = features.UnlitObjects, NonShadowCasters = features.NonShadowCasters,
         ShowColliders = Environment.GetEnvironmentVariable("LUO_COLLIDER_DEBUG") == "1",
@@ -250,13 +245,14 @@ internal sealed class RendererBridge : IDisposable
         {
             foreach(var definition in step.Definitions)
                 renderer.ConfigureGpuParticleEmitter(definition.EmitterId,definition.Settings,
-                    definition.EmitterTransform,definition.SimulationPaused);
+                    definition.EmitterTransform,definition.SimulationPaused,definition.ClearParticles);
             var requests=step.Requests;
             for(int i=0;i<requests.Length;i++)
             {
                 var r=requests[i];
                 gpuParticleRequests[i]=new GpuParticleEmitRequest(r.Position,r.Size,r.Velocity,r.Lifetime,
-                    r.Color,r.Count,r.EmitterId,r.SizeY,r.Seed,r.RotationRadians,r.AngularSpeedRadians,r.ShapeRotation);
+                    r.Color,r.Count,r.EmitterId,r.SizeY,r.Seed,r.RotationRadians,r.AngularSpeedRadians,
+                    r.ShapeRotation,r.IndexOffset);
             }
             if(requests.Length>0) renderer.EmitGpuParticles(gpuParticleRequests.AsSpan(0,requests.Length));
             renderer.StepGpuParticles(step.DeltaTime,System.Numerics.Vector3.Zero,0);

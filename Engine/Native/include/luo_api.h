@@ -122,6 +122,7 @@ typedef struct {
     LuoVec4 uv;      // u, v, width, height; negative extents flip the image
     LuoVec4 color;   // linear RGBA, straight alpha
     uint32_t texture; // image handle, or zero for a solid color
+    float rotationRadians; // Unity +Z rotation around the rectangle center
 } LuoScreenSprite;
 /* Unlit transparent mesh effects and video textures. Calls use the render thread. */
 enum { LUO_SURFACE_DISTORT = 1, LUO_SURFACE_GLITCH = 2 };
@@ -151,6 +152,7 @@ LUO_API int32_t LUO_CALL LuoRendererSetFastApproximateAntialiasing(void* rendere
 LUO_API int32_t LUO_CALL LuoRendererSetAntialiasingMode(void* renderer, int32_t mode);
 LUO_API int32_t LUO_CALL LuoRendererSetDithering(void* renderer, int32_t enabled);
 LUO_API int32_t LUO_CALL LuoRendererSetBloomFilter(void* renderer, int32_t filter);
+LUO_API int32_t LUO_CALL LuoRendererSetBloomScatter(void* renderer, float scatter);
 LUO_API int32_t LUO_CALL LuoRendererDrawScreenSprite(void* renderer, const LuoScreenSprite* sprite);
 LUO_API int32_t LUO_CALL LuoRendererDrawScreenSpriteGradient(
     void* renderer, const LuoScreenSprite* sprite, const LuoVec4* opacity);

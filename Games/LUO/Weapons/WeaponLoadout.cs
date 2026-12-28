@@ -39,15 +39,31 @@ public sealed class WeaponLoadout
             return null;
         var placement = new PlayerPortalPlacement();
         var particles = new ParticleSystemManager(rendering);
-        foreach (string resource in ParticleAssetResources)
+        string[] resources=typeof(WeaponLoadout).Assembly.GetManifestResourceNames();
+        Array.Sort(resources,StringComparer.Ordinal);
+        const string particleResourcePrefix="LUO.Game.Content.Vfx.";
+        const string particleResourceSuffix=".json";
+        int registeredAssets=0;
+        foreach(string resource in resources)
+        {
+            if(!resource.StartsWith(particleResourcePrefix,StringComparison.Ordinal) ||
+               !resource.EndsWith(particleResourceSuffix,StringComparison.Ordinal)) continue;
             particles.RegisterAsset(LoadParticleAsset(resource));
+            registeredAssets++;
+        }
+        if(registeredAssets==0) throw new InvalidDataException("No embedded particle effect assets were found.");
         var laserParticles = particles.PlayEffect("Laser", Matrix4x4.Identity);
         var magnetParticles = particles.PlayEffect("MagnetWave", Matrix4x4.Identity);
         var list = new WeaponController[]
         {
             new PortalPlacementWeapon(placement, refreshPortals, notify),
             new MagnetWeapon { Particles = magnetParticles },
-            new LaserWeapon { GetPassages = getPassages, Particles = laserParticles },
+            new LaserWeapon
+            {
+                GetPassages = getPassages,
+                GetUnpairedPortals = placement.GetUnpairedSides,
+                Particles = laserParticles,
+            },
         };
         return new WeaponLoadout(list, placement, notify, particles);
     }
@@ -58,24 +74,6 @@ public sealed class WeaponLoadout
             ?? throw new InvalidDataException("Missing particle effect asset: " + resourceName);
         return ParticleEffectAsset.Load(stream);
     }
-
-    private static readonly string[] ParticleAssetResources =
-    [
-        "LUO.Game.Content.Vfx.Laser.json",
-        "LUO.Game.Content.Vfx.MagnetWave.json",
-        "LUO.Game.Content.Vfx.MagnetWave1.json",
-        "LUO.Game.Content.Vfx.Portal.json",
-        "LUO.Game.Content.Vfx.PointerDance.json",
-        "LUO.Game.Content.Vfx.Sparks.json",
-        "LUO.Game.Content.Vfx.Trails.json",
-        "LUO.Game.Content.Vfx.WhiteGlow.json",
-        "LUO.Game.Content.Vfx.BlackGlow.json",
-        "LUO.Game.Content.Vfx.BiggerCloud.json",
-        "LUO.Game.Content.Vfx.Cloud.json",
-        "LUO.Game.Content.Vfx.CyberLine.json",
-        "LUO.Game.Content.Vfx.Galaxy.json",
-        "LUO.Game.Content.Vfx.MainCloud.json",
-    ];
 
     public void Dispose() => Particles.Dispose();
 
@@ -109,13 +107,15 @@ public sealed class WeaponLoadout
     private const uint ViewModelIdBase = 0xFFFF_0000u;
 
     /// <summary>Per-frame Update (mirrors Unity Portal.Update VFX lerp + placement gate).</summary>
-    public void Update(GameContext context, SourcePlayer player, float dt)
+    public void Update(GameContext context, SourcePlayer player, float dt,
+        Action? syncPortalFramesBeforeWeaponUpdate = null)
     {
         PortalPlacement.UpdateAttachmentPoses(context.Level.Objects);
         PortalPlacement.UpdatePlacementGates(player);
         PortalPlacement.TickVfx(dt);
         SyncLockShoot();
-        if (ActiveKind == WeaponKind.PortalGun && !Ring.IsOpen && !WeaponInput.IsConsoleBlocked(context))
+        syncPortalFramesBeforeWeaponUpdate?.Invoke();
+        if (!Ring.IsOpen && !WeaponInput.IsConsoleBlocked(context))
             weapons[active].UpdateWeapon(context, player, context.RenderFrameWeaponInput, dt);
     }
 

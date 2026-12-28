@@ -128,6 +128,7 @@ Luo.Engine (net8.0, 契约: SceneObject/ProcMeshSpec/ColliderSpec/SceneRenderPla
 | `procmesh` | `Engine/Managed/Luo.ProcMesh/**`、`Engine/Managed/Luo.Engine/ProcMeshTypes.cs`、`Luo.Rendering/Renderer.cs` 及几何适配、`Games/LUO/Movement/SourceBrushWorld.cs`（仅碰撞接入任务）、`Tools/ConvertLegacyMeshes*` | Codex 窗口 A | TASKS §procmesh |
 | `webcore` | `Engine/Managed/Luo.WebHost/**`、`Engine/Managed/Luo.Runtime/**`（接口拆分）、`Engine/Managed/Luo.Physics/**`（Web 实现）、`Engine/Managed/Luo.Engine/Contracts.cs`（共享令牌）、`Engine/Native/wasm/**`、`Workstreams/WEB_ENV.md` | Codex 窗口 B（或 Grok 窗口 B） | TASKS §webcore |
 | `webfront` | `Web/**`、`Tools/PublishWeb.ps1`、`Web/README.md` | Grok Build 窗口 A | TASKS §webfront |
+| `particles` | `Engine/Shaders/ParticleSim.hlsl`、`Engine/Native/include/luo_particles.h`、`Engine/Native/src/renderer_particles.h`、`Engine/Native/src/renderer.cpp`（仅粒子段）、`Engine/Managed/Luo.Rendering/Particles.cs`、`Engine/Managed/Luo.Engine/SceneParticles.cs`、`Games/LUO/Weapons/WeaponParticleSystems.cs`、`Games/LUO/Content/Vfx/**`、`Games/LUO/Gameplay/ParticleSystemManager.cs`、`Workstreams/PARTICLE_SYSTEM_PLAN.md` | Codex 窗口（独立新对话） | TASKS §particles、§13 |
 | `steward`（可选） | `Workstreams/TASKS.md` 整理、`MASTER_PLAN.md` §9 需求池并入、跨 lane 静态审查；不写功能代码 | 用户或空闲窗口 | TASKS §steward |
 
 **窗口铁律**
@@ -209,6 +210,7 @@ Engine/Managed/Luo.Engine/ProcMeshTypes.cs
 | **M8** | 程序化材质预设：`lit.checker`/`lit.noise`/`lit.brick` | 写：材质预设定义（`ProcMesh` 或 `Luo.Rendering` 材质接入点）+ HLSL/参数桥接；读：`LitMaterial` 定义、`Renderer` 材质创建、`UnityPrimitiveGeometry` UV 约定 | 默认纯色路径完全不变；预设只依赖 UV/颜色/尺度参数，参数可被网页 `MaterialMap.js` 复用（同一份参数语义）；无贴图文件依赖；不破坏既有材质/贴图路径 | M2 |
 | **M9**（可选） | 旧关转换工具 `Tools/ConvertLegacyMeshes` | 写：`Tools/ConvertLegacyMeshes*` | 只改 `mesh` 旧名→`proc:*`（按需是否写 `proc`），不动 position/rotation/scale/collider；可重复运行幂等；错误不覆盖原文件 | M2，用户点名才做 |
 | **M13** | P0 Unity portal parity tranche 1: recursive RT size and ordinary portalable object angular velocity | Write: Games/LUO/Gameplay/PortalViews.cs, PortalObjectTransport.cs, Luo.Engine/Contracts.cs, Luo.Physics/*, Engine/Native/include/luo_api.h, Engine/Native/src/physics.cpp; read: Unity RecursivePortalCamera.cs, PortalableObject.cs, PortalTransformMath.cs | RT scale 0.75, rounded with minimum 1; dynamic and kinematic object linear and angular velocities use the same portal rotation; dynamic gravity split is preserved; native and managed APIs match; Release build, publish, and both requested render-checks | User requested
+| **M14** | P0 Unity portal subsystem full parity; remains active until the 10-item checklist is aligned | Write: Games/LUO/Gameplay/PortalNetwork.cs, PortalSpace.cs, PortalViews.cs, UnityGunPortalRenderer.cs, PortalObjectTransport.cs, PortalHost*.cs, PortalCarvePolygonClip.cs, Games/LUO/Movement/SourcePlayer.cs, Games/LUO/Weapons/PortalPlacementWeapon.cs, PortalPlacementProbe.cs, PortalPlacementValidation.cs, PortalWeaponCrosshair.cs; read: D:\Unity\LUO\Docs/WEAPONS.md, MOVEMENT.md, RENDERING_AND_AUDIO.md, GAMEPLAY_AND_EVENTS.md, CUSTOM_ENGINE_PORT_CHECKLIST.md and the named Unity portal sources | Reconcile all 10 user checklist items against Unity file and line; preserve the explicitly allowed brush/Jolt/D3D11/particle implementation differences only where output matches; record each mismatch and blocker; run requested Release build, publish, and both render-checks; keep task active until all actionable items are aligned | M13
 
 ---
 
@@ -266,8 +268,9 @@ Tools/PublishWeb.ps1
 
 - P0 第一版含武器链：对照只读 `D:\Unity\LUO\Assets\Ridah\RidahWeapons`（`WeaponController`、`PortalPlacement`、`MagnetGun`、`LaserWeapon`、`RingMenu` 等），桌面 `Games/LUO` 实现可玩放门与切换；`lane:procmesh` → 已并入 T-M10/T-M11/T-M12
 - P1 可见性剔除：不止粒子，场景里会提交绘制的东西都要能被裁掉；规划未定，先按下面「剔除规划草案」补全，确认后再拆任务。`lane:procmesh`
+- P0 通用 GPU 粒子系统：建立完整引擎级粒子系统（非针对几个效果写死），再逐项复刻 Unity 13 个 `.vfx`；方案 `Workstreams/PARTICLE_SYSTEM_PLAN.md`，实现步骤见 §13。`lane:particles` → 已并入 T-P0/T-P1/T-P2/T-P3/T-P4
 
-- P0 LuoEngine portal subsystem parity against Unity: align placement, visuals, recursion, player and ordinary object transit, carving, feedback, and input boundaries; brush/Jolt/D3D11/particle implementations may differ while results stay aligned. Current tranche covers recursive RT dimensions and dynamic and kinematic object angular velocity; remaining items stay pending. lane:procmesh
+- P0 LuoEngine portal subsystem parity against Unity: align placement, visuals, recursion, player and ordinary object transit, carving, feedback, and input boundaries; brush/Jolt/D3D11/particle implementations may differ while results stay aligned. M13 tranche is complete. Full checklist is assigned to M14 and remains active until aligned. lane:procmesh → 已并入 T-M14
 
 ### 剔除规划草案（2026-12-23；待用户确认后再拆任务）
 
@@ -336,4 +339,41 @@ Tools/PublishWeb.ps1
 2. 开 Grok Build 窗口（对话二）→ 粘贴开场白，lane 填 `webfront`。
 3. （可选）开第三个窗口（对话三）→ lane 填 `webcore`，先把 `W0`/`W1` 做了，网页能更快跑起来。
 4. 以后要新功能：直接写进本文件 §9「需求池」（或对任意窗口说"加功能：…"让它代写），窗口开工自动认领，不用再对各对话重复说明；`P0` 可插队。
+5. 通用 GPU 粒子系统：开 Codex 新对话，粘贴 §13 末尾的 `particles` 开场白，逐条做 T-P0→T-P4（一条任务=一个对话）；逐条实现步骤在 §13，设计细节在 `Workstreams/PARTICLE_SYSTEM_PLAN.md`。
 5. 每个任务做完就开新对话做下一条（一条任务 = 一个对话，最省 token）。涉及你能玩到的变化时，自己双击 `Out\D33-Preview-20261223-01\LuoPlayer.exe` 或浏览器试一下，通过/不通过直接反馈。
+
+---
+
+## 13. 轨道 P：通用 GPU 粒子系统（`particles`）
+
+> 目标：观感一致 + 最优性能 + 最小内存 + 程序化 + 可复用 + 完全兼容引擎的**通用 GPU 粒子系统**；Unity 13 个 `.vfx` 是第一批观感验收目标，不为几个效果写死。完整方案 `Workstreams/PARTICLE_SYSTEM_PLAN.md`（开工必读，含 §1 六条设计铁律 R1–R6 = 验收红线），Unity 权威 `D:\Unity\LUO`（只读）。一条任务=一个对话，按 TASKS §particles 从上到下做第一条 `[ ]`；每条任务自审清单须逐条核对 R1–R6；默认 V0 静态审查，不编译不运行（除非用户点名）。
+
+文件落点总表（以本表为准）：
+
+```text
+Engine/Shaders/ParticleSim.hlsl              GPU 模拟 + GPU billboard 渲染
+Engine/Native/include/luo_particles.h        GPU 粒子原生 ABI
+Engine/Native/src/renderer_particles.h       GPU 粒子常量/StructuredBuffer 结构
+Engine/Native/src/renderer.cpp               仅粒子段：池/Dispatch/绘制接线
+Engine/Managed/Luo.Rendering/Particles.cs    托管 GPU 粒子 API
+Engine/Managed/Luo.Engine/SceneParticles.cs  曲线/渐变契约（复用并放开 HDR）
+Games/LUO/Gameplay/ParticleSystemManager.cs  运行时管理
+Games/LUO/Weapons/WeaponParticleSystems.cs   硬编码效果，P2 迁为资产后删除
+Games/LUO/Content/Vfx/**                     特效资产 JSON + 贴图
+Games/LUO/Tools/ExtractVfxContracts.py       P4 .vfx 契约提取器
+```
+
+| ID | 任务 | 写 / 读 | 实现步骤（新对话照此执行） | 审查清单（静态） | 依赖 |
+| --- | --- | --- | --- | --- | --- |
+| **P0** | S1 GPU 粒子底座 | 写：`ParticleSim.hlsl`、`luo_particles.h`、`renderer_particles.h`、`renderer.cpp`（粒子段；共享文件先登记令牌）、`Luo.Rendering/Particles.cs`；读：`Particles.hlsl`、`Occlusion.hlsl`、`renderer.cpp:381-410/546-575/2290-2350/2518/2550`、`luo_particles.h`、`Particles.cs` | ① 定义 `GpuParticle` 结构（pos/vel/age/life/size/color/rot/angSpeed/seed/emitterId/flags）与 `ParticleSim.hlsl` 三个 compute：`CS_Emit`（从 emit 请求+free-list 分配并初始化）、`CS_Update`（积分重力/阻力、按寿命采样曲线渐变、超龄归还 free-list）、`CS_BuildDrawArgs`（写 `DrawInstancedIndirect` 参数）；② 加 GPU billboard `VSGpuParticle`/`PSGpuParticle`，复用 `ParticleGpu` 常量与 clip plane；③ `renderer.cpp` 构造加载 shader、建粒子池 StructuredBuffer（上限 262144）+ free-list（Append/Consume）+ counter + indirect args + emit buffer，`LuoRendererGpuParticleStep` 导出；④ `Execute()` 透明排序段接入 GPU 粒子批次；⑤ `Particles.cs` 托管封装 emit/step/draw 与上限 | 固定上限 262144、满池策略明确；free-list 用原子操作无竞争；`DrawInstancedIndirect` 与 feature level 11_0 相容；**模拟每帧 step 一次、不挂在 `LuoRendererBegin`**（Begin 会被主视图与各传送门视图多次调用）；多视图共享同一粒子池、仅换 VP/right/up/clipPlane；64B ABI 校验不变；现有 CPU `LuoRendererDrawParticles` 路径零行为变化 | - |
+| **P1** | S2 通用模拟模块 | 写：`ParticleSim.hlsl`、`SceneParticles.cs`（放开 HDR 色值限制）、`Particles.cs`；读：`PARTICLE_SYSTEM_PLAN.md` §4.1/§4.2、Unity `Sparks.vfx` 参数 | ① 形状采样 Point/Box/Sphere/Cone/Circle（+Mesh 预留）；② 曲线/渐变按归一化寿命采样，颜色放开 RGB>1（HDR），对齐 Unity gradient colorKeys+alphaKeys；③ Update 补阻力 drag、turbulence 噪声（确定性 hash）、力场、velocityOverLife、角速度旋转；④ 子发射器触发（死亡/碰撞/时间事件写入新 emit 请求）；⑤ 全部参数由 emit 请求结构体驱动，无任何针对具体特效的分支 | 参数全部数据驱动、无硬编码常量分支；随机数确定性可复现；HDR RGB>1 不被钳制、alpha∈[0,1]；子发射器不产生未回收槽位；形状采样不产生 NaN/零向量 | P0 |
+| **P2** | S3 资产格式 + EffectManager | 写：`ParticleEffectAsset.cs`、`ParticleSystem.cs`、`ParticleSystemManager.cs`、`Games/LUO/Content/Vfx/*.json`、`WeaponParticleSystems.cs`（迁完删除硬编码）、`WeaponLoadout.cs`/`LuoGameModule.cs`（共享令牌）；读：`PARTICLE_SYSTEM_PLAN.md` §4.1/§4.4、`WeaponParticleSystems.cs`、`WeaponLoadout.cs`、`LuoGameModule.cs` | ① 定义 `ParticleEffectAsset` JSON（多 EmitterDef + 子发射器引用 + 渲染配置，字段对齐 §4.1）；② `ParticleSystem`：Play/Stop/Pause/Restart/SendEvent + 参数覆盖；③ `ParticleSystemManager`：资产注册、实例对象池、全局上限、固定步推进、World/Local 空间、暂停冻结、`PlayEffect(asset, pose)`；④ 把激光束/火花/磁力波三个硬编码效果配成 JSON 资产并接线，确认一致后删 `WeaponParticleSystems.cs` 硬编码 | 新特效纯靠加 JSON 完成、不改引擎；切枪/松手无残留粒子；对象池无泄漏；`ParticleBatches` 每帧清理规则保持；共享令牌改前登记 | P1 |
+| **P3** | S4 渲染增强 | 写：`ParticleSim.hlsl`、`Particles.hlsl`、`renderer.cpp`（粒子段，令牌）；读：`PARTICLE_SYSTEM_PLAN.md` §4.3、`Particles.hlsl`、`renderer.cpp` 深度/透明管线 | ① 软粒子：采样场景深度做深度淡出；② Trail/Ribbon：历史位置环形缓冲 + 条带网格；③ Mesh 粒子输出（供 `PointerDance` 类）；④ Billboard 朝向模式：Camera 面向 / 沿速度 / 固定朝向 | 软粒子不破坏现有深度与透明排序；拖尾顶点数有上限；Mesh 粒子复用现有网格绘制路径；朝向模式参数可 JSON 配制 | P2 |
+| **P4** | S5 Unity .vfx 契约提取与复刻 | 写：`Games/LUO/Tools/ExtractVfxContracts.py`、`Games/LUO/Content/Vfx/*.json`、贴图转 PNG、**逐效果对照表**（写入 `Games/LUO/README.md` 或方案文档附录）；读：`PARTICLE_SYSTEM_PLAN.md` §8、Unity `D:\Unity\LUO\Assets\**\*.vfx` 与 `.meta` | ① 写 `.vfx` YAML 提取器解析 `m_SerializableObject` JSON（float/Vector2/3/Gradient/Texture guid）导出结构化 JSON；② 贴图按 guid 反查 `.meta` 转 PNG 放 `Content/Vfx/` 并同步预览目录；③ 13 个效果逐个配成资产，核心玩法 7 个优先（Sparks/Trails/WhiteGlow/BlackGlow/MagnetWave/Portal/PointerDance），菜单氛围 6 个其次；④ 每效果出对照表 `契约项 \| Unity \| 桌面 \| 一致?(是/部分/否)`，部分/否注明简化或阻塞；HDR 渐变（如 Sparks `r=1087.6`）按原值复刻 | 提取器解析覆盖全部常量槽；节点连线计算的动态属性已标注并在 P1 对应模块实现；每个效果有对照表、无近似值冒充一致；HDR 火花由浮点 RT+Bloom 呈现 | P2（P3 供 Mesh/菜单特效） |
+
+**新对话开场白（可直接复制给 Codex，lane 填 `particles`）：**
+
+```text
+读 D:\Unity\LuoEngine\AGENTS.md、MASTER_PLAN.md §0/§9、Workstreams\PARTICLE_SYSTEM_PLAN.md
+和 MASTER_PLAN.md §13。我是 particles 窗口，按 Workstreams\TASKS.md §particles 第一条 [ ] 做一条后停下。
+```

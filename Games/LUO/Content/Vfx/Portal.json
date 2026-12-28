@@ -29,8 +29,10 @@
     }
   ],
   "compatibilityNotes": [
-    "Unity StaticMeshOutput and the built-in sphere are approximated by the current procedural cube particle output.",
-    "PortalDistortion.shadergraph is not ported; Perlin.png is copied into Content/Vfx/Textures but is not sampled by the current particle shader."
+    "Unity StaticMeshOutput transform is applied to the generic procedural sphere mesh output.",
+    "PortalDistortion samples scene color and the Unity Perlin texture; NoiseTime follows the VFX Total Time built-in, Pixel Depth uses saturate(clipW / 3), and squared inside-edge attenuation is mapped, with final output still awaiting Unity visual comparison.",
+    "ShaderGraph alpha clip threshold 0 is applied by the generic particle material.",
+    "ShaderGraph Pixel Depth fade divisor 3 is applied by the generic portal material."
   ],
   "emitters": [
     {
@@ -55,8 +57,8 @@
         "z": 1
       },
       "startSize": {
-        "x": 2,
-        "y": 2
+        "x": 2.0,
+        "y": 2.0
       },
       "startColor": {
         "x": 1.0,
@@ -100,12 +102,31 @@
       "texture": null,
       "blend": "Alpha",
       "output": "Mesh",
+      "meshPrimitive": "Sphere",
+      "materialMode": "PortalDistortion",
+      "alphaScale": 1.0,
+      "portalRadius": 1.0,
+      "distortionThickness": 0.7,
+      "displacementAngle": -10.0,
+      "distortionIntensity": 1.0,
+      "noiseIntensity": 1.0,
+      "noiseTime": 0.0,
+      "noiseTimeFollowsEffectTime": true,
+      "alphaClipThreshold": 0.0,
+      "noiseTexture": "Content/Vfx/Textures/perlin.png",
+      "space": "Local",
+      "emitterOffset": {
+        "x": 0.0,
+        "y": 8.292983055114746,
+        "z": 0.0
+      },
       "bursts": [
         {
           "timeSeconds": 0,
           "count": 1
         }
-      ]
+      ],
+      "portalDepthFadeDistance": 3.0
     }
   ],
   "parameters": [],

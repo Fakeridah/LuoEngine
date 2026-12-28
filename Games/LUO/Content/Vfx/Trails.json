@@ -18,39 +18,42 @@
     }
   ],
   "compatibilityNotes": [
-    "The ribbon consumes AddTrailPoint history; Unity's AlwaysVisible.shadergraph material is retained as a source reference, not ported."
+    "The Unity graph is a local-space Rate emitter with billboard particles; its AlwaysVisible graph color and alpha-power are mapped to the generic output material.",
+    "ShaderGraph texture alpha power is evaluated in the generic particle material stage.",
+    "The Unity VFX Graph default particle texture is DefaultDot.tga; its package pixels are copied to Content/Vfx/Textures/DefaultDot.png and sampled by the generic additive quad. Unity image comparison remains pending.",
+    "Unity transparent sorting criteria and per-output scope are preserved in the runtime asset and draw descriptor; depth ordering is not yet applied by the GPU renderer."
   ],
   "emitters": [
     {
       "name": "Trails",
-      "input": "Trail",
+      "input": "Rate",
       "durationSeconds": 1,
       "loop": true,
       "ratePerSecond": 15.92,
-      "maxParticles": 2048,
+      "maxParticles": 64,
       "seed": 1,
       "lifetimeSeconds": {
         "min": 1.0,
         "max": 1.0
       },
       "speed": {
-        "min": 0,
-        "max": 1
+        "min": 0.0,
+        "max": 0.0
       },
       "initialVelocity": {
-        "x": 0,
-        "y": 0,
-        "z": 1
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
       },
       "startSize": {
         "x": 1.0,
         "y": 1.0
       },
       "startColor": {
-        "x": 0.0,
-        "y": 0.6842541694641113,
+        "x": 1.0,
+        "y": 1.0,
         "z": 1.0,
-        "w": 0.0
+        "w": 1.0
       },
       "sizeOverLife": [
         {
@@ -66,17 +69,17 @@
         {
           "time": 0.0,
           "color": {
-            "x": 0.0,
-            "y": 0.6842541694641113,
+            "x": 1.0,
+            "y": 1.0,
             "z": 1.0,
-            "w": 0.0
+            "w": 1.0
           }
         }
       ],
       "alphaOverLife": [
         {
           "time": 0.0,
-          "alpha": 0.0
+          "alpha": 1.0
         }
       ],
       "shape": "Point",
@@ -85,15 +88,30 @@
         "y": 0,
         "z": 0
       },
-      "texture": "Content/Vfx/Textures/White.png",
-      "blend": "Additive",
-      "softParticleFadeDistance": 0.0,
+      "texture": "Content/Vfx/Textures/DefaultDot.png",
+      "blend": "Alpha",
+      "sizeOverLifeComposition": "Multiply",
+      "sizeOverLifeSampleMode": "OverLife",
       "useSpeedRange": false,
+      "outputColor": {
+        "x": 0.0,
+        "y": 0.6842541694641113,
+        "z": 1.0
+      },
+      "softParticleFadeDistance": 0.0,
       "useLifetimeRange": false,
-      "space": "World",
-      "trailLifetimeSeconds": 1.0,
-      "trailWidth": 0.086730957,
-      "lineSubdivisions": 8
+      "litOutput": true,
+      "materialMode": "AlphaPower",
+      "alphaPower": 1.0,
+      "alphaScale": 1.0,
+      "alignment": "Fixed",
+      "sorting": {
+        "enabled": true,
+        "mode": "DistanceToCamera",
+        "reversed": false,
+        "ownOutput": false
+      },
+      "space": "Local"
     }
   ],
   "parameters": [],

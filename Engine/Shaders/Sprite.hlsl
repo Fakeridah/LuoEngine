@@ -5,7 +5,9 @@ cbuffer Sprite : register(b0)
     float4 UvRect;
     float4 Tint;
     uint Textured;
-    float3 SpritePad;
+    float RotationRadians;
+    float TargetWidth;
+    float TargetHeight;
     float4 CornerOpacity;
 };
 Texture2D SpriteImage : register(t0);
@@ -19,6 +21,13 @@ Vertex VSMain(uint id : SV_VertexID)
     };
     float2 corner = corners[id];
     float2 p = Rect.xy + corner * Rect.zw;
+    float2 center = Rect.xy + Rect.zw * .5;
+    float2 pixelOffset = (p - center) * float2(TargetWidth, TargetHeight);
+    float sine = sin(RotationRadians), cosine = cos(RotationRadians);
+    float2 rotatedPixelOffset = float2(
+        cosine * pixelOffset.x + sine * pixelOffset.y,
+        -sine * pixelOffset.x + cosine * pixelOffset.y);
+    p = center + rotatedPixelOffset / float2(TargetWidth, TargetHeight);
     Vertex o;
     o.position = float4(p.x * 2 - 1, 1 - p.y * 2, 0, 1);
     o.uv = UvRect.xy + corner * UvRect.zw;

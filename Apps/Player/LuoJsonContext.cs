@@ -46,6 +46,7 @@ namespace LuoPlayer;
 [JsonSerializable(typeof(PlayerCameraSettings))]
 [JsonSerializable(typeof(PlayerFeatureSettings))]
 [JsonSerializable(typeof(PlayerTipsSettings))]
+[JsonSerializable(typeof(ParticleEffectAsset))]
 [JsonSerializable(typeof(SelfDialogueDefinition))]
 [JsonSerializable(typeof(SelfDialogueLine))]
 [JsonSerializable(typeof(Dictionary<string, string>))]

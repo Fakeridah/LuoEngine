@@ -232,15 +232,15 @@ struct alignas(16) ObjectGpu {
 };
 struct alignas(16) SpriteGpu {
     LuoVec4 rect, uv, color;
-    uint32_t textured; float pad[3];
+    uint32_t textured; float rotationRadians, targetWidth, targetHeight;
     LuoVec4 opacity;
 };
 struct QueuedSprite { LuoScreenSprite sprite; LuoVec4 opacity, clip; bool clipped, mipmapped; };
-static_assert(sizeof(SpriteGpu)==80 && sizeof(LuoScreenSprite)==52);
+static_assert(sizeof(SpriteGpu)==80 && sizeof(LuoScreenSprite)==56);
 struct alignas(16) PostGpu {
     float texelX, texelY, exposure, bloomIntensity;
     float bloomThreshold, vignette; int32_t toneMapping, dithering;
-    int32_t fxaa; uint32_t noiseX, noiseY; int32_t pad;
+    int32_t fxaa; uint32_t noiseX, noiseY; float bloomScatter;
 };
 struct alignas(16) DecalGpu {
     LuoMat4 inverseViewProjection, worldToLocal;
@@ -382,8 +382,10 @@ struct Renderer {
     ComPtr<ID3D11ShaderResourceView> gpuParticlePoolSrv, gpuParticleActiveSrv[2], gpuParticleEmitSrv, gpuParticleEmitterFilterSrv;
     ComPtr<ID3D11ShaderResourceView> gpuParticleEmitterDefinitionsSrv;
     ComPtr<ID3D11UnorderedAccessView> gpuParticlePoolUav, gpuParticleFreeUav, gpuParticleActiveUav[2], gpuParticleCountsUav, gpuParticleDrawArgsUav, gpuParticlePendingFreeUav;
+    std::array<bool,LUO_MAX_GPU_PARTICLE_EMITTERS> gpuParticlePortalMaterials{};
+    ColorBuffer gpuParticleSceneCopy;
     std::array<LuoGpuParticleEmitRequest,LUO_MAX_GPU_PARTICLE_EMIT_REQUESTS> gpuEmitRequests{};
-    std::array<LuoGpuParticleDraw,32> gpuParticleDraws{};
+    std::array<LuoGpuParticleDraw,LUO_MAX_GPU_PARTICLE_DRAWS> gpuParticleDraws{};
     UINT gpuEmitRequestCount=0, gpuParticleDrawCount=0, gpuParticleCurrent=0;
     ComPtr<ID3D11RasterizerState> raster[2][2][2], spriteScissorRaster;
     ComPtr<ID3D11DepthStencilState> depthWrite, depthRead, noDepth, depthAlways;
@@ -416,6 +418,7 @@ struct Renderer {
     bool feedbackRejected = false;
     uint32_t ditherFrame = 0;
     int32_t bloomFilter = 0;
+    float bloomScatter = 0.68f;
     LuoFrame frame{};
     std::vector<RenderDraw> draws;
     std::vector<LuoDecal> decals;
@@ -573,8 +576,10 @@ struct Renderer {
         structured(capacity,sizeof(GpuParticle),nullptr,"Create GPU particle pool",gpuParticlePool,&gpuParticlePoolSrv,&gpuParticlePoolUav);
         for(UINT i=0;i<2;++i)
             structured(capacity,sizeof(uint32_t),nullptr,"Create GPU particle active slots",gpuParticleActive[i],&gpuParticleActiveSrv[i],&gpuParticleActiveUav[i]);
-        uint32_t countData[8]={capacity,0,0,0,0,0,0,0};
-        structured(8,sizeof(uint32_t),countData,"Create GPU particle counters",gpuParticleCounts,nullptr,&gpuParticleCountsUav);
+        std::array<uint32_t,LUO_GPU_PARTICLE_COUNTERS+LUO_MAX_GPU_PARTICLE_EMITTERS> countData{};
+        countData[0]=capacity;
+        structured(static_cast<uint32_t>(countData.size()),sizeof(uint32_t),countData.data(),
+            "Create GPU particle counters",gpuParticleCounts,nullptr,&gpuParticleCountsUav);
         structured(capacity,sizeof(uint32_t),nullptr,"Create GPU particle pending free list",gpuParticlePendingFree,nullptr,&gpuParticlePendingFreeUav);
         structured(LUO_MAX_GPU_PARTICLE_EMIT_REQUESTS,sizeof(LuoGpuParticleEmitRequest),nullptr,
             "Create GPU particle emit requests",gpuParticleEmitRequests,&gpuParticleEmitSrv,nullptr,true);
@@ -582,7 +587,7 @@ struct Renderer {
         std::vector<LuoGpuParticleEmitterDefinition> definitions(LUO_MAX_GPU_PARTICLE_EMITTERS);
         for(auto& def:definitions) {
             def.subEmitterId=UINT32_MAX; def.lutCount=LUO_PARTICLE_LUT_SAMPLES;
-            def.lifetimeMin=def.lifetimeMax=1; def.maxSizeScale=1;
+            def.lifetimeMin=def.lifetimeMax=1; def.maxSizeScale=1; def.maxParticles=LUO_MAX_GPU_PARTICLES;
             for(UINT i=0;i<LUO_PARTICLE_LUT_SAMPLES;++i) { def.sizeLut[i]=1; def.colorLut[i]={1,1,1,1}; }
         }
         structured(LUO_MAX_GPU_PARTICLE_EMITTERS,sizeof(LuoGpuParticleEmitterDefinition),definitions.data(),
@@ -685,10 +690,15 @@ struct Renderer {
         sim.nextCountIndex=gpuParticleCurrent ? 1u : 2u; sim.capacity=LUO_MAX_GPU_PARTICLES;
         sim.hizWidth=hiz.width; sim.hizHeight=hiz.height; sim.hizMipCount=hiz.mips;
         sim.emitterFilterCount=filterCount; sim.depthBias=.00025f;
-        sim.simPad[0]=filters[0].output==1 ? 36u : 6u;
+        sim.simPad[0]=filters[0].output==2 ? 2u : filters[0].output==1
+            ? (filters[0].meshPrimitive==1 ? 1152u : 36u) :
+            filters[0].output==0 && filters[0].planarPrimitive==0 ? 3u :
+            filters[0].output==0 && filters[0].planarPrimitive==2 ? 24u : 6u;
         context->UpdateSubresource(gpuParticleSimBuffer.Get(),0,nullptr,&sim,0,0);
         ParticleGpu camera{}; camera.viewProjection=frame.viewProjection;
         camera.right=filters[0].right; camera.up=filters[0].up; camera.clip=clipPlane;
+        camera.invScreenSize[0]=1.f/hiz.width; camera.invScreenSize[1]=1.f/hiz.height;
+        camera.outputMode=filters[0].output; camera.subpixelAA=filters[0].subpixelAA;
         context->UpdateSubresource(particleBuffer.Get(),0,nullptr,&camera,0,0);
         ID3D11Buffer* simCb=gpuParticleSimBuffer.Get(); ID3D11Buffer* cameraCb=particleBuffer.Get();
         context->CSSetConstantBuffers(0,1,&simCb); context->CSSetConstantBuffers(7,1,&cameraCb);
@@ -723,25 +733,96 @@ struct Renderer {
         Idle();
         bool finiteTransform=true;
         for(float value:d.emitterTransform.m) finiteTransform=finiteTransform && Finite(value);
-        if(emitterId>=LUO_MAX_GPU_PARTICLE_EMITTERS || d.shape>LUO_PARTICLE_SHAPE_CIRCLE || d.space>1 ||
-           d.reserved0>2 || !Finite(d.reserved2[0]) || d.reserved2[0]<0 || d.reserved2[0]>1 ||
-           d.subEmitterTrigger>LUO_PARTICLE_SUB_TIME || (d.flags&~7u)!=0 ||
+        auto finiteHalfRange=[](uint32_t packed) {
+            return (packed&0x7c00u)!=0x7c00u && ((packed>>16)&0x7c00u)!=0x7c00u;
+        };
+        if(emitterId>=LUO_MAX_GPU_PARTICLE_EMITTERS || d.shape>LUO_PARTICLE_SHAPE_CURVE || d.space>1 ||
+           d.materialMode>2 || d.meshPrimitive>1 || !Finite(d.alphaPower) || d.alphaPower<=0 ||
+           !Finite(d.alphaScale) || d.alphaScale<0 ||
+           !Finite(d.portalRadius) || d.portalRadius<=0 || !Finite(d.distortionThickness) || d.distortionThickness<0 ||
+           !Finite(d.displacementAngle) || !Finite(d.distortionIntensity) || d.distortionIntensity<0 ||
+           !Finite(d.noiseIntensity) || d.noiseIntensity<0 || !Finite(d.noiseTime) ||
+           !Finite(d.alphaClipThreshold) || d.alphaClipThreshold<0 || d.alphaClipThreshold>1 ||
+           !d.atlasColumns || !d.atlasRows || uint64_t(d.atlasColumns)*d.atlasRows>65536 ||
+           d.flipbookMode>3 || !Finite(d.flipbookFrameRate) || d.flipbookFrameRate<0 ||
+           !Finite(d.maxOutputExtent) || d.maxOutputExtent<0 ||
+           !d.maxParticles || d.maxParticles>LUO_MAX_GPU_PARTICLES ||
+           d.reserved0>4 || !Finite(d.reserved2[0]) || d.reserved2[0]<0 || d.reserved2[0]>3 ||
+            d.subEmitterTrigger>LUO_PARTICLE_SUB_DISTANCE || (d.flags&~0x1fffffu)!=0 ||
+            ((d.flags>>6)&3u)>2u || ((d.flags>>8)&7u)>4u || ((d.flags>>11)&3u)>2u ||
+            ((d.flags>>13)&7u)>4u || ((d.flags>>16)&3u)>2u ||
            (d.subEmitterId!=UINT32_MAX && d.subEmitterId>=LUO_MAX_GPU_PARTICLE_EMITTERS) ||
            (d.subEmitterTrigger!=LUO_PARTICLE_SUB_NONE && d.subEmitterId==UINT32_MAX) ||
            d.subEmitterCount>LUO_MAX_GPU_PARTICLES || !d.lutCount || d.lutCount>LUO_PARTICLE_LUT_SAMPLES ||
            d.forceFieldCount>LUO_MAX_PARTICLE_FORCE_FIELDS ||
            !Finite(d.shapeExtents) || d.shapeExtents.x<0 || d.shapeExtents.y<0 || d.shapeExtents.z<0 ||
+           !Finite(d.shapeGridCounts) || d.shapeGridCounts.x<1 || d.shapeGridCounts.y<1 || d.shapeGridCounts.z<1 ||
+           d.shapeGridCounts.x>65535 || d.shapeGridCounts.y>65535 || d.shapeGridCounts.z>65535 ||
+           d.shapeGridCounts.x!=std::round(d.shapeGridCounts.x) || d.shapeGridCounts.y!=std::round(d.shapeGridCounts.y) ||
+           d.shapeGridCounts.z!=std::round(d.shapeGridCounts.z) ||
+           (d.shape==LUO_PARTICLE_SHAPE_SEQUENTIAL_GRID &&
+            double(d.shapeGridCounts.x)*d.shapeGridCounts.y*d.shapeGridCounts.z>double(LUO_MAX_GPU_PARTICLES)) ||
+           (d.shape==LUO_PARTICLE_SHAPE_SEQUENTIAL_CIRCLE &&
+            (d.shapeExtents.x<=0 || d.shapeGridCounts.x<1 || !Finite(d.sequentialCircleNormal) ||
+             !Finite(d.sequentialCircleUp) ||
+             d.sequentialCircleNormal.x*d.sequentialCircleNormal.x+d.sequentialCircleNormal.y*d.sequentialCircleNormal.y+
+                 d.sequentialCircleNormal.z*d.sequentialCircleNormal.z<1e-12f ||
+             d.sequentialCircleUp.x*d.sequentialCircleUp.x+d.sequentialCircleUp.y*d.sequentialCircleUp.y+
+                 d.sequentialCircleUp.z*d.sequentialCircleUp.z<1e-12f ||
+             (d.sequentialCircleNormal.y*d.sequentialCircleUp.z-d.sequentialCircleNormal.z*d.sequentialCircleUp.y)*
+                 (d.sequentialCircleNormal.y*d.sequentialCircleUp.z-d.sequentialCircleNormal.z*d.sequentialCircleUp.y)+
+             (d.sequentialCircleNormal.z*d.sequentialCircleUp.x-d.sequentialCircleNormal.x*d.sequentialCircleUp.z)*
+                 (d.sequentialCircleNormal.z*d.sequentialCircleUp.x-d.sequentialCircleNormal.x*d.sequentialCircleUp.z)+
+             (d.sequentialCircleNormal.x*d.sequentialCircleUp.y-d.sequentialCircleNormal.y*d.sequentialCircleUp.x)*
+                 (d.sequentialCircleNormal.x*d.sequentialCircleUp.y-d.sequentialCircleNormal.y*d.sequentialCircleUp.x)<1e-12f)) ||
            !Finite(d.coneAngle) || d.coneAngle<0 || d.coneAngle>3.141592653589793f ||
            !Finite(d.speedMin) || !Finite(d.speedMax) || d.speedMin<0 || d.speedMax<d.speedMin ||
            !Finite(d.lifetimeMin) || !Finite(d.lifetimeMax) || d.lifetimeMin<=0 || d.lifetimeMax<d.lifetimeMin ||
+           !Finite(d.rotationMinRadians) || !Finite(d.rotationMaxRadians) || d.rotationMaxRadians<d.rotationMinRadians ||
+           !Finite(d.angularSpeedMinRadians) || !Finite(d.angularSpeedMaxRadians) ||
+           d.angularSpeedMaxRadians<d.angularSpeedMinRadians ||
            !Finite(d.velocityDivergence) || d.velocityDivergence<0 || d.velocityDivergence>3.141592653589793f ||
            !Finite(d.drag) || d.drag<0 || !Finite(d.turbulenceIntensity) || d.turbulenceIntensity<0 ||
            !Finite(d.turbulenceFrequency) || d.turbulenceFrequency<0 || !Finite(d.subEmitterTime) ||
-           d.subEmitterTime<0 || d.subEmitterTime>1 || !Finite(d.collisionBounce) || d.collisionBounce<0 ||
+           d.subEmitterTime<0 ||
+           (d.subEmitterTrigger==LUO_PARTICLE_SUB_RATE || d.subEmitterTrigger==LUO_PARTICLE_SUB_DISTANCE
+                ? d.subEmitterTime<=0 || d.subEmitterTime>100000
+                : d.subEmitterTime>1) || !Finite(d.collisionBounce) || d.collisionBounce<0 ||
            d.collisionBounce>1 || !Finite(d.gravity) || !Finite(d.force) || !Finite(d.velocityOverLife) || !finiteTransform ||
            !Finite(d.reserved1) || d.reserved1<0 || !Finite(d.reserved2[1]) || !Finite(d.reserved2[2]) ||
            d.reserved2[1]<0 || d.reserved2[2]<d.reserved2[1] ||
-           !Finite(d.collisionPlane) || !Finite(d.maxSizeScale) || d.maxSizeScale<0)
+            !Finite(d.collisionPlane) || !Finite(d.maxSizeScale) || d.maxSizeScale<0 ||
+            !Finite(d.curveSpeedMin) || !Finite(d.curveSpeedMax) || d.curveSpeedMin>d.curveSpeedMax ||
+            (((d.flags>>8)&7u)==1u && d.curveSpeedMin>=d.curveSpeedMax) ||
+            (((d.flags>>13)&7u)==1u && d.curveSpeedMin>=d.curveSpeedMax) ||
+            !Finite(d.sizeSampleTime) || !Finite(d.colorSampleTime) ||
+           !Finite(d.initialVelocityMin) || !Finite(d.initialVelocityMax) ||
+           ((d.flags&LUO_PARTICLE_EMITTER_VELOCITY_VECTOR_RANGE)!=0 &&
+            (d.initialVelocityMin.x>d.initialVelocityMax.x || d.initialVelocityMin.y>d.initialVelocityMax.y ||
+             d.initialVelocityMin.z>d.initialVelocityMax.z)) ||
+           !Finite(d.orbitCenter) || !Finite(d.orbitAxis) || !Finite(d.orbitAngularSpeedRadians) ||
+           !Finite(d.orbitRandomnessMin) || !Finite(d.orbitRandomnessMax) ||
+           d.orbitRandomnessMin<0 || d.orbitRandomnessMax<d.orbitRandomnessMin ||
+           !Finite(d.flipbookInitialFrameMin) || !Finite(d.flipbookInitialFrameMax) ||
+           d.flipbookInitialFrameMin<0 || d.flipbookInitialFrameMax<d.flipbookInitialFrameMin ||
+           d.flipbookInitialFrameMax>=float(d.atlasColumns)*float(d.atlasRows) ||
+           !Finite(d.shapeCurveIndexDivisor) || d.shapeCurveIndexDivisor<=0 ||
+           !Finite(d.shapeRotationCurveInputMax) || d.shapeRotationCurveInputMax<=0 || !Finite(d.shapeRotationScale) ||
+           !Finite(d.orbitDistanceCurveMax) || d.orbitDistanceCurveMax<0 ||
+            !Finite(d.shapeRotationCenter) || !Finite(d.shapeRotationAxis) || !Finite(d.shapeScale) ||
+            !Finite(d.portalDepthFadeDistance) || d.portalDepthFadeDistance<=0 ||
+           !finiteHalfRange(d.shapeOffsetPackedX) || !finiteHalfRange(d.shapeOffsetPackedY) ||
+           !finiteHalfRange(d.shapeOffsetPackedZ) ||
+           !Finite(d.cameraFadeFadedDistance) || d.cameraFadeFadedDistance<0 ||
+           !Finite(d.cameraFadeVisibleDistance) || d.cameraFadeVisibleDistance<=d.cameraFadeFadedDistance ||
+           d.cameraFadeMode>3 || d.cameraFadeCullWhenFaded>1 ||
+           (d.shape==LUO_PARTICLE_SHAPE_CURVE && d.shapeRotationScale!=0 &&
+            d.shapeRotationAxis.x*d.shapeRotationAxis.x+d.shapeRotationAxis.y*d.shapeRotationAxis.y+
+                d.shapeRotationAxis.z*d.shapeRotationAxis.z<1e-12f) ||
+           (d.orbitDistanceCurveMax>0 && d.orbitAxis.x*d.orbitAxis.x+d.orbitAxis.y*d.orbitAxis.y+
+                d.orbitAxis.z*d.orbitAxis.z<1e-12f) ||
+           (std::abs(d.orbitAngularSpeedRadians)>1e-8f &&
+            d.orbitAxis.x*d.orbitAxis.x+d.orbitAxis.y*d.orbitAxis.y+d.orbitAxis.z*d.orbitAxis.z<1e-12f))
             Fail("Invalid GPU particle emitter definition");
         for(UINT i=0;i<d.forceFieldCount;++i) {
             const auto& f=d.forceFields[i];
@@ -753,14 +834,17 @@ struct Renderer {
         }
         for(UINT i=0;i<d.lutCount;++i) {
             const auto& c=d.colorLut[i];
-            if(!Finite(d.sizeLut[i]) || d.sizeLut[i]<0 || d.sizeLut[i]>d.maxSizeScale ||
-               !Finite(c) || c.x<0 || c.y<0 || c.z<0 || c.x>65504 || c.y>65504 ||
-               c.z>65504 || c.w<0 || c.w>1)
+            const auto& m=d.colorMultiplyLut[i];
+            if(!Finite(d.sizeLut[i]) || std::abs(d.sizeLut[i])>65504 ||
+               !Finite(c) || std::abs(c.x)>65504 || std::abs(c.y)>65504 || std::abs(c.z)>65504 ||
+               std::abs(c.w)>65504 || !Finite(m) || m.x<0 || m.y<0 || m.z<0 ||
+               m.x>65504 || m.y>65504 || m.z>65504 || m.w<0 || m.w>1)
                 Fail("Invalid GPU particle LUT");
         }
         UINT left=emitterId*sizeof(LuoGpuParticleEmitterDefinition);
         D3D11_BOX box{left,0,0,left+sizeof(LuoGpuParticleEmitterDefinition),1,1};
         context->UpdateSubresource(gpuParticleEmitterDefinitions.Get(),0,&box,&d,0,0);
+        gpuParticlePortalMaterials[emitterId]=d.materialMode==2;
     }
     explicit Renderer(HWND hwnd, int width, int height, const wchar_t* shaderPath) : window(hwnd) {
         if (!IsWindow(hwnd) || GetWindowThreadProcessId(hwnd, nullptr) != thread || !SizeOk(width, height) || !shaderPath || !*shaderPath)
@@ -2350,7 +2434,9 @@ struct Renderer {
         context->IASetInputLayout(nullptr); context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         context->VSSetShader(spriteVs.Get(),nullptr,0); context->PSSetShader(spritePs.Get(),nullptr,0);
         ID3D11Buffer* cb=spriteBuffer.Get(); context->VSSetConstantBuffers(0,1,&cb); context->PSSetConstantBuffers(0,1,&cb);
-        SpriteGpu g{}; g.rect=s.rect; g.uv=s.uv; g.color=s.color; g.textured=1; g.opacity={1,1,1,1};
+        SpriteGpu g{}; g.rect=s.rect; g.uv=s.uv; g.color=s.color; g.textured=1;
+        g.rotationRadians=s.rotationRadians; g.targetWidth=static_cast<float>(width);
+        g.targetHeight=static_cast<float>(height); g.opacity={1,1,1,1};
         context->UpdateSubresource(spriteBuffer.Get(),0,nullptr,&g,0,0);
         ID3D11ShaderResourceView* texture=ImageView(s.texture); ID3D11SamplerState* sampler=clampSampler.Get();
         context->PSSetShaderResources(0,1,&texture); context->PSSetSamplers(0,1,&sampler); context->Draw(6,0);
@@ -2440,7 +2526,7 @@ struct Renderer {
             context->OMSetRenderTargets(1, &rtv, nullptr); Viewport(w,h);
             Fullscreen(postVs.Get(), shader); context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
             PostGpu g{ tx,ty,settings.exposure,settings.bloomIntensity,threshold,settings.vignette,settings.toneMapping,
-                ditheringEnabled ? 1 : 0, (fxaaEnabled || smaaEnabled || taaEnabled || temporal) ? 1 : 0, (ditherFrame*17u)&63u, (ditherFrame*29u)&63u, 0 };
+                ditheringEnabled ? 1 : 0, (fxaaEnabled || smaaEnabled || taaEnabled || temporal) ? 1 : 0, (ditherFrame*17u)&63u, (ditherFrame*29u)&63u, bloomScatter };
             context->UpdateSubresource(postBuffer.Get(), 0, nullptr, &g, 0, 0);
             ID3D11Buffer* cb = postBuffer.Get(); context->PSSetConstantBuffers(0,1,&cb);
             ID3D11ShaderResourceView* views[] = { input, bloom, ditheringEnabled ? ditherNoise.Get() : nullptr };
@@ -2596,7 +2682,10 @@ struct Renderer {
         const auto& first=*group.front();
         ParticleGpu constants{};
         constants.viewProjection=frame.viewProjection; constants.right=first.right; constants.up=first.up;
-        constants.textured=first.texture ? 1u : 0u; constants.clip=clipPlane;
+        constants.textured=first.texture ? 1u : 0u; constants.blendMode=uint32_t(first.blend); constants.clip=clipPlane;
+        XMVECTOR inverseDeterminant; XMMATRIX inverseViewProjection=XMMatrixInverse(&inverseDeterminant,Matrix(frame.viewProjection));
+        if(std::abs(XMVectorGetX(inverseDeterminant))<1e-10f) Fail("Particle rendering requires an invertible projection");
+        constants.inverseViewProjection=StoreMatrix(inverseViewProjection);
         context->UpdateSubresource(particleBuffer.Get(),0,nullptr,&constants,0,0);
         ID3D11Buffer* cb=particleBuffer.Get();
         // Keep the scene frame and material constants intact for subsequent transparent meshes.
@@ -2614,29 +2703,87 @@ struct Renderer {
         context->OMSetBlendState(reactive ? nullptr : first.blend==LUO_PARTICLE_ADDITIVE ? additiveBlend.Get() : alphaBlend.Get(),nullptr,0xffffffff);
         context->DrawInstanced(6,count,0,0);
     }
-    void GpuParticlePass(const LuoGpuParticleDraw& draw,ID3D11ShaderResourceView* sceneDepth,bool reactive=false) {
+    void GpuParticlePass(const LuoGpuParticleDraw& draw,ID3D11ShaderResourceView* sceneDepth,
+        ID3D11ShaderResourceView* sceneColor,UINT width,UINT height,const LuoMat4& light,bool shadows,bool reactive=false) {
         ParticleGpu constants{}; constants.viewProjection=frame.viewProjection;
         constants.right=draw.right; constants.up=draw.up; constants.textured=draw.texture ? 1u : 0u;
+        constants.normalTextured=draw.normalTexture ? 1u : 0u;
+        constants.blendMode=uint32_t(draw.blend);
+        constants.lineTargetOffset=draw.lineTargetOffset; constants.outputMode=draw.output;
+        constants.meshPrimitive=draw.meshPrimitive;
+        constants.alphaClipThreshold=draw.alphaClipThreshold;
+        constants.planarPrimitive=draw.planarPrimitive;
+        constants.planarCropFactor=draw.planarCropFactor;
+        constants.alphaAnimationTime=draw.alphaAnimationTime;
+        constants.alphaAnimationDuration=draw.alphaAnimationDuration;
+        constants.alphaAnimationPeriod=draw.alphaAnimationPeriod;
+        constants.alphaAnimationCurveCount=draw.alphaAnimationCurveCount;
+        constants.alphaAnimationFlags=draw.alphaAnimationFlags;
+        constants.normalBendingFactor=draw.normalBendingFactor;
+        for(UINT i=0;i<64;++i) constants.alphaAnimationLut[i]=draw.alphaAnimationLut[i];
+        constants.outputColor[0]=draw.outputColor.x; constants.outputColor[1]=draw.outputColor.y;
+        constants.outputColor[2]=draw.outputColor.z;
+        constants.litOutput=draw.litOutput;
+        constants.lightDirection[0]=frame.lightDirection.x; constants.lightDirection[1]=frame.lightDirection.y;
+        constants.lightDirection[2]=frame.lightDirection.z;
+        if(constants.lightDirection[0]==0 && constants.lightDirection[1]==0 && constants.lightDirection[2]==0)
+            constants.lightDirection[1]=-1;
+        constants.lightIntensity=frame.lightIntensity;
+        constants.lightColor[0]=frame.lightColor.x; constants.lightColor[1]=frame.lightColor.y;
+        constants.lightColor[2]=frame.lightColor.z;
+        constants.shadowEnabled=shadows ? 1.f : 0.f;
+        constants.receiveShadows=draw.receiveShadows;
+        constants.particleSizeScale=draw.sizeScale;
+        constants.subpixelAA=draw.subpixelAA;
+        constants.lineScaleWithParticleSize=draw.lineScaleWithParticleSize;
+        constants.lineCentered=draw.lineCentered;
+        constants.cameraPosition=frame.cameraPosition;
+        constants.environmentEnabled=environment.texture ? 1u : 0u;
+        constants.shadowTexelSize=1.f/std::max(shadowSize,1u);
+        constants.lightViewProjection=light;
+        constants.ambient[0]=frame.ambient.x; constants.ambient[1]=frame.ambient.y;
+        constants.ambient[2]=frame.ambient.z;
         constants.clip=clipPlane;
+        constants.invScreenSize[0]=1.f/width; constants.invScreenSize[1]=1.f/height;
+        XMVECTOR inverseDeterminant; XMMATRIX inverseViewProjection=XMMatrixInverse(&inverseDeterminant,Matrix(frame.viewProjection));
+        if(std::abs(XMVectorGetX(inverseDeterminant))<1e-10f) Fail("Particle rendering requires an invertible projection");
+        constants.inverseViewProjection=StoreMatrix(inverseViewProjection);
         context->UpdateSubresource(particleBuffer.Get(),0,nullptr,&constants,0,0);
         ID3D11Buffer* cb=particleBuffer.Get(); context->VSSetConstantBuffers(7,1,&cb);
         context->PSSetConstantBuffers(7,1,&cb);
         ID3D11ShaderResourceView* particleSrvs[6]={gpuParticleActiveSrv[1-gpuParticleCurrent].Get(),
             gpuParticlePoolSrv.Get(),nullptr,nullptr,nullptr,gpuParticleEmitterDefinitionsSrv.Get()};
         context->VSSetShaderResources(0,6,particleSrvs);
-        context->IASetInputLayout(nullptr); context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        context->IASetInputLayout(nullptr);
+        context->IASetPrimitiveTopology(draw.output==2 ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST :
+            D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         ID3D11Buffer* noVertex=nullptr; UINT zero=0; context->IASetVertexBuffers(0,1,&noVertex,&zero,&zero);
         context->IASetIndexBuffer(nullptr,DXGI_FORMAT_UNKNOWN,0);
         context->RSSetState(raster[0][1][0].Get());
         context->VSSetShader(gpuParticleVs.Get(),nullptr,0);
         context->PSSetShader(reactive ? gpuParticleReactivePs.Get() : gpuParticlePs.Get(),nullptr,0);
-        ID3D11ShaderResourceView* pixelSrvs[2]={ImageView(draw.texture),sceneDepth};
-        ID3D11SamplerState* sampler=clampSampler.Get();
-        context->PSSetShaderResources(0,2,pixelSrvs); context->PSSetSamplers(0,1,&sampler);
-        context->OMSetBlendState(reactive ? nullptr : draw.blend==LUO_PARTICLE_ADDITIVE ? additiveBlend.Get() : alphaBlend.Get(),nullptr,0xffffffff);
+        ID3D11ShaderResourceView* pixelSrvs[6]={ImageView(draw.texture),sceneDepth,ImageView(draw.normalTexture),
+            ImageView(draw.noiseTexture),sceneColor,draw.receiveShadows && shadows ? shadow.srv.Get() : nullptr};
+        ID3D11SamplerState* particleSamplers[3]={clampSampler.Get(),materialSampler.Get(),shadowSampler.Get()};
+        context->PSSetShaderResources(0,6,pixelSrvs); context->PSSetSamplers(0,3,particleSamplers);
+        ID3D11Buffer* lightingBuffers[2]={localLightsBuffer.Get(),environmentBuffer.Get()};
+        context->PSSetConstantBuffers(2,2,lightingBuffers);
+        ID3D11Buffer* ambientProbe=ambientProbeBuffer.Get(); context->PSSetConstantBuffers(5,1,&ambientProbe);
+        ID3D11ShaderResourceView* environmentViews[2]={diffuseEnvironment.srv.Get(),specularEnvironment.srv.Get()};
+        context->PSSetShaderResources(7,2,environmentViews);
+        ID3D11SamplerState* environmentSampler=skySampler.Get(); context->PSSetSamplers(3,1,&environmentSampler);
+        ID3D11BlendState* blend=nullptr;
+        if(!reactive) {
+            if(draw.blend==LUO_PARTICLE_ADDITIVE) blend=additiveBlend.Get();
+            else if(draw.blend==LUO_PARTICLE_PREMULTIPLIED) blend=premultipliedBlend.Get();
+            else if(draw.blend==LUO_PARTICLE_ALPHA) blend=alphaBlend.Get();
+        }
+        context->OMSetDepthStencilState(!reactive && draw.blend==LUO_PARTICLE_OPAQUE ? depthWrite.Get() : depthRead.Get(),0);
+        context->OMSetBlendState(blend,nullptr,0xffffffff);
         context->DrawInstancedIndirect(gpuParticleDrawArgs.Get(),0);
         ID3D11ShaderResourceView* empty[6]{}; context->VSSetShaderResources(0,6,empty);
-        context->PSSetShaderResources(0,2,empty);
+        context->PSSetShaderResources(0,6,empty);
+        if(!reactive) context->OMSetDepthStencilState(depthRead.Get(),0);
     }
     void QueueSprite(const LuoScreenSprite* sprite, const LuoVec4* opacity, const LuoVec4* clip=nullptr, bool mipmapped=false) {
         Active();
@@ -2644,7 +2791,7 @@ struct Renderer {
         const auto& s=*sprite; const auto& a=*opacity;
         if (!Finite(s.rect) || !Finite(s.uv) || !Finite(s.color) || s.rect.z<=0 || s.rect.w<=0 ||
             !Finite(s.rect.x+s.rect.z) || !Finite(s.rect.y+s.rect.w) ||
-            !Finite(s.uv.x+s.uv.z) || !Finite(s.uv.y+s.uv.w) ||
+            !Finite(s.uv.x+s.uv.z) || !Finite(s.uv.y+s.uv.w) || !Finite(s.rotationRadians) ||
             s.color.x<0 || s.color.y<0 || s.color.z<0 || s.color.w<0 || s.color.w>1 ||
             !Finite(a) || a.x<0 || a.x>1 || a.y<0 || a.y>1 || a.z<0 || a.z>1 || a.w<0 || a.w>1)
             Fail("Invalid screen sprite");
@@ -2686,6 +2833,9 @@ struct Renderer {
             }
             const auto& sprite=command.sprite;
             SpriteGpu data{}; data.rect=sprite.rect; data.uv=sprite.uv; data.color=sprite.color;
+            data.rotationRadians=sprite.rotationRadians;
+            data.targetWidth=static_cast<float>(target.width);
+            data.targetHeight=static_cast<float>(target.height);
             data.opacity=command.opacity;
             data.textured=sprite.texture ? (command.mipmapped ? 3u : 1u) : 0u;
             context->UpdateSubresource(spriteBuffer.Get(),0,nullptr,&data,0,0);
@@ -2759,14 +2909,23 @@ struct Renderer {
         AmbientPass(target,light);
         Unbind();
         bool multisample = sampleCount > 1;
-        if ((postEnabled || fxaaEnabled || smaaEnabled || temporalActive || ditheringEnabled || multisample) && (hdr.width != target.width || hdr.height != target.height))
+        bool sampleParticleSceneColor=false;
+        for(UINT i=0;i<gpuParticleDrawCount;++i)
+            sampleParticleSceneColor=sampleParticleSceneColor || gpuParticlePortalMaterials[gpuParticleDraws[i].emitterId];
+        if ((postEnabled || fxaaEnabled || smaaEnabled || temporalActive || ditheringEnabled || multisample ||
+             sampleParticleSceneColor) && (hdr.width != target.width || hdr.height != target.height))
             hdr = MakeColor(target.width,target.height,true);
+        if(sampleParticleSceneColor &&
+           (gpuParticleSceneCopy.width!=target.width || gpuParticleSceneCopy.height!=target.height))
+            gpuParticleSceneCopy=MakeColor(target.width,target.height,true);
         if (multisample && (msColor.width != target.width || msColor.height != target.height || msSampleCount != sampleCount)) {
             auto color = MakeColor(target.width,target.height,true,sampleCount);
             auto depth = MakeDepth(target.width,target.height,false,sampleCount);
             msColor = std::move(color); msDepth = std::move(depth); msSampleCount = sampleCount;
         }
-        ID3D11RenderTargetView* color = multisample ? msColor.rtv.Get() : (postEnabled || fxaaEnabled || smaaEnabled || temporalActive || ditheringEnabled) ? hdr.rtv.Get() : target.color.rtv.Get();
+        ID3D11RenderTargetView* color = multisample ? msColor.rtv.Get() :
+            (postEnabled || fxaaEnabled || smaaEnabled || temporalActive || ditheringEnabled || sampleParticleSceneColor)
+                ? hdr.rtv.Get() : target.color.rtv.Get();
         ID3D11DepthStencilView* depth = multisample ? msDepth.dsv.Get() : target.depth.dsv.Get();
         context->OMSetRenderTargets(1,&color,depth); Viewport(target.width,target.height);
         const float clear[] = { frame.clearColor.x,frame.clearColor.y,frame.clearColor.z,frame.clearColor.w };
@@ -2836,6 +2995,9 @@ struct Renderer {
         for (UINT i=0;i<gpuParticleDrawCount;++i)
             transparent.push_back({nullptr,nullptr,&gpuParticleDraws[i],gpuParticleDraws[i].sortDepth});
         std::stable_sort(transparent.begin(),transparent.end(),[](const TransparentItem& a,const TransparentItem& b) {
+            bool opaqueA=a.gpu && a.gpu->blend==LUO_PARTICLE_OPAQUE;
+            bool opaqueB=b.gpu && b.gpu->blend==LUO_PARTICLE_OPAQUE;
+            if(opaqueA!=opaqueB) return opaqueA;
             return a.depth>b.depth;
         });
         context->OMSetDepthStencilState(depthRead.Get(),0);
@@ -2847,12 +3009,51 @@ struct Renderer {
             const auto& head=*transparent[first].gpu;
             while(next<transparent.size() && transparent[next].gpu && count<batch.size()) {
                 const auto& candidate=*transparent[next].gpu;
-                if(candidate.texture!=head.texture || candidate.blend!=head.blend || candidate.output!=head.output ||
-                   !SameParticleAxes(candidate.right,head.right) || !SameParticleAxes(candidate.up,head.up)) break;
+                if(candidate.texture!=head.texture || candidate.noiseTexture!=head.noiseTexture ||
+                   candidate.normalTexture!=head.normalTexture ||
+                   candidate.blend!=head.blend || candidate.output!=head.output ||
+                   candidate.meshPrimitive!=head.meshPrimitive || !SameParticleAxes(candidate.right,head.right) ||
+                   candidate.planarPrimitive!=head.planarPrimitive ||
+                   std::abs(candidate.planarCropFactor-head.planarCropFactor)>1e-6f ||
+                   std::abs(candidate.normalBendingFactor-head.normalBendingFactor)>1e-6f ||
+                   !SameParticleAxes(candidate.up,head.up) ||
+                   std::abs(candidate.lineTargetOffset.x-head.lineTargetOffset.x)>1e-6f ||
+                   std::abs(candidate.lineTargetOffset.y-head.lineTargetOffset.y)>1e-6f ||
+                   std::abs(candidate.lineTargetOffset.z-head.lineTargetOffset.z)>1e-6f ||
+                   std::abs(candidate.alphaClipThreshold-head.alphaClipThreshold)>1e-6f ||
+                   std::abs(candidate.alphaAnimationTime-head.alphaAnimationTime)>1e-6f ||
+                   std::abs(candidate.alphaAnimationDuration-head.alphaAnimationDuration)>1e-6f ||
+                   std::abs(candidate.alphaAnimationPeriod-head.alphaAnimationPeriod)>1e-6f ||
+                   candidate.alphaAnimationCurveCount!=head.alphaAnimationCurveCount ||
+                   candidate.alphaAnimationFlags!=head.alphaAnimationFlags ||
+                   candidate.sortFlags!=head.sortFlags ||
+                   !SameParticleAxes(candidate.outputColor,head.outputColor) ||
+                   candidate.litOutput!=head.litOutput ||
+                   candidate.receiveShadows!=head.receiveShadows ||
+                   std::abs(candidate.sizeScale-head.sizeScale)>1e-6f ||
+                   candidate.subpixelAA!=head.subpixelAA ||
+                   candidate.lineScaleWithParticleSize!=head.lineScaleWithParticleSize ||
+                   candidate.lineCentered!=head.lineCentered ||
+                   !std::equal(std::begin(candidate.alphaAnimationLut),std::end(candidate.alphaAnimationLut),
+                       std::begin(head.alphaAnimationLut))) break;
                 batch[count++]=candidate; ++next;
             }
             CullGpuParticles(occlusionHistories.at(frame.target).hiz,batch.data(),count);
-            GpuParticlePass(head,occlusionHistories.at(frame.target).depth.srv.Get(),reactive);
+            ID3D11ShaderResourceView* sceneColor=nullptr;
+            if(!reactive) {
+                bool samplesScene=false;
+                for(UINT i=0;i<count;++i) samplesScene=samplesScene || gpuParticlePortalMaterials[batch[i].emitterId];
+                if(samplesScene) {
+                    context->OMSetRenderTargets(0,nullptr,nullptr);
+                    if(multisample) context->ResolveSubresource(gpuParticleSceneCopy.texture.Get(),0,
+                        msColor.texture.Get(),0,DXGI_FORMAT_R16G16B16A16_FLOAT);
+                    else context->CopyResource(gpuParticleSceneCopy.texture.Get(),hdr.texture.Get());
+                    context->OMSetRenderTargets(1,&color,depth);
+                    sceneColor=gpuParticleSceneCopy.srv.Get();
+                }
+            }
+            GpuParticlePass(head,occlusionHistories.at(frame.target).depth.srv.Get(),sceneColor,
+                target.width,target.height,light,shadows,reactive);
             return next;
         };
         for (size_t itemIndex=0;itemIndex<transparent.size();) {
@@ -2924,7 +3125,9 @@ struct Renderer {
         if(temporal && multisample)
             context->ResolveSubresource(temporal->motion.texture.Get(),0,temporalMsMotion.texture.Get(),0,DXGI_FORMAT_R16G16B16A16_FLOAT);
         if (multisample) context->ResolveSubresource(hdr.texture.Get(),0,msColor.texture.Get(),0,DXGI_FORMAT_R16G16B16A16_FLOAT);
-        if (postEnabled || fxaaEnabled || smaaEnabled || temporalActive || ditheringEnabled || multisample) PostPass(target,temporal,output);
+        if (postEnabled || fxaaEnabled || smaaEnabled || temporalActive || ditheringEnabled || multisample ||
+            sampleParticleSceneColor) PostPass(target,temporal,output);
+        LogPortalColorProbe(output.color.rtv.Get(), "afterPost");
         if(temporal) {
             std::unordered_map<uint32_t,TemporalObject> current;
             for(size_t i=0;i<draws.size();++i) {
@@ -3147,22 +3350,37 @@ int32_t LUO_CALL LuoRendererDrawGpuParticles(void* renderer,const LuoGpuParticle
     return Safe<int32_t>(0,[&] {
         auto& r=Get(renderer); r.Active();
         if(!draw || r.gpuParticleDrawCount>=r.gpuParticleDraws.size() ||
-           (draw->blend!=LUO_PARTICLE_ALPHA && draw->blend!=LUO_PARTICLE_ADDITIVE) || draw->output>1 ||
+           draw->blend<LUO_PARTICLE_ALPHA || draw->blend>LUO_PARTICLE_OPAQUE || draw->output>3 ||
+           draw->meshPrimitive>1 || !Finite(draw->lineTargetOffset) ||
+           draw->planarPrimitive>2 || draw->subpixelAA>1 || draw->lineScaleWithParticleSize>1 ||
+           draw->lineCentered>1 || !Finite(draw->planarCropFactor) ||
+           draw->planarCropFactor<0 || draw->planarCropFactor>1 ||
+           !Finite(draw->normalBendingFactor) || draw->normalBendingFactor<0 || draw->normalBendingFactor>1 ||
+           !Finite(draw->alphaClipThreshold) || draw->alphaClipThreshold<0 || draw->alphaClipThreshold>1 ||
+           draw->alphaAnimationCurveCount>64 || draw->alphaAnimationFlags>3 ||
+           (draw->sortFlags&~31u)!=0 ||
+           !Finite(draw->alphaAnimationTime) || !Finite(draw->alphaAnimationDuration) || draw->alphaAnimationDuration<0 ||
+           !Finite(draw->alphaAnimationPeriod) || draw->alphaAnimationPeriod<0 ||
+           !Finite(draw->outputColor) || draw->litOutput>1 || draw->receiveShadows>1 ||
+           !Finite(draw->sizeScale) || draw->sizeScale<=0 ||
+           (draw->alphaAnimationCurveCount>0 && draw->alphaAnimationDuration<=0) ||
            !Finite(draw->sortDepth) || !Finite(draw->right) || !Finite(draw->up) ||
            draw->emitterId>=LUO_MAX_GPU_PARTICLE_EMITTERS)
             Fail("Invalid GPU particle draw");
+        for(uint32_t i=0;i<draw->alphaAnimationCurveCount;++i)
+            if(!Finite(draw->alphaAnimationLut[i])) Fail("Invalid GPU particle output animation LUT");
+        if(r.gpuParticlePortalMaterials[draw->emitterId] && !draw->noiseTexture)
+            Fail("Portal distortion material requires a noise texture");
         auto length=[](LuoVec3 v) { return v.x*v.x+v.y*v.y+v.z*v.z; };
         float dot=draw->right.x*draw->up.x+draw->right.y*draw->up.y+draw->right.z*draw->up.z;
         if(std::abs(length(draw->right)-1)>.001f || std::abs(length(draw->up)-1)>.001f || std::abs(dot)>.001f)
             Fail("GPU particle axes must be orthonormal");
-        for(UINT i=0;i<r.gpuParticleDrawCount;++i) {
-            const auto& prior=r.gpuParticleDraws[i];
-            if(prior.emitterId==draw->emitterId &&
-               (prior.texture!=draw->texture || prior.blend!=draw->blend || prior.output!=draw->output))
-                Fail("GPU particle emitter material changed within a view");
-        }
         r.CheckFeedback(draw->texture,"Cannot sample the current GPU particle target");
+        r.CheckFeedback(draw->noiseTexture,"Cannot sample the current GPU particle target");
+        r.CheckFeedback(draw->normalTexture,"Cannot sample the current GPU particle target");
         r.ImageView(draw->texture);
+        r.ImageView(draw->noiseTexture);
+        r.ImageView(draw->normalTexture);
         r.gpuParticleDraws[r.gpuParticleDrawCount++]=*draw; return 1;
     });
 }
@@ -3440,6 +3658,13 @@ int32_t LUO_CALL LuoRendererSetBloomFilter(void* renderer, int32_t filter) {
         auto& r=Get(renderer); r.Idle();
         if (filter!=0 && filter!=1) Fail("Invalid bloom filter");
         r.bloomFilter=filter; return 1;
+    });
+}
+int32_t LUO_CALL LuoRendererSetBloomScatter(void* renderer, float scatter) {
+    return Safe<int32_t>(0,[&] {
+        auto& r=Get(renderer); r.Idle();
+        if (!Finite(scatter) || scatter<0 || scatter>1) Fail("Invalid bloom scatter");
+        r.bloomScatter=scatter; return 1;
     });
 }
 int32_t LUO_CALL LuoRendererSetPostProcess(void* renderer, const LuoPostSettings* settings) {

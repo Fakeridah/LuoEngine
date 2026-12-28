@@ -14,7 +14,7 @@ public sealed record OverlayObject(SceneObject Object, CameraState Camera, bool 
 // Rect and UV use top-left coordinates. Color is linear RGBA with straight alpha.
 public sealed record ScreenSprite(Vector4 Rect, Vector4 Color, string? Texture = null, Vector4? Uv = null,
     Vector2? DesignSize = null, Vector4? CornerOpacity = null, bool FadeOutsideDesign = false,
-    Vector4? ClipRect = null, SceneSpriteSlice? Slice = null, bool Mipmapped = false);
+    Vector4? ClipRect = null, SceneSpriteSlice? Slice = null, bool Mipmapped = false, float RotationDegrees = 0);
 public enum ScreenTextAlign { Near = 0, Center = 1, Far = 2 }
 // Midline centers the visible glyph bounds vertically and requires Vertical=Center.
 public enum ScreenTextLayout { Default = 0, Typographic = 1, Midline = 2 }
@@ -39,7 +39,8 @@ public readonly record struct SurfaceEffect(SurfaceEffectKind Kind, float TimeSe
 public enum BloomFilter { SourceAlpha = 0, UrpGaussian = 1 }
 public readonly record struct PostSettings(float Exposure = 0, float BloomIntensity = 0,
     float BloomThreshold = 1, float Vignette = 0, bool ToneMapping = false,
-    BloomFilter Filter = BloomFilter.SourceAlpha, bool FastApproximateAntialiasing = false, bool Dithering = false);
+    BloomFilter Filter = BloomFilter.SourceAlpha, bool FastApproximateAntialiasing = false, bool Dithering = false,
+    float BloomScatter = 0.68f);
 public static class SampleCounts
 {
     // One sample is the non-MSAA setting. Select the greatest supported count at or below the request.
@@ -80,6 +81,8 @@ public sealed class RenderOptions
     public IReadOnlyList<OverlayObject>? Overlays { get; init; }
     // World-space, camera-facing billboards, sorted with transparent meshes.
     public IReadOnlyList<ParticleBatch>? ParticleBatches { get; init; }
+    // Engine-native batches avoid rebuilding wrapper particles in the player bridge.
+    public IReadOnlyList<SceneParticleBatch>? SceneParticleBatches { get; init; }
     // Shared GPU pool batches, reused across every scene view.
     public IReadOnlyList<SceneGpuParticleDraw>? GpuParticleDraws { get; init; }
     // Drawn in order after scene post-processing, in normalized target coordinates.
@@ -118,6 +121,7 @@ public sealed partial class Renderer : IDisposable
     private long textUse, textBytes;
     private readonly Dictionary<uint, (int Width, int Height)> targets = new();
     private readonly Dictionary<uint, object> temporalLevels = new();
+    private readonly Dictionary<uint, long> temporalRevisions = new();
     private bool temporalAntialiasing, temporalUpscaling;
     private readonly Dictionary<string, uint> targetNames = new(StringComparer.Ordinal);
     public bool VSync { get; set; } = true;
@@ -126,7 +130,7 @@ public sealed partial class Renderer : IDisposable
     {
         if (Marshal.SizeOf<Vertex>() != 32 || Marshal.SizeOf<MaterialData>() != 72 ||
             Marshal.SizeOf<FrameData>() != 168 || Marshal.SizeOf<DrawData>() != 204 ||
-            Marshal.SizeOf<DecalData>() != 84 || Marshal.SizeOf<PostData>() != 20 || Marshal.SizeOf<AoData>() != 16 || Marshal.SizeOf<LocalLightData>() != 64 || Marshal.SizeOf<SkyboxData>() != 32 || Marshal.SizeOf<EnvironmentData>() != 32 || Marshal.SizeOf<SkinVertex>() != 64 || Marshal.SizeOf<LightmapVertex>() != 40 || Marshal.SizeOf<LightmapData>() != 32 || Marshal.SizeOf<ScreenSpriteData>() != 52 || Marshal.SizeOf<SurfaceEffectData>() != 32)
+            Marshal.SizeOf<DecalData>() != 84 || Marshal.SizeOf<PostData>() != 20 || Marshal.SizeOf<AoData>() != 16 || Marshal.SizeOf<LocalLightData>() != 64 || Marshal.SizeOf<SkyboxData>() != 32 || Marshal.SizeOf<EnvironmentData>() != 32 || Marshal.SizeOf<SkinVertex>() != 64 || Marshal.SizeOf<LightmapVertex>() != 40 || Marshal.SizeOf<LightmapData>() != 32 || Marshal.SizeOf<ScreenSpriteData>() != 56 || Marshal.SizeOf<SurfaceEffectData>() != 32)
             throw new TypeLoadException("Renderer ABI layout does not match the native interface.");
         handle = Native.LuoRendererCreate(hwnd, width, height, shaderPath);
         if (handle == 0) throw new InvalidOperationException(Native.Error());
@@ -193,7 +197,7 @@ public sealed partial class Renderer : IDisposable
         CheckThread();
         if (this.width == width && this.height == height) return;
         Check(Native.LuoRendererResize(handle, width, height));
-        this.width = width; this.height = height; temporalLevels.Remove(0);
+        this.width = width; this.height = height; temporalLevels.Remove(0); temporalRevisions.Remove(0);
     }
     public uint CreateTarget(int width, int height)
     {
@@ -211,7 +215,7 @@ public sealed partial class Renderer : IDisposable
         CheckThread();
         if (!targets.ContainsKey(target)) throw new ArgumentException("Unknown render target.", nameof(target));
         Native.LuoRendererDestroyTarget(handle, target); CheckNativeVoid();
-        targets.Remove(target); temporalLevels.Remove(target);
+        targets.Remove(target); temporalLevels.Remove(target); temporalRevisions.Remove(target);
         foreach (string name in targetNames.Where(x => x.Value == target).Select(x => x.Key).ToArray()) targetNames.Remove(name);
     }
     public void CopyTarget(uint source, uint destination)
@@ -280,7 +284,7 @@ public sealed partial class Renderer : IDisposable
     public void SetUpscalingMode(int mode)
     {
         CheckThread(); Check(Native.LuoRendererSetUpscalingMode(handle, mode));
-        if (temporalUpscaling != (mode == 2)) temporalLevels.Remove(0);
+        if (temporalUpscaling != (mode == 2)) { temporalLevels.Remove(0); temporalRevisions.Remove(0); }
         temporalUpscaling = mode == 2;
     }
     // Main scene resolution as a percentage of the window, before screen UI.
@@ -293,13 +297,15 @@ public sealed partial class Renderer : IDisposable
     public void SetAntialiasingMode(int mode)
     {
         CheckThread(); Check(Native.LuoRendererSetAntialiasingMode(handle, mode));
-        temporalAntialiasing = mode == 3;
+        bool enabled = mode == 3;
+        if (temporalAntialiasing != enabled) { temporalLevels.Clear(); temporalRevisions.Clear(); }
+        temporalAntialiasing = enabled;
     }
     // Call before rendering a camera cut or another discontinuity in the same level.
     public void ResetTemporalHistory(uint target = 0)
     {
         CheckThread(); Check(Native.LuoRendererResetTemporalHistory(handle, target));
-        temporalLevels.Remove(target);
+        temporalLevels.Remove(target); temporalRevisions.Remove(target);
     }
     private unsafe void DrawTracked(in DrawData draw, uint id, LightmapData? lightmap, SurfaceEffectData? surface)
     {
@@ -360,9 +366,12 @@ public sealed partial class Renderer : IDisposable
             temporalAntialiasing = false; return;
         }
         if (!Enum.IsDefined(p.Filter)) throw new ArgumentOutOfRangeException(nameof(settings), "Invalid bloom filter");
+        if (!float.IsFinite(p.BloomScatter) || p.BloomScatter<0 || p.BloomScatter>1)
+            throw new ArgumentOutOfRangeException(nameof(settings), "Bloom scatter must be between zero and one.");
         var data = new PostData { Exposure = p.Exposure, BloomIntensity = p.BloomIntensity,
             BloomThreshold = p.BloomThreshold, Vignette = p.Vignette, ToneMapping = p.ToneMapping ? 1 : 0 };
         Check(Native.LuoRendererSetPostProcess(handle, in data));
+        Check(Native.LuoRendererSetBloomScatter(handle,p.BloomScatter));
         Check(Native.LuoRendererSetBloomFilter(handle, (int)p.Filter));
         Check(Native.LuoRendererSetFastApproximateAntialiasing(handle, p.FastApproximateAntialiasing ? 1 : 0));
         temporalAntialiasing = false;
@@ -582,6 +591,9 @@ public sealed partial class Renderer : IDisposable
         bool portalSlot1 = obj.Properties.TryGetValue("portalSlot", out var portalSlot) &&
             string.Equals(portalSlot, "1", StringComparison.Ordinal);
         bool portalFringe = obj.Properties.ContainsKey("portalFringe");
+        bool portalFringeRenderAfterPartner = portalFringe &&
+            obj.Properties.TryGetValue("portalFringeRenderAfterPartner", out var fringeSortOrder) &&
+            string.Equals(fringeSortOrder, "1", StringComparison.Ordinal);
         bool portalGunStencil = false;
         uint portalBatchFlags = 0;
         if (obj.Properties.TryGetValue("portalCompositeBatch", out string? batchText) &&
@@ -590,12 +602,15 @@ public sealed partial class Renderer : IDisposable
             portalGunStencil = true;
             if ((batchId & 1u) != 0) portalBatchFlags |= 4096u;
             if ((batchId & 2u) != 0) portalBatchFlags |= 8192u;
+            if ((batchId & 4u) != 0) portalBatchFlags |= 16384u;
+            if ((batchId & 8u) != 0) portalBatchFlags |= 32768u;
         }
         else if (obj.Properties.ContainsKey("weaponGunAperture"))
             portalGunStencil = true;
         uint flags = (m.Transparent ? 1u : 0u) | (m.AlphaClip ? 2u : 0u) | (m.DoubleSided ? 4u : 0u) |
             (unlit ? 8u : 0u) | ((noShadow || unlit) ? 16u : 0u) | (screenTexture ? 32u : 0u) |
-            (preserveSpecular ? 64u : 0u) | (portalSlot1 ? 256u : 0u) |
+            (preserveSpecular ? 64u : 0u) | (portalFringeRenderAfterPartner ? 128u : 0u) |
+            (portalSlot1 ? 256u : 0u) |
             (portalFringe ? 1024u : 0u) | (portalGunStencil ? 2048u : 0u) | portalBatchFlags;
         // Unity Noise4.psd importer: sRGB off — sample as linear data.
         bool fringeNoise = portalFringe && !string.IsNullOrEmpty(m.BaseTexture);
@@ -734,13 +749,15 @@ public sealed partial class Renderer : IDisposable
             foreach (var o in options.Overlays)
                 overlays.Add((Draw(o.Object, contentRoot, unlit: o.Unlit, noShadow: true), Frame(level, o.Camera, size.Width, size.Height, target, projectionAspect, o.OrthographicSize)));
 
-        var particles=PrepareParticles(options?.ParticleBatches,contentRoot);
+        var particles=PrepareParticles(options?.ParticleBatches,options?.SceneParticleBatches,contentRoot);
         if(options?.GpuParticleDraws is { } gpuDraws)
-            foreach(var draw in gpuDraws) Texture(draw.Texture,contentRoot,true);
+            for(int i=0;i<gpuDraws.Count;i++) ParticleTexture(gpuDraws[i].Texture,contentRoot,true);
         var sprites = new List<(ScreenSpriteData Data, Vector4? Opacity, Vector4? Clip, bool Mipmapped)>();
         if (options?.ScreenSprites != null)
             foreach (var source in options.ScreenSprites)
             {
+                if (!float.IsFinite(source.RotationDegrees))
+                    throw new ArgumentOutOfRangeException(nameof(options), "Screen sprite rotation must be finite.");
                 IReadOnlyList<ScreenSprite> expanded=source.Slice is not null
                     ? ScreenSpriteLayout.Slice(source,size.Width,size.Height)
                     : source.FadeOutsideDesign ? ScreenSpriteLayout.FitWithBleed(source,size.Width,size.Height) : new[] { source };
@@ -748,7 +765,8 @@ public sealed partial class Renderer : IDisposable
                     sprites.Add((new ScreenSpriteData { Rect=s.DesignSize is { } design
                         ? ScreenSpriteLayout.FitRect(s.Rect,design,size.Width,size.Height) : s.Rect,
                         Uv=s.Uv ?? new Vector4(0,0,1,1),
-                        Color=s.Color, Texture=Texture(s.Texture,contentRoot,true) },s.CornerOpacity,
+                        Color=s.Color, Texture=Texture(s.Texture,contentRoot,true),
+                        RotationRadians=MathF.IEEERemainder(s.RotationDegrees,360f)*(MathF.PI/180f) },s.CornerOpacity,
                         ScreenClip(s.ClipRect,s.DesignSize,size.Width,size.Height),s.Mipmapped));
             }
 
@@ -768,10 +786,14 @@ public sealed partial class Renderer : IDisposable
             bool temporal = temporalAntialiasing || (temporalUpscaling && target == 0);
             if (temporal)
             {
-                if (!temporalLevels.TryGetValue(target, out var previous) || !ReferenceEquals(previous, temporalHistoryKey ?? level))
+                if (!temporalLevels.TryGetValue(target, out var previous) ||
+                    !ReferenceEquals(previous, temporalHistoryKey ?? level) ||
+                    !temporalRevisions.TryGetValue(target, out long previousRevision) ||
+                    previousRevision != camera.TemporalHistoryRevision)
                     Check(Native.LuoRendererResetTemporalHistory(handle, target));
             }
             temporalLevels.Remove(target);
+            temporalRevisions.Remove(target);
             Check(Native.LuoRendererBegin(handle, in frame));
             try
             {
@@ -806,7 +828,11 @@ public sealed partial class Renderer : IDisposable
             }
             finally { Native.LuoRendererEnd(handle); }
             CheckNativeVoid();
-            if (temporal) temporalLevels[target] = temporalHistoryKey ?? level;
+            if (temporal)
+            {
+                temporalLevels[target] = temporalHistoryKey ?? level;
+                temporalRevisions[target] = camera.TemporalHistoryRevision;
+            }
         }
         finally { TrimTextTextures(); }
     }
@@ -835,7 +861,7 @@ public sealed partial class Renderer : IDisposable
         textRasterizer?.Dispose(); textRasterizer=null; measuredWidths.Clear();
         Native.LuoRendererDestroy(handle); handle = 0;
         textTextures.Clear(); textBytes=0;
-        meshes.Clear(); skinnedMeshes.Clear(); lightmappedMeshes.Clear(); textures.Clear(); targets.Clear(); targetNames.Clear(); temporalLevels.Clear();
+        meshes.Clear(); skinnedMeshes.Clear(); lightmappedMeshes.Clear(); textures.Clear(); targets.Clear(); targetNames.Clear(); temporalLevels.Clear(); temporalRevisions.Clear();
         GC.SuppressFinalize(this);
     }
 }

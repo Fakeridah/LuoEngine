@@ -77,38 +77,42 @@
     }
   ],
   "compatibilityNotes": [
-    "This content asset is a procedural particle approximation; VFX graph blocks, flipbook/3D textures, and ShaderGraph material behavior remain in the serialized contract."
+    "Burst count, 0.03 second delay, 128-particle capacity, default 1 second lifetime, random size, and 3 fps flipbook are read from the Unity graph contract.",
+    "ParticleId, position-distance, frame rate, and DeltaTime operators use reusable deterministic curve modules in the GPU emitter.",
+    "The Unity planar primitive, crop factor, and normal-bending factor are represented by reusable GPU output settings.",
+    "The 8x8 smoke flipbook and paired normal texture are sampled by the generic GPU material stage.",
+    "Unity transparent sorting criteria and per-output scope are preserved in the runtime asset and draw descriptor; depth ordering is not yet applied by the GPU renderer."
   ],
   "emitters": [
     {
       "name": "Cloud",
       "input": "Rate",
       "durationSeconds": 1,
-      "loop": true,
-      "ratePerSecond": 23.1,
-      "maxParticles": 2048,
+      "loop": false,
+      "ratePerSecond": 0,
+      "maxParticles": 128,
       "seed": 1,
       "lifetimeSeconds": {
-        "min": 0.5,
-        "max": 2
+        "min": 1,
+        "max": 1
       },
       "speed": {
         "min": 0,
-        "max": 1
+        "max": 0
       },
       "initialVelocity": {
         "x": 0,
         "y": 0,
-        "z": 1
+        "z": 0
       },
       "startSize": {
-        "x": 0.5,
-        "y": 0.5
+        "x": 1,
+        "y": 1
       },
       "startColor": {
-        "x": 1.0,
-        "y": 1.0,
-        "z": 1.0,
+        "x": 0.6000000238418579,
+        "y": 0.6000000238418579,
+        "z": 0.6000000238418579,
         "w": 1.0
       },
       "sizeOverLife": [
@@ -159,14 +163,286 @@
           "alpha": 0.0
         }
       ],
-      "shape": "Box",
+      "shape": "Curve",
       "shapeExtents": {
-        "x": 2,
-        "y": 1,
-        "z": 1.5
+        "x": 2.5,
+        "y": 0.0,
+        "z": 1.399999976158142
       },
       "texture": "Content/Vfx/Textures/WispySmoke01_8x8.png",
-      "blend": "Additive"
+      "blend": "Alpha",
+      "colorOverLifeComposition": "Add",
+      "alphaOverLifeComposition": "Add",
+      "colorOverLifeSampleMode": "Random",
+      "useSpeedRange": false,
+      "startSizeRange": {
+        "min": 0.5,
+        "max": 1.27
+      },
+      "bursts": [
+        {
+          "timeSeconds": 0.03,
+          "count": 32
+        }
+      ],
+      "shapePositionCurve": [
+        {
+          "time": 0.0,
+          "value": 0.484405517578125
+        },
+        {
+          "time": 0.06666666666666667,
+          "value": 0.5187784830729166
+        },
+        {
+          "time": 0.13333333333333333,
+          "value": 0.5531514485677084
+        },
+        {
+          "time": 0.2,
+          "value": 0.5875244140625
+        },
+        {
+          "time": 0.26666666666666666,
+          "value": 0.6218973795572916
+        },
+        {
+          "time": 0.3333333333333333,
+          "value": 0.6562703450520833
+        },
+        {
+          "time": 0.4,
+          "value": 0.6906433105468749
+        },
+        {
+          "time": 0.4666666666666667,
+          "value": 0.7250162760416666
+        },
+        {
+          "time": 0.5333333333333333,
+          "value": 0.7593892415364584
+        },
+        {
+          "time": 0.6,
+          "value": 0.79376220703125
+        },
+        {
+          "time": 0.6666666666666666,
+          "value": 0.8281351725260416
+        },
+        {
+          "time": 0.7333333333333333,
+          "value": 0.8625081380208334
+        },
+        {
+          "time": 0.8,
+          "value": 0.896881103515625
+        },
+        {
+          "time": 0.8666666666666667,
+          "value": 0.9312540690104166
+        },
+        {
+          "time": 0.9333333333333333,
+          "value": 0.9656270345052081
+        },
+        {
+          "time": 1.0,
+          "value": 1.0
+        }
+      ],
+      "shapeCurveIndexDivisor": 100.0,
+      "shapeRotationCurve": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.06666666666666667,
+          "value": 0.04385185185185185
+        },
+        {
+          "time": 0.13333333333333333,
+          "value": 0.13748148148148148
+        },
+        {
+          "time": 0.2,
+          "value": 0.22400000000000003
+        },
+        {
+          "time": 0.26666666666666666,
+          "value": 0.24963511659807955
+        },
+        {
+          "time": 0.3333333333333333,
+          "value": 0.24142661179698216
+        },
+        {
+          "time": 0.4,
+          "value": 0.224
+        },
+        {
+          "time": 0.4666666666666667,
+          "value": 0.19946227709190673
+        },
+        {
+          "time": 0.5333333333333333,
+          "value": 0.16992043895747597
+        },
+        {
+          "time": 0.6,
+          "value": 0.13748148148148148
+        },
+        {
+          "time": 0.6666666666666666,
+          "value": 0.10425240054869683
+        },
+        {
+          "time": 0.7333333333333333,
+          "value": 0.07234019204389577
+        },
+        {
+          "time": 0.8,
+          "value": 0.043851851851851864
+        },
+        {
+          "time": 0.8666666666666667,
+          "value": 0.020894375857338776
+        },
+        {
+          "time": 0.9333333333333333,
+          "value": 0.005574759945130292
+        },
+        {
+          "time": 1.0,
+          "value": 0.0
+        }
+      ],
+      "shapeRotationCurveInputMax": 3.398005962371826,
+      "shapeRotationScale": 10.0,
+      "shapeRotationCenter": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "shapeRotationAxis": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "planarPrimitive": "Octagon",
+      "planarCropFactor": 0.293,
+      "normalBendingFactor": 1.0,
+      "orbitCenter": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "orbitAxis": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "orbitDistanceCurve": [
+        {
+          "time": 0.0,
+          "value": 0.0
+        },
+        {
+          "time": 0.06666666666666667,
+          "value": 0.0020976411580212384
+        },
+        {
+          "time": 0.13333333333333333,
+          "value": 0.0077562931837618365
+        },
+        {
+          "time": 0.2,
+          "value": 0.015426257584388205
+        },
+        {
+          "time": 0.26666666666666666,
+          "value": 0.02355783586706675
+        },
+        {
+          "time": 0.3333333333333333,
+          "value": 0.030601329538963877
+        },
+        {
+          "time": 0.4,
+          "value": 0.035007040107246014
+        },
+        {
+          "time": 0.4666666666666667,
+          "value": 0.03557841039623679
+        },
+        {
+          "time": 0.5333333333333333,
+          "value": 0.03324814576960011
+        },
+        {
+          "time": 0.6,
+          "value": 0.028855944430241226
+        },
+        {
+          "time": 0.6666666666666666,
+          "value": 0.02313034092410796
+        },
+        {
+          "time": 0.7333333333333333,
+          "value": 0.01679986979714815
+        },
+        {
+          "time": 0.8,
+          "value": 0.010593065595309625
+        },
+        {
+          "time": 0.8666666666666667,
+          "value": 0.005238462864540201
+        },
+        {
+          "time": 0.9333333333333333,
+          "value": 0.0014645961507877192
+        },
+        {
+          "time": 1.0,
+          "value": 0.0
+        }
+      ],
+      "orbitDistanceCurveMax": 2.338639497756958,
+      "orbitRandomness": {
+        "min": 0.5,
+        "max": 2.0
+      },
+      "cameraFadeFadedDistance": 1.0,
+      "cameraFadeVisibleDistance": 3.0,
+      "cameraFadeMode": "Alpha",
+      "cameraFadeCullWhenFaded": true,
+      "flipbookInitialFrameRange": {
+        "min": 0.0,
+        "max": 59.2
+      },
+      "flipbookMode": "FixedRate",
+      "flipbookFrameRate": 3.0,
+      "litOutput": true,
+      "receiveShadows": true,
+      "atlasColumns": 8,
+      "atlasRows": 8,
+      "flipbookBlendFrames": true,
+      "normalTexture": "Content/Vfx/Textures/WispySmoke03b_8x8_N.png",
+      "softParticleFadeDistance": 0.1001,
+      "rotationRadians": {
+        "min": 0.0,
+        "max": 6.283185307179586
+      },
+      "alignment": "CameraPosition",
+      "sorting": {
+        "enabled": true,
+        "mode": "DistanceToCamera",
+        "reversed": false,
+        "ownOutput": false
+      },
+      "space": "Local"
     }
   ],
   "parameters": [],

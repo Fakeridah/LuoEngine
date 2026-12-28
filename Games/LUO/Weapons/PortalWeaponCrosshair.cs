@@ -9,23 +9,25 @@ public static class PortalWeaponCrosshair
     private const string Center = "Content/UI/Weapons/Crosshair.png";
     private const string InPortal = "Content/UI/Weapons/Crosshair_InPortal.png";
     private const string OutPortal = "Content/UI/Weapons/Crosshair_OutPortal.png";
-    private static readonly Vector2 Design = new(1920, 1080);
 
     public static void Draw(GameContext context, PlayerPortalPlacement placement)
     {
+        if (context.Presentation is not { Width: > 0, Height: > 0 } presentation) return;
         var output = context.Rendering.Main.ScreenSprites;
         const float cx = .5f, cy = .5f;
-        float s = 32f / Design.X;
-        output.Add(new(new(cx - s, cy - s, s * 2, s * 2), Vector4.One, Center, DesignSize: Design));
+        float halfWidth = 50f / presentation.Width;
+        float halfHeight = 50f / presentation.Height;
+        var rect = new Vector4(cx - halfWidth, cy - halfHeight, halfWidth * 2f, halfHeight * 2f);
+        output.Add(new(rect, Vector4.One, Center, RotationDegrees: 45f));
         if (placement.BluePlaced)
         {
             var tint = placement.GetColour(0);
-            output.Add(new(new(cx - s * 1.4f, cy - s, s * 1.1f, s * 2), tint, InPortal, DesignSize: Design));
+            output.Add(new(rect, tint, InPortal, RotationDegrees: 45f));
         }
         if (placement.OrangePlaced)
         {
             var tint = placement.GetColour(1);
-            output.Add(new(new(cx + s * .3f, cy - s, s * 1.1f, s * 2), tint, OutPortal, DesignSize: Design));
+            output.Add(new(rect, tint, OutPortal, RotationDegrees: 45f));
         }
     }
 }

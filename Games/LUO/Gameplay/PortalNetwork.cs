@@ -18,6 +18,7 @@ public sealed class PortalNetwork
 {
     public const uint WeaponBlueId = 90_001;
     public const uint WeaponOrangeId = 90_002;
+    private const float RemoteStartSolidEpsilon = 0.0001f; // Unity Portal.cs:128
 
     public static bool IsWeaponPortal(uint portalId) =>
         portalId is WeaponBlueId or WeaponOrangeId;
@@ -25,8 +26,32 @@ public sealed class PortalNetwork
     private readonly List<PortalPassage> passages = [];
     private readonly List<PortalCarvedHost> carvedHosts = [];
     private readonly HashSet<uint> carvedHostEntities = [];
+    private readonly Dictionary<uint, PortalColorSources> portalColors = new();
     public IReadOnlyList<PortalPassage> Passages => passages;
     public bool Any => passages.Count != 0;
+    internal LayerTagSettings? LayerTags { get; set; }
+
+    // Unity Player.prefab:11624-11662 (portalColour overrides on RecursivePortalPair),
+    // RecursivePortalPair.prefab:613/745 + BasicPortal/PortalOutline.mat:85 (white),
+    // BasicPortal/PortalOutline 1.mat:85 (black).
+    private static readonly PortalColorSources WeaponBlueColors = new()
+    {
+        PortalColour = new(1f, 1f, 1f, 1f),
+        HasOutlineMaterialProperty = true,
+        OutlineColour = new(1f, 1f, 1f, 1f),
+    };
+    private static readonly PortalColorSources WeaponOrangeColors = new()
+    {
+        PortalColour = new(0f, 0f, 0f, 1f),
+        HasOutlineMaterialProperty = true,
+        OutlineColour = new(0f, 0f, 0f, 1f),
+    };
+
+    /// <summary>Unity Portal.GetOverlapMaterialColor for the requested portal id.</summary>
+    public Vector4 GetOverlapMaterialColor(uint portalId) =>
+        (portalColors.TryGetValue(portalId, out var sources)
+            ? sources
+            : default).GetOverlapMaterialColor(PortalColorSources.UnityFallback);
 
     public void AttachCarvedHosts(IReadOnlyList<PortalCarvedHost> hosts)
     {
@@ -37,8 +62,12 @@ public sealed class PortalNetwork
         foreach (var host in hosts) carvedHostEntities.Add(host.HostEntityId);
     }
 
-    public PortalNetwork(IEnumerable<SceneObject> objects, IReadOnlyList<PortalPassage>? additionalPassages = null)
+    public PortalNetwork(IEnumerable<SceneObject> objects, IReadOnlyList<PortalPassage>? additionalPassages = null,
+        LayerTagSettings? layerTags = null)
     {
+        LayerTags = layerTags;
+        portalColors[WeaponBlueId] = WeaponBlueColors;
+        portalColors[WeaponOrangeId] = WeaponOrangeColors;
         var all = objects.ToDictionary(o => o.Id);
         var markers = all.Values.Where(o => o.Role == "portal").OrderBy(o => o.Id).ToArray();
         if (markers.Length == 0)
@@ -74,6 +103,7 @@ public sealed class PortalNetwork
             var frame = new PortalFrame(marker.Position, marker.Rotation, new(Size("halfWidth"), Size("halfHeight")));
             sides.Add(marker.Id, new(marker.Id, surface, frame));
             targets.Add(marker.Id, Id("targetId"));
+            portalColors[marker.Id] = PortalColorSources.FromSceneObject(marker);
         }
         foreach (var side in sides.Values)
         {
@@ -299,7 +329,9 @@ public sealed class PortalNetwork
         float clampedRight = Math.Clamp(rightOffset, -maxRight, maxRight);
         float clampedUp = Math.Clamp(upOffset, minUp, maxUp);
         clampedCenter = hullCenter + right * (clampedRight - rightOffset) + up * (clampedUp - upOffset);
-        return FitsPortalOpening(frame, clampedCenter, hullHalf, BottomCarveWorld);
+        // Unity TryFitHullIntoPortalOpening returns false when the clamp did
+        // not move at least 1 mm; callers then test the original pose.
+        return Vector3.DistanceSquared(clampedCenter, hullCenter) >= 1e-6f;
     }
 
     // Unity Portal.cs:4090-4201 ShouldIgnoreMovementCollision.
@@ -403,7 +435,9 @@ public sealed class PortalNetwork
     public PhysicsHit? TraceObjectSpace(IHullQuery world, Vector3 center, Vector3 half, Vector3 delta,
         uint ignoreEntity = 0, uint recentExitId = 0, uint mask = uint.MaxValue)
     {
-        if (delta.LengthSquared() <= 1e-12f) return null;
+        // Unity Portal.TryGetPortalableObjectSpaceCollision returns before
+        // examining portals when sweepDelta.sqrMagnitude <= 0.000001f.
+        if (delta.LengthSquared() <= 0.000001f) return null;
         PhysicsHit? nearest = null;
         float firstCrossing = float.PositiveInfinity;
         foreach (var passage in passages)
@@ -420,7 +454,10 @@ public sealed class PortalNetwork
                 continue;
             float planeFraction = Math.Clamp(startDistance / -deltaDistance, 0f, 1f);
             Vector3 centerAtPlane = center + delta * planeFraction;
-            if (!IsHullInsidePortalOpening(frame, centerAtPlane, half)) continue;
+            // Unity TryGetPortalableObjectSpaceCollisionThroughPortal uses
+            // FitsPortalOpening here (whole AABB must clear each aperture);
+            // IsHullInsidePortalOpening is the looser crossing overlap test.
+            if (!FitsPortalOpening(frame, centerAtPlane, half, SourceAabbCarveHu * Movement.SourcePlayer.UnitPerHu)) continue;
             if (planeFraction >= firstCrossing) continue;
             firstCrossing = planeFraction;
 
@@ -428,7 +465,8 @@ public sealed class PortalNetwork
             Quaternion portalRotation = link.MapRotation(Quaternion.Identity);
             Vector3 remoteHalf = TransformAabbHalfExtents(half, portalRotation);
             Vector3 remoteCenterAtPlane = link.MapPoint(centerAtPlane);
-            if (!IsHullInsidePortalOpening(passage.Exit.Frame, remoteCenterAtPlane, remoteHalf))
+            if (!FitsPortalOpening(passage.Exit.Frame, remoteCenterAtPlane, remoteHalf,
+                    SourceAabbCarveHu * Movement.SourcePlayer.UnitPerHu))
             {
                 nearest = null;
                 continue;
@@ -444,9 +482,12 @@ public sealed class PortalNetwork
             float nearestDistance = float.PositiveInfinity;
             foreach (var hit in world.SweepBoxAll(remoteStart, remoteHalf, Quaternion.Identity, remoteDelta, mask))
             {
-                if (hit.Entity == passage.Exit.SurfaceId || hit.Entity == ignoreEntity) continue;
-                if (hit.Fraction * remoteDistance <= 0.001f) continue;
-                if (passage.Exit.Frame.SignedDistance(hit.Point) < -.002f) continue;
+                if (hit.Entity == ignoreEntity) continue;
+                if (hit.Entity == passage.Exit.SurfaceId &&
+                    FitsPortalWallPassage(passage.Exit.Frame, remoteStart, remoteHalf, Quaternion.Identity,
+                        remoteDelta, allowApertureEdgeOverlap: false, requireWholeHull: true))
+                    continue;
+                if (hit.Fraction * remoteDistance <= RemoteStartSolidEpsilon) continue;
                 float distance = hit.Fraction * delta.Length();
                 if (distance >= nearestDistance) continue;
                 nearestDistance = distance;
@@ -489,6 +530,17 @@ public sealed class PortalNetwork
         return true;
     }
 
+    // Unity GokzKzTimerMovement.TryRecoverPortalExit explicitly checks the
+    // fitted landing pose against exitPortal.WallCollider before running the
+    // stuck-recovery query (which intentionally ignores linked portal walls).
+    public bool IsPortalHostPenetrating(IHullQuery world, uint surfaceId, Vector3 center,
+        Vector3 half, float tolerance, uint mask = uint.MaxValue)
+    {
+        if (surfaceId == 0) return false;
+        return world.OverlapBox(center, half, Quaternion.Identity, mask)
+            .Any(hit => hit.Entity == surfaceId && hit.Penetration > tolerance);
+    }
+
     private bool IgnoresPortalWallOverlap(PortalPassage passage, PhysicsHit hit, Vector3 center, Vector3 half,
         Vector3 movementUp, Vector3? duckHalf)
     {
@@ -498,7 +550,8 @@ public sealed class PortalNetwork
         if (duckHalf is { } duck && ShouldForcePortalCrouch(passage, movementUp, half, duck))
             testHalf = duck;
         if (carvedHostEntities.Contains(hit.Entity))
-            return IsRecessBackCapHit(hit, frame, half) && frame.SignedDistance(center) > 0f;        return FitsPortalWallPassage(frame, center, testHalf, Quaternion.Identity, Vector3.Zero,
+            return IsRecessBackCapHit(hit, frame, half) && frame.SignedDistance(center) > 0f;
+        return FitsPortalWallPassage(frame, center, testHalf, Quaternion.Identity, Vector3.Zero,
             allowApertureEdgeOverlap: false, requireWholeHull: true);
     }
 
@@ -607,9 +660,9 @@ public sealed class PortalNetwork
     }
 
     // Unity Portal.cs:5798-5890 FindPlayerPortalEnvironment (m_hPortalEnvironment).
-    // Returns the portal ID only while the player's hull/center genuinely overlaps that
-    // portal's aperture quad, so TryGetMainCameraViewPose never hijacks the camera when
-    // walking past the side of a wall.
+    // Unity only rejects the projected hull point when the most-penetrating
+    // extent enters the quad-test epsilon. Before that threshold, keep the
+    // nearest front-side portal as the environment fallback for camera mapping.
     public uint FindPlayerPortalEnvironment(Vector3 previousFeet, Vector3 currentFeet,
         Vector3 half, Vector3 movementUp, uint previousEnvironmentId)
     {
@@ -618,9 +671,8 @@ public sealed class PortalNetwork
         Vector3 centerOffset = up * half.Y;
         Vector3 previousCenter = previousFeet + centerOffset;
         Vector3 currentCenter = currentFeet + centerOffset;
-        const float quadTestEpsilon = 0.05f;
+        float quadTestEpsilon = -0.03125f * Movement.SourcePlayer.UnitPerHu;
         float quadMargin = SourcePortalQuadMarginWorld;
-        float bottomCarve = BottomCarveWorld;
 
         uint nearestId = 0;
         float nearestDistSq = float.PositiveInfinity;
@@ -641,9 +693,8 @@ public sealed class PortalNetwork
                 Vector3 projected = currentCenter - normal * endDistance;
                 Vector3 off = projected - frame.Position;
                 float u = Vector3.Dot(off, frameUp);
-                if (MathF.Abs(Vector3.Dot(off, frameRight)) > frame.HalfSize.X + quadMargin ||
-                    u > frame.HalfSize.Y + quadMargin ||
-                    u < -frame.HalfSize.Y - quadMargin - bottomCarve)
+                if (MathF.Abs(Vector3.Dot(off, frameRight)) > frame.HalfSize.X ||
+                    MathF.Abs(u) > frame.HalfSize.Y)
                     continue;
             }
             else
@@ -653,18 +704,19 @@ public sealed class PortalNetwork
                     currentCenter.Y - (normal.Y >= 0f ? 1f : -1f) * half.Y,
                     currentCenter.Z - (normal.Z >= 0f ? 1f : -1f) * half.Z);
                 float testDistance = Vector3.Dot(testExtent - frame.Position, normal);
-                if (testDistance >= quadTestEpsilon) continue;
-                float totalDistance = endDistance - testDistance;
-                if (MathF.Abs(totalDistance) > 1e-6f)
+                if (testDistance < quadTestEpsilon)
                 {
-                    Vector3 planePoint = testExtent * (endDistance / totalDistance) -
-                        currentCenter * (testDistance / totalDistance);
-                    Vector3 off = planePoint - frame.Position;
-                    float u = Vector3.Dot(off, frameUp);
-                    if (MathF.Abs(Vector3.Dot(off, frameRight)) > frame.HalfSize.X + quadMargin ||
-                        u > frame.HalfSize.Y + quadMargin ||
-                        u < -frame.HalfSize.Y - quadMargin - bottomCarve)
-                        continue;
+                    float totalDistance = endDistance - testDistance;
+                    if (MathF.Abs(totalDistance) > 1e-6f)
+                    {
+                        Vector3 planePoint = testExtent * (endDistance / totalDistance) -
+                            currentCenter * (testDistance / totalDistance);
+                        Vector3 off = planePoint - frame.Position;
+                        float u = Vector3.Dot(off, frameUp);
+                        if (MathF.Abs(Vector3.Dot(off, frameRight)) > frame.HalfSize.X + quadMargin ||
+                            MathF.Abs(u) > frame.HalfSize.Y + quadMargin)
+                            continue;
+                    }
                 }
             }
 
@@ -697,14 +749,12 @@ public sealed class PortalNetwork
             Vector3 normal = frame.Normal;
             float crossRelief = SourcePortalCrossReliefFraction * half.Y * MathF.Abs(Vector3.Dot(up, normal));
 
-            if (candidate.Entry.Id == recentExitPortalId)
+            if (candidate.Entry.Id == recentExitPortalId && crossRelief > 0f)
             {
                 float frontDistance = Vector3.Dot(currentCenter - frame.Position, normal);
-                if (crossRelief > 0f && frontDistance <= crossRelief + SourceExitClearanceMargin)
+                if (frontDistance <= crossRelief + SourceExitClearanceMargin)
                     continue;
-                if (frontDistance > crossRelief + SourceExitClearanceMargin ||
-                    !IntersectsPortalOpening(frame, currentCenter, half, PlayerCutoutTolerance, bottomCarve))
-                    recentExitPortalId = 0;
+                recentExitPortalId = 0;
             }
 
             float startDistance = Vector3.Dot(previousCenter - frame.Position, normal) - crossRelief;
@@ -731,27 +781,10 @@ public sealed class PortalNetwork
                 ? currentCenter - normal * endDistance
                 : Vector3.Lerp(previousCenter, currentCenter, fraction);
 
-            // For wall portals (non-through), require the center's projection to lie
-            // over the portal quad so walking around the free edge of a finite wall
-            // never teleports. For floor/ceiling portals (|normal.Y| > 0.7, through-hole),
-            // Unity Portal.cs:4585-4595 deliberately relies on IntersectsPortalOpening so
-            // a hull sinking near the carved rim never falls through into the void.
-            bool isHorizontalThrough = MathF.Abs(normal.Y) > 0.7f;
-            if (!isHorizontalThrough)
-            {
-                Vector3 planeOffset = centerAtPlane - frame.Position;
-                planeOffset -= normal * Vector3.Dot(planeOffset, normal);
-                Vector3 frameRight = Vector3.Transform(Vector3.UnitX, frame.Rotation);
-                Vector3 frameUp = Vector3.Transform(Vector3.UnitY, frame.Rotation);
-                float quadMargin = SourcePortalQuadMarginWorld;
-                float offR = Vector3.Dot(planeOffset, frameRight);
-                float offU = Vector3.Dot(planeOffset, frameUp);
-                if (MathF.Abs(offR) > frame.HalfSize.X + quadMargin ||
-                    offU > frame.HalfSize.Y + quadMargin ||
-                    offU < -frame.HalfSize.Y - quadMargin - bottomCarve)
-                    continue;
-            }
-
+            // Unity Portal.cs:4585-4595 accepts the swept hull overlap with the
+            // aperture here. Do not add a stricter center-inside-quad gate:
+            // Source permits the hull to overlap the opening before its center
+            // reaches the plane.
             if (!IntersectsPortalOpening(frame, centerAtPlane, half, PlayerCutoutTolerance, bottomCarve))
                 continue;
 

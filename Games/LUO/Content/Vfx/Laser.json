@@ -5,39 +5,109 @@
     {
       "name": "Beam",
       "input": "LineSegments",
+      "output": "Line",
       "durationSeconds": 1,
       "loop": true,
       "maxParticles": 256,
       "seed": 21,
-      "lifetimeSeconds": { "min": 0.02, "max": 0.02 },
-      "speed": { "min": 0, "max": 0 },
+      "lifetimeSeconds": {
+        "min": 0.02,
+        "max": 0.02
+      },
+      "speed": {
+        "min": 0,
+        "max": 0
+      },
       "useSpeedRange": false,
       "useLifetimeRange": false,
-      "startSize": { "x": 0.07, "y": 1 },
-      "startColor": { "x": 0, "y": 0.68425417, "z": 1, "w": 0.6 },
-      "sizeOverLife": [ { "time": 0, "value": 1 }, { "time": 1, "value": 1 } ],
-      "colorOverLife": [ { "time": 0, "color": { "x": 1, "y": 1, "z": 1, "w": 1 } } ],
+      "startSize": {
+        "x": 0.07,
+        "y": 1
+      },
+      "startColor": {
+        "x": 0,
+        "y": 0.68425417,
+        "z": 1,
+        "w": 0.6
+      },
+      "sizeOverLife": [
+        {
+          "time": 0,
+          "value": 1
+        },
+        {
+          "time": 1,
+          "value": 1
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0,
+          "color": {
+            "x": 1,
+            "y": 1,
+            "z": 1,
+            "w": 1
+          }
+        }
+      ],
       "lineWidth": 0.07,
       "lineSubdivisions": 8,
-      "blend": "Additive"
+      "blend": "Additive",
+      "lineMarkerSize": 0.18
     },
     {
-      "name": "LineEnds",
-      "input": "LineEnds",
+      "name": "CrossoverMarkers",
+      "input": "LineMarkers",
       "durationSeconds": 1,
       "loop": true,
       "maxParticles": 64,
       "seed": 22,
-      "lifetimeSeconds": { "min": 0.02, "max": 0.02 },
-      "speed": { "min": 0, "max": 0 },
+      "lifetimeSeconds": {
+        "min": 0.02,
+        "max": 0.02
+      },
+      "speed": {
+        "min": 0,
+        "max": 0
+      },
       "useSpeedRange": false,
       "useLifetimeRange": false,
-      "startSize": { "x": 0.18, "y": 0.18 },
-      "startColor": { "x": 0, "y": 0.68425417, "z": 1, "w": 0.6 },
-      "sizeOverLife": [ { "time": 0, "value": 1 }, { "time": 1, "value": 1 } ],
-      "colorOverLife": [ { "time": 0, "color": { "x": 1, "y": 1, "z": 1, "w": 1 } } ],
+      "startSize": {
+        "x": 0.18,
+        "y": 0.18
+      },
+      "startColor": {
+        "x": 0,
+        "y": 0.68425417,
+        "z": 1,
+        "w": 0.6
+      },
+      "sizeOverLife": [
+        {
+          "time": 0,
+          "value": 1
+        },
+        {
+          "time": 1,
+          "value": 1
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0,
+          "color": {
+            "x": 1,
+            "y": 1,
+            "z": 1,
+            "w": 1
+          }
+        }
+      ],
       "lineMarkerSize": 0.18,
-      "blend": "Additive"
+      "blend": "Additive",
+      "lineWidth": 0.07,
+      "lineSubdivisions": 8
     },
     {
       "name": "ImpactSparks",
@@ -47,25 +117,101 @@
       "maxParticles": 64,
       "seed": 7,
       "inputCount": 10,
-      "lifetimeSeconds": { "min": 0.2, "max": 0.5 },
-      "speed": { "min": 4, "max": 12 },
+      "lifetimeSeconds": {
+        "min": 0.2,
+        "max": 0.5
+      },
+      "speed": {
+        "min": 4,
+        "max": 12
+      },
       "velocityDivergenceRadians": 1.5,
-      "startSize": { "x": 0.03, "y": 0.03 },
-      "startColor": { "x": 1, "y": 1, "z": 1, "w": 1 },
-      "sizeOverLife": [ { "time": 0, "value": 1 }, { "time": 1, "value": 0 } ],
-      "colorOverLife": [
-        { "time": 0, "color": { "x": 1, "y": 0.28, "z": 0.05, "w": 1 } },
-        { "time": 0.5, "color": { "x": 1, "y": 0.9, "z": 0.6, "w": 1 } },
-        { "time": 1, "color": { "x": 1, "y": 1, "z": 1, "w": 1 } }
+      "startSize": {
+        "x": 0.03,
+        "y": 0.03
+      },
+      "startColor": {
+        "x": 1,
+        "y": 1,
+        "z": 1,
+        "w": 1
+      },
+      "sizeOverLife": [
+        {
+          "time": 0,
+          "value": 1
+        },
+        {
+          "time": 1,
+          "value": 0
+        }
       ],
-      "alphaOverLife": [ { "time": 0, "alpha": 1 }, { "time": 1, "alpha": 0 } ],
-      "gravity": { "x": 0, "y": -9.81, "z": 0 },
+      "colorOverLife": [
+        {
+          "time": 0,
+          "color": {
+            "x": 1,
+            "y": 0.28,
+            "z": 0.05,
+            "w": 1
+          }
+        },
+        {
+          "time": 0.5,
+          "color": {
+            "x": 1,
+            "y": 0.9,
+            "z": 0.6,
+            "w": 1
+          }
+        },
+        {
+          "time": 1,
+          "color": {
+            "x": 1,
+            "y": 1,
+            "z": 1,
+            "w": 1
+          }
+        }
+      ],
+      "alphaOverLife": [
+        {
+          "time": 0,
+          "alpha": 1
+        },
+        {
+          "time": 1,
+          "alpha": 0
+        }
+      ],
+      "gravity": {
+        "x": 0,
+        "y": -9.81,
+        "z": 0
+      },
       "shape": "Sphere",
-      "shapeExtents": { "x": 0.04, "y": 0.04, "z": 0.04 },
+      "shapeExtents": {
+        "x": 0.04,
+        "y": 0.04,
+        "z": 0.04
+      },
       "texture": "Content/Vfx/Sparkle.png",
-      "blend": "Additive"
+      "blend": "Additive",
+      "lineWidth": 0.07,
+      "lineMarkerSize": 0.18,
+      "lineSubdivisions": 8
     }
   ],
   "parameters": [],
-  "events": [ { "name": "Impact", "action": "EmitBurst", "emitter": "ImpactSparks", "count": 10 } ]
+  "events": [
+    {
+      "name": "Impact",
+      "action": "EmitBurst",
+      "emitter": "ImpactSparks",
+      "count": 10
+    }
+  ],
+  "sourceParameters": [],
+  "compatibilityNotes": []
 }

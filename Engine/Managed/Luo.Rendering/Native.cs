@@ -91,6 +91,7 @@ internal struct ScreenSpriteData
 {
     public Vector4 Rect, Uv, Color;
     public uint Texture;
+    public float RotationRadians;
 }
 [StructLayout(LayoutKind.Sequential)]
 internal struct PostData
@@ -201,6 +202,8 @@ internal static unsafe class Native
     internal static extern int LuoRendererSetPostProcess(nint renderer, in PostData settings);
     [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
     internal static extern int LuoRendererSetBloomFilter(nint renderer, int filter);
+    [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+    internal static extern int LuoRendererSetBloomScatter(nint renderer, float scatter);
     [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
     internal static extern int LuoRendererSetFastApproximateAntialiasing(nint renderer, int enabled);
     [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]

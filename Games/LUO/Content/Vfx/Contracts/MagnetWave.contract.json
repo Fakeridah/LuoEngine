@@ -1,5 +1,5 @@
 {
-  "format": "luo.unity-vfx-contract.v1",
+  "format": "luo.unity-vfx-contract.v2",
   "name": "MagnetWave",
   "source": "Assets/Ridah/RidahWeapons/Magnet/UnityMagnets-master/Assets/Models/Materials/MagnetWave.vfx",
   "sourceSha256": "239e972237a44c2b2ff3221c4a2211039760f0c78094d117d5dcba4eb646bed1",
@@ -37,9 +37,35 @@
       "name": "VFXUI",
       "scriptGuid": "d01270efd3285ea4a9d6c555cb0a8027",
       "label": null,
+      "parentFileId": null,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {
+        "groupInfos": [],
+        "stickyNoteInfos": [],
+        "categories": []
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 1,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: d01270efd3285ea4a9d6c555cb0a8027, type: 3}",
+        "m_Name": "VFXUI",
+        "groupInfos": [],
+        "stickyNoteInfos": [],
+        "categories": []
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/VFXUI.cs"
     },
     {
       "typeId": 114,
@@ -47,6 +73,43 @@
       "name": "MagnetWave",
       "scriptGuid": "7d4c867f6b72b714dbb5fd1780afe208",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [
+        8926484042661614555,
+        8926484042661614558,
+        8926484042661614583,
+        8926484042661614585,
+        8926484042661614606,
+        8926484042661614635,
+        8926484042661614637,
+        8926484042661614900
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 1,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 7d4c867f6b72b714dbb5fd1780afe208, type: 3}",
+        "m_Name": "MagnetWave",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_UIInfos": "{fileID: 114340500867371532}",
+        "m_ImportDependencies": [],
+        "m_GraphVersion": 12,
+        "m_ResourceVersion": 1,
+        "m_SubgraphDependencies": []
+      },
       "ownerFileId": null,
       "property": null,
       "serializedValues": [
@@ -68,7 +131,8 @@
             "z": 0.0
           }
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/VFXGraph.cs"
     },
     {
       "typeId": 2058629511,
@@ -76,6 +140,21 @@
       "name": "MagnetWave",
       "scriptGuid": null,
       "label": null,
+      "parentFileId": null,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_Name": "MagnetWave",
+        "m_Graph": "{fileID: 114350483966674976}"
+      },
       "ownerFileId": null,
       "property": null,
       "serializedValues": []
@@ -86,9 +165,63 @@
       "name": null,
       "scriptGuid": "73a13919d81fb7444849bae8b5c812a2",
       "label": "Spawn system",
+      "parentFileId": 114350483966674976,
+      "childFileIds": [
+        8926484042661614556
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [
+        {
+          "direction": "input",
+          "contextFileId": 8926484042661614635,
+          "slotIndex": 0
+        },
+        {
+          "direction": "input",
+          "contextFileId": 8926484042661614637,
+          "slotIndex": 0
+        },
+        {
+          "direction": "output",
+          "contextFileId": 8926484042661614558,
+          "slotIndex": 0
+        }
+      ],
+      "settings": {
+        "loopDuration": 0,
+        "loopCount": 0,
+        "delayBeforeLoop": 0,
+        "delayAfterLoop": 0
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 73a13919d81fb7444849bae8b5c812a2, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 114350483966674976}",
+        "m_UIPosition": "{x: 941, y: -190}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_InputSlots": [],
+        "m_OutputSlots": [],
+        "m_Label": "Spawn system",
+        "m_Data": "{fileID: 8926484042661614595}",
+        "loopDuration": 0,
+        "loopCount": 0,
+        "delayBeforeLoop": 0,
+        "delayAfterLoop": 0
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXBasicSpawner.cs"
     },
     {
       "typeId": 114,
@@ -96,9 +229,38 @@
       "name": null,
       "scriptGuid": "f05c6884b705ce14d82ae720f0ec209f",
       "label": null,
+      "parentFileId": 8926484042661614555,
+      "childFileIds": [],
+      "inputSlotFileIds": [
+        8926484042661614557
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f05c6884b705ce14d82ae720f0ec209f, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614555}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 233.38269, y: 57.572144}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Disabled": 0,
+        "m_ActivationSlot": "{fileID: 8926484042661614600}"
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/Spawn/VFXSpawnerConstantRate.cs"
     },
     {
       "typeId": 114,
@@ -106,6 +268,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614557}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614556,
       "property": "Rate",
       "serializedValues": [
@@ -116,7 +304,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "f05c6884b705ce14d82ae720f0ec209f"
+      "ownerScriptGuid": "f05c6884b705ce14d82ae720f0ec209f",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -124,9 +313,52 @@
       "name": null,
       "scriptGuid": "9dfea48843f53fc438eabc12a3a30abc",
       "label": null,
+      "parentFileId": 114350483966674976,
+      "childFileIds": [
+        8926484042661614611,
+        8926484042661614580,
+        8926484042661614893
+      ],
+      "inputSlotFileIds": [
+        8926484042661614559,
+        8926484042661614596
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [
+        {
+          "direction": "input",
+          "contextFileId": 8926484042661614555,
+          "slotIndex": 0
+        },
+        {
+          "direction": "output",
+          "contextFileId": 8926484042661614583,
+          "slotIndex": 0
+        }
+      ],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 9dfea48843f53fc438eabc12a3a30abc, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 114350483966674976}",
+        "m_UIPosition": "{x: 941.3827, y: 114.57214}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Data": "{fileID: 8926484042661614568}"
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXBasicInitialize.cs"
     },
     {
       "typeId": 114,
@@ -134,6 +366,34 @@
       "name": null,
       "scriptGuid": "1b605c022ee79394a8a776c0869b3f9a",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [
+        8926484042661614560,
+        8926484042661614564
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 1b605c022ee79394a8a776c0869b3f9a, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614559}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614558,
       "property": "bounds",
       "serializedValues": [
@@ -155,7 +415,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "9dfea48843f53fc438eabc12a3a30abc"
+      "ownerScriptGuid": "9dfea48843f53fc438eabc12a3a30abc",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/VFXSlot.cs"
     },
     {
       "typeId": 114,
@@ -163,6 +424,35 @@
       "name": null,
       "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
       "label": null,
+      "parentFileId": 8926484042661614559,
+      "childFileIds": [
+        8926484042661614561,
+        8926484042661614562,
+        8926484042661614563
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: ac39bd03fca81b849929b9c966f1836a, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614559}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614559}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "center",
       "serializedValues": [
@@ -171,7 +461,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat3.cs"
     },
     {
       "typeId": 114,
@@ -179,6 +470,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614560,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614560}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614559}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "x",
       "serializedValues": [
@@ -187,7 +504,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -195,6 +513,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614560,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614560}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614559}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "y",
       "serializedValues": [
@@ -203,7 +547,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -211,6 +556,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614560,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614560}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614559}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "z",
       "serializedValues": [
@@ -219,7 +590,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -227,6 +599,35 @@
       "name": null,
       "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
       "label": null,
+      "parentFileId": 8926484042661614559,
+      "childFileIds": [
+        8926484042661614565,
+        8926484042661614566,
+        8926484042661614567
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: ac39bd03fca81b849929b9c966f1836a, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614559}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614559}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "size",
       "serializedValues": [
@@ -235,7 +636,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat3.cs"
     },
     {
       "typeId": 114,
@@ -243,6 +645,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614564,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614564}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614559}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "x",
       "serializedValues": [
@@ -251,7 +679,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -259,6 +688,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614564,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614564}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614559}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "y",
       "serializedValues": [
@@ -267,7 +722,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -275,6 +731,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614564,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614564}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614559}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "z",
       "serializedValues": [
@@ -283,7 +765,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -291,9 +774,47 @@
       "name": null,
       "scriptGuid": "d78581a96eae8bf4398c282eb0b098bd",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {
+        "dataType": 0,
+        "capacity": 128,
+        "stripCapacity": 16,
+        "particlePerStripCount": 16,
+        "needsComputeBounds": 0,
+        "boundsMode": 0
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: d78581a96eae8bf4398c282eb0b098bd, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "dataType": 0,
+        "capacity": 128,
+        "stripCapacity": 16,
+        "particlePerStripCount": 16,
+        "needsComputeBounds": 0,
+        "boundsMode": 0,
+        "m_Space": 0
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Data/VFXDataParticle.cs"
     },
     {
       "typeId": 114,
@@ -301,9 +822,50 @@
       "name": null,
       "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
       "label": null,
+      "parentFileId": 8926484042661614558,
+      "childFileIds": [],
+      "inputSlotFileIds": [
+        8926484042661614581,
+        8926484042661614582
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {
+        "attribute": "lifetime",
+        "Composition": 0,
+        "Source": 0,
+        "Random": 2,
+        "channels": 6
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: a971fa2e110a0ac42ac1d8dae408704b, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614558}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 233.38269, y: 57.572144}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Disabled": 0,
+        "m_ActivationSlot": "{fileID: 8926484042661614602}",
+        "attribute": "lifetime",
+        "Composition": 0,
+        "Source": 0,
+        "Random": 2,
+        "channels": 6
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/SetAttribute.cs"
     },
     {
       "typeId": 114,
@@ -311,6 +873,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614581}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614580,
       "property": "A",
       "serializedValues": [
@@ -321,7 +909,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -329,6 +918,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614582}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614580,
       "property": "B",
       "serializedValues": [
@@ -339,7 +954,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -347,9 +963,59 @@
       "name": null,
       "scriptGuid": "2dc095764ededfa4bb32fa602511ea4b",
       "label": null,
+      "parentFileId": 114350483966674976,
+      "childFileIds": [
+        8926484042661614872
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [
+        {
+          "direction": "input",
+          "contextFileId": 8926484042661614558,
+          "slotIndex": 0
+        },
+        {
+          "direction": "output",
+          "contextFileId": 8926484042661614585,
+          "slotIndex": 0
+        }
+      ],
+      "settings": {
+        "integration": 0,
+        "angularIntegration": 0,
+        "ageParticles": 1,
+        "reapParticles": 1,
+        "skipZeroDeltaUpdate": 0
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 2dc095764ededfa4bb32fa602511ea4b, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 114350483966674976}",
+        "m_UIPosition": "{x: 942, y: 604}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_InputSlots": [],
+        "m_OutputSlots": [],
+        "m_Data": "{fileID: 8926484042661614568}",
+        "integration": 0,
+        "angularIntegration": 0,
+        "ageParticles": 1,
+        "reapParticles": 1,
+        "skipZeroDeltaUpdate": 0
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXBasicUpdate.cs"
     },
     {
       "typeId": 114,
@@ -357,9 +1023,99 @@
       "name": null,
       "scriptGuid": "a0b9e6b9139e58d4c957ec54595da7d3",
       "label": null,
+      "parentFileId": 114350483966674976,
+      "childFileIds": [
+        8926484042661614618,
+        8926484042661614591,
+        8926484042661614879,
+        8926484042661614593
+      ],
+      "inputSlotFileIds": [
+        8926484042661614885,
+        8926484042661614762
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [
+        {
+          "direction": "input",
+          "contextFileId": 8926484042661614583,
+          "slotIndex": 0
+        }
+      ],
+      "settings": {
+        "blendMode": 0,
+        "cullMode": 0,
+        "zWriteMode": 0,
+        "zTestMode": 0,
+        "useAlphaClipping": 0,
+        "generateMotionVector": 0,
+        "excludeFromTUAndAA": 0,
+        "sortingPriority": 0,
+        "colorMapping": 0,
+        "uvMode": 0,
+        "flipbookLayout": 0,
+        "useSoftParticle": 1,
+        "vfxSystemSortPriority": 0,
+        "sort": 0,
+        "sortMode": 0,
+        "revertSorting": 0,
+        "indirectDraw": 0,
+        "computeCulling": 0,
+        "frustumCulling": 0,
+        "castShadows": 0,
+        "useExposureWeight": 0,
+        "needsOwnSort": 0,
+        "shaderGraph": "{fileID: 0}",
+        "primitiveType": 1,
+        "useGeometryShader": 0
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: a0b9e6b9139e58d4c957ec54595da7d3, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 114350483966674976}",
+        "m_UIPosition": "{x: 942, y: 841}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Data": "{fileID: 8926484042661614568}",
+        "blendMode": 0,
+        "cullMode": 0,
+        "zWriteMode": 0,
+        "zTestMode": 0,
+        "useAlphaClipping": 0,
+        "generateMotionVector": 0,
+        "excludeFromTUAndAA": 0,
+        "sortingPriority": 0,
+        "colorMapping": 0,
+        "uvMode": 0,
+        "flipbookLayout": 0,
+        "useSoftParticle": 1,
+        "vfxSystemSortPriority": 0,
+        "sort": 0,
+        "sortMode": 0,
+        "revertSorting": 0,
+        "indirectDraw": 0,
+        "computeCulling": 0,
+        "frustumCulling": 0,
+        "castShadows": 0,
+        "useExposureWeight": 0,
+        "needsOwnSort": 0,
+        "shaderGraph": "{fileID: 0}",
+        "primitiveType": 1,
+        "useGeometryShader": 0
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXPlanarPrimitiveOutput.cs"
     },
     {
       "typeId": 114,
@@ -367,9 +1123,27 @@
       "name": null,
       "scriptGuid": "081ffb0090424ba4cb05370a42ead6b9",
       "label": null,
+      "parentFileId": null,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 081ffb0090424ba4cb05370a42ead6b9, type: 3}"
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": null
     },
     {
       "typeId": 114,
@@ -377,9 +1151,53 @@
       "name": null,
       "scriptGuid": "01ec2c1930009b04ea08905b47262415",
       "label": null,
+      "parentFileId": 8926484042661614585,
+      "childFileIds": [],
+      "inputSlotFileIds": [
+        8926484042661614592
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {
+        "attribute": "size",
+        "Composition": 0,
+        "AlphaComposition": 0,
+        "SampleMode": 0,
+        "Mode": 1,
+        "ColorMode": 3,
+        "channels": 0
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 01ec2c1930009b04ea08905b47262415, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614585}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 233.38269, y: 57.572144}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Disabled": 0,
+        "m_ActivationSlot": "{fileID: 8926484042661614604}",
+        "attribute": "size",
+        "Composition": 0,
+        "AlphaComposition": 0,
+        "SampleMode": 0,
+        "Mode": 1,
+        "ColorMode": 3,
+        "channels": 0
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/Attribute/AttributeFromCurve.cs"
     },
     {
       "typeId": 114,
@@ -387,6 +1205,32 @@
       "name": null,
       "scriptGuid": "c117b74c5c58db542bffe25c78fe92db",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: c117b74c5c58db542bffe25c78fe92db, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614592}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614591,
       "property": "Size",
       "serializedValues": [
@@ -423,7 +1267,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415"
+      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotAnimationCurve.cs"
     },
     {
       "typeId": 114,
@@ -431,9 +1276,53 @@
       "name": null,
       "scriptGuid": "01ec2c1930009b04ea08905b47262415",
       "label": null,
+      "parentFileId": 8926484042661614585,
+      "childFileIds": [],
+      "inputSlotFileIds": [
+        8926484042661614594
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {
+        "attribute": "color",
+        "Composition": 0,
+        "AlphaComposition": 0,
+        "SampleMode": 0,
+        "Mode": 1,
+        "ColorMode": 3,
+        "channels": 6
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 01ec2c1930009b04ea08905b47262415, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614585}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 233.38269, y: 57.572144}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Disabled": 0,
+        "m_ActivationSlot": "{fileID: 8926484042661614605}",
+        "attribute": "color",
+        "Composition": 0,
+        "AlphaComposition": 0,
+        "SampleMode": 0,
+        "Mode": 1,
+        "ColorMode": 3,
+        "channels": 6
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/Attribute/AttributeFromCurve.cs"
     },
     {
       "typeId": 114,
@@ -441,6 +1330,32 @@
       "name": null,
       "scriptGuid": "76f778ff57c4e8145b9681fe3268d8e9",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 76f778ff57c4e8145b9681fe3268d8e9, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614594}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614593,
       "property": "Color",
       "serializedValues": [
@@ -536,7 +1451,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415"
+      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotGradient.cs"
     },
     {
       "typeId": 114,
@@ -544,9 +1460,33 @@
       "name": null,
       "scriptGuid": "f68759077adc0b143b6e1c101e82065e",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f68759077adc0b143b6e1c101e82065e, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Data/VFXDataSpawner.cs"
     },
     {
       "typeId": 114,
@@ -554,6 +1494,35 @@
       "name": null,
       "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [
+        8926484042661614597,
+        8926484042661614598,
+        8926484042661614599
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: ac39bd03fca81b849929b9c966f1836a, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614596}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614558,
       "property": "boundsPadding",
       "serializedValues": [
@@ -568,7 +1537,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "9dfea48843f53fc438eabc12a3a30abc"
+      "ownerScriptGuid": "9dfea48843f53fc438eabc12a3a30abc",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat3.cs"
     },
     {
       "typeId": 114,
@@ -576,6 +1546,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614596,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614596}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614596}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "x",
       "serializedValues": [
@@ -584,7 +1580,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -592,6 +1589,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614596,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614596}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614596}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "y",
       "serializedValues": [
@@ -600,7 +1623,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -608,6 +1632,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614596,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614596}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614596}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "z",
       "serializedValues": [
@@ -616,7 +1666,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -624,6 +1675,32 @@
       "name": null,
       "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: b4c11ff25089a324daf359f4b0629b33, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614600}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614556,
       "property": "_vfx_enabled",
       "serializedValues": [
@@ -634,7 +1711,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "f05c6884b705ce14d82ae720f0ec209f"
+      "ownerScriptGuid": "f05c6884b705ce14d82ae720f0ec209f",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotBool.cs"
     },
     {
       "typeId": 114,
@@ -642,6 +1720,32 @@
       "name": null,
       "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: b4c11ff25089a324daf359f4b0629b33, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614602}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614580,
       "property": "_vfx_enabled",
       "serializedValues": [
@@ -652,7 +1756,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotBool.cs"
     },
     {
       "typeId": 114,
@@ -660,6 +1765,32 @@
       "name": null,
       "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: b4c11ff25089a324daf359f4b0629b33, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614604}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614591,
       "property": "_vfx_enabled",
       "serializedValues": [
@@ -670,7 +1801,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415"
+      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotBool.cs"
     },
     {
       "typeId": 114,
@@ -678,6 +1810,32 @@
       "name": null,
       "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: b4c11ff25089a324daf359f4b0629b33, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614605}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614593,
       "property": "_vfx_enabled",
       "serializedValues": [
@@ -688,7 +1846,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415"
+      "ownerScriptGuid": "01ec2c1930009b04ea08905b47262415",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotBool.cs"
     },
     {
       "typeId": 114,
@@ -696,6 +1855,38 @@
       "name": null,
       "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
       "label": null,
+      "parentFileId": 114350483966674976,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [
+        8926484042661614607
+      ],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 330e0fca1717dde4aaa144f48232aa64, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 114350483966674976}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_InputSlots": [],
+        "m_ExposedName": "Dir",
+        "m_Exposed": 1,
+        "m_Order": 1,
+        "m_IsOutput": 0,
+        "m_EnumValues": [],
+        "m_ValueFilter": 0
+      },
       "ownerFileId": null,
       "property": null,
       "serializedValues": [
@@ -709,7 +1900,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Parameters/VFXParameter.cs"
     },
     {
       "typeId": 114,
@@ -717,6 +1909,36 @@
       "name": null,
       "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [
+        8926484042661614608,
+        8926484042661614609,
+        8926484042661614610
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [
+        8926484042661614873
+      ],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: ac39bd03fca81b849929b9c966f1836a, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614607}",
+        "m_Direction": 1
+      },
       "ownerFileId": 8926484042661614606,
       "property": "o",
       "serializedValues": [
@@ -731,7 +1953,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat3.cs"
     },
     {
       "typeId": 114,
@@ -739,6 +1962,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614607,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614607}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614607}",
+        "m_Direction": 1,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "x",
       "serializedValues": [
@@ -747,7 +1996,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -755,6 +2005,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614607,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614607}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614607}",
+        "m_Direction": 1,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "y",
       "serializedValues": [
@@ -763,7 +2039,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -771,6 +2048,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614607,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614607}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614607}",
+        "m_Direction": 1,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "z",
       "serializedValues": [
@@ -779,7 +2082,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -787,9 +2091,49 @@
       "name": null,
       "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
       "label": null,
+      "parentFileId": 8926484042661614558,
+      "childFileIds": [],
+      "inputSlotFileIds": [
+        8926484042661614612
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {
+        "attribute": "velocity",
+        "Composition": 0,
+        "Source": 0,
+        "Random": 0,
+        "channels": 6
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: a971fa2e110a0ac42ac1d8dae408704b, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614558}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Disabled": 0,
+        "m_ActivationSlot": "{fileID: 8926484042661614617}",
+        "attribute": "velocity",
+        "Composition": 0,
+        "Source": 0,
+        "Random": 0,
+        "channels": 6
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/SetAttribute.cs"
     },
     {
       "typeId": 114,
@@ -797,6 +2141,33 @@
       "name": null,
       "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [
+        8926484042661614613
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: a9f9544b71b7dab44a4644b6807e8bf6, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614612}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614611,
       "property": "Velocity",
       "serializedValues": [
@@ -813,7 +2184,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotVector.cs"
     },
     {
       "typeId": 114,
@@ -821,6 +2193,35 @@
       "name": null,
       "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
       "label": null,
+      "parentFileId": 8926484042661614612,
+      "childFileIds": [
+        8926484042661614614,
+        8926484042661614615,
+        8926484042661614616
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: ac39bd03fca81b849929b9c966f1836a, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614612}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614612}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "vector",
       "serializedValues": [
@@ -829,7 +2230,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat3.cs"
     },
     {
       "typeId": 114,
@@ -837,6 +2239,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614613,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614613}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614612}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "x",
       "serializedValues": [
@@ -845,7 +2273,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -853,6 +2282,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614613,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614613}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614612}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "y",
       "serializedValues": [
@@ -861,7 +2316,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -869,6 +2325,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614613,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614613}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614612}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "z",
       "serializedValues": [
@@ -877,7 +2359,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -885,6 +2368,32 @@
       "name": null,
       "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: b4c11ff25089a324daf359f4b0629b33, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614617}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614611,
       "property": "_vfx_enabled",
       "serializedValues": [
@@ -895,7 +2404,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotBool.cs"
     },
     {
       "typeId": 114,
@@ -903,9 +2413,43 @@
       "name": null,
       "scriptGuid": "d16c6aeaef944094b9a1633041804207",
       "label": null,
+      "parentFileId": 8926484042661614585,
+      "childFileIds": [],
+      "inputSlotFileIds": [
+        8926484042661614625
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {
+        "mode": 2,
+        "axes": 4
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: d16c6aeaef944094b9a1633041804207, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614585}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Disabled": 0,
+        "m_ActivationSlot": "{fileID: 8926484042661614619}",
+        "mode": 2,
+        "axes": 4
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/Orientation/Orient.cs"
     },
     {
       "typeId": 114,
@@ -913,6 +2457,32 @@
       "name": null,
       "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: b4c11ff25089a324daf359f4b0629b33, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614619}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614618,
       "property": "_vfx_enabled",
       "serializedValues": [
@@ -923,7 +2493,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "d16c6aeaef944094b9a1633041804207"
+      "ownerScriptGuid": "d16c6aeaef944094b9a1633041804207",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotBool.cs"
     },
     {
       "typeId": 114,
@@ -931,6 +2502,33 @@
       "name": null,
       "scriptGuid": "5265657162cc1a241bba03a3b0476d99",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [
+        8926484042661614626
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 5265657162cc1a241bba03a3b0476d99, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614625}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614618,
       "property": "Position",
       "serializedValues": [
@@ -941,7 +2539,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "d16c6aeaef944094b9a1633041804207"
+      "ownerScriptGuid": "d16c6aeaef944094b9a1633041804207",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotPosition.cs"
     },
     {
       "typeId": 114,
@@ -949,6 +2548,35 @@
       "name": null,
       "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
       "label": null,
+      "parentFileId": 8926484042661614625,
+      "childFileIds": [
+        8926484042661614627,
+        8926484042661614628,
+        8926484042661614629
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: ac39bd03fca81b849929b9c966f1836a, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614625}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614625}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "position",
       "serializedValues": [
@@ -957,7 +2585,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat3.cs"
     },
     {
       "typeId": 114,
@@ -965,6 +2594,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614626,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614626}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614625}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "x",
       "serializedValues": [
@@ -973,7 +2628,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -981,6 +2637,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614626,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614626}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614625}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "y",
       "serializedValues": [
@@ -989,7 +2671,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -997,6 +2680,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614626,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614626}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614625}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "z",
       "serializedValues": [
@@ -1005,7 +2714,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1013,9 +2723,45 @@
       "name": null,
       "scriptGuid": "2461f61b3c026d54db1951a4e17ab20e",
       "label": null,
+      "parentFileId": 114350483966674976,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [
+        {
+          "direction": "output",
+          "contextFileId": 8926484042661614555,
+          "slotIndex": 0
+        }
+      ],
+      "settings": {
+        "eventName": "MagnetPlay"
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 2461f61b3c026d54db1951a4e17ab20e, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 114350483966674976}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 828, y: -423}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_InputSlots": [],
+        "m_OutputSlots": [],
+        "m_Data": "{fileID: 8926484042661614636}",
+        "eventName": "MagnetPlay"
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXBasicEvent.cs"
     },
     {
       "typeId": 114,
@@ -1023,9 +2769,33 @@
       "name": null,
       "scriptGuid": "f68759077adc0b143b6e1c101e82065e",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f68759077adc0b143b6e1c101e82065e, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Data/VFXDataSpawner.cs"
     },
     {
       "typeId": 114,
@@ -1033,9 +2803,45 @@
       "name": null,
       "scriptGuid": "2461f61b3c026d54db1951a4e17ab20e",
       "label": null,
+      "parentFileId": 114350483966674976,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [
+        {
+          "direction": "output",
+          "contextFileId": 8926484042661614555,
+          "slotIndex": 1
+        }
+      ],
+      "settings": {
+        "eventName": "MagnetStop"
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 2461f61b3c026d54db1951a4e17ab20e, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 114350483966674976}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 1320, y: -423}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_InputSlots": [],
+        "m_OutputSlots": [],
+        "m_Data": "{fileID: 8926484042661614638}",
+        "eventName": "MagnetStop"
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXBasicEvent.cs"
     },
     {
       "typeId": 114,
@@ -1043,9 +2849,33 @@
       "name": null,
       "scriptGuid": "f68759077adc0b143b6e1c101e82065e",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f68759077adc0b143b6e1c101e82065e, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Data/VFXDataSpawner.cs"
     },
     {
       "typeId": 114,
@@ -1053,6 +2883,32 @@
       "name": null,
       "scriptGuid": "70a331b1d86cc8d4aa106ccbe0da5852",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 70a331b1d86cc8d4aa106ccbe0da5852, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614762}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614585,
       "property": "mainTexture",
       "serializedValues": [
@@ -1069,7 +2925,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a0b9e6b9139e58d4c957ec54595da7d3"
+      "ownerScriptGuid": "a0b9e6b9139e58d4c957ec54595da7d3",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotTexture2D.cs"
     },
     {
       "typeId": 114,
@@ -1077,9 +2934,41 @@
       "name": null,
       "scriptGuid": "c079bc84df7c7e94f88c8ae0d1b0691d",
       "label": null,
+      "parentFileId": 8926484042661614583,
+      "childFileIds": [],
+      "inputSlotFileIds": [
+        8926484042661614873
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {
+        "Mode": 0
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: c079bc84df7c7e94f88c8ae0d1b0691d, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614583}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Disabled": 0,
+        "m_ActivationSlot": "{fileID: 8926484042661614878}",
+        "Mode": 0
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/Forces/Force.cs"
     },
     {
       "typeId": 114,
@@ -1087,6 +2976,34 @@
       "name": null,
       "scriptGuid": "a9f9544b71b7dab44a4644b6807e8bf6",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [
+        8926484042661614874
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [
+        8926484042661614607
+      ],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: a9f9544b71b7dab44a4644b6807e8bf6, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614873}",
+        "m_Direction": 0
+      },
       "ownerFileId": 8926484042661614872,
       "property": "Force",
       "serializedValues": [
@@ -1103,7 +3020,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "c079bc84df7c7e94f88c8ae0d1b0691d"
+      "ownerScriptGuid": "c079bc84df7c7e94f88c8ae0d1b0691d",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotVector.cs"
     },
     {
       "typeId": 114,
@@ -1111,6 +3029,35 @@
       "name": null,
       "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
       "label": null,
+      "parentFileId": 8926484042661614873,
+      "childFileIds": [
+        8926484042661614875,
+        8926484042661614876,
+        8926484042661614877
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: ac39bd03fca81b849929b9c966f1836a, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614873}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614873}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "vector",
       "serializedValues": [
@@ -1119,7 +3066,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat3.cs"
     },
     {
       "typeId": 114,
@@ -1127,6 +3075,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614874,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614874}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614873}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "x",
       "serializedValues": [
@@ -1135,7 +3109,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1143,6 +3118,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614874,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614874}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614873}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "y",
       "serializedValues": [
@@ -1151,7 +3152,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1159,6 +3161,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614874,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614874}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614873}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "z",
       "serializedValues": [
@@ -1167,7 +3195,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1175,6 +3204,32 @@
       "name": null,
       "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: b4c11ff25089a324daf359f4b0629b33, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614878}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614872,
       "property": "_vfx_enabled",
       "serializedValues": [
@@ -1185,7 +3240,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "c079bc84df7c7e94f88c8ae0d1b0691d"
+      "ownerScriptGuid": "c079bc84df7c7e94f88c8ae0d1b0691d",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotBool.cs"
     },
     {
       "typeId": 114,
@@ -1193,9 +3249,49 @@
       "name": null,
       "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
       "label": null,
+      "parentFileId": 8926484042661614585,
+      "childFileIds": [],
+      "inputSlotFileIds": [
+        8926484042661614880
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {
+        "attribute": "size",
+        "Composition": 2,
+        "Source": 0,
+        "Random": 0,
+        "channels": 6
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: a971fa2e110a0ac42ac1d8dae408704b, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614585}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Disabled": 0,
+        "m_ActivationSlot": "{fileID: 8926484042661614881}",
+        "attribute": "size",
+        "Composition": 2,
+        "Source": 0,
+        "Random": 0,
+        "channels": 6
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/SetAttribute.cs"
     },
     {
       "typeId": 114,
@@ -1203,6 +3299,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614880}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614879,
       "property": "Size",
       "serializedValues": [
@@ -1213,7 +3335,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1221,6 +3344,32 @@
       "name": null,
       "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: b4c11ff25089a324daf359f4b0629b33, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614881}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614879,
       "property": "_vfx_enabled",
       "serializedValues": [
@@ -1231,7 +3380,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotBool.cs"
     },
     {
       "typeId": 114,
@@ -1239,6 +3389,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614885}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614585,
       "property": "softParticleFadeDistance",
       "serializedValues": [
@@ -1249,7 +3425,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a0b9e6b9139e58d4c957ec54595da7d3"
+      "ownerScriptGuid": "a0b9e6b9139e58d4c957ec54595da7d3",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1257,9 +3434,49 @@
       "name": null,
       "scriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
       "label": null,
+      "parentFileId": 8926484042661614558,
+      "childFileIds": [],
+      "inputSlotFileIds": [
+        8926484042661614894
+      ],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {
+        "attribute": "position",
+        "Composition": 0,
+        "Source": 0,
+        "Random": 0,
+        "channels": 6
+      },
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: a971fa2e110a0ac42ac1d8dae408704b, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614558}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 0,
+        "m_UISuperCollapsed": 0,
+        "m_OutputSlots": [],
+        "m_Disabled": 0,
+        "m_ActivationSlot": "{fileID: 8926484042661614899}",
+        "attribute": "position",
+        "Composition": 0,
+        "Source": 0,
+        "Random": 0,
+        "channels": 6
+      },
       "ownerFileId": null,
       "property": null,
-      "serializedValues": []
+      "serializedValues": [],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/SetAttribute.cs"
     },
     {
       "typeId": 114,
@@ -1267,6 +3484,34 @@
       "name": null,
       "scriptGuid": "5265657162cc1a241bba03a3b0476d99",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [
+        8926484042661614895
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [
+        8926484042661614901
+      ],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 5265657162cc1a241bba03a3b0476d99, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614894}",
+        "m_Direction": 0
+      },
       "ownerFileId": 8926484042661614893,
       "property": "Position",
       "serializedValues": [
@@ -1283,7 +3528,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotPosition.cs"
     },
     {
       "typeId": 114,
@@ -1291,6 +3537,35 @@
       "name": null,
       "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
       "label": null,
+      "parentFileId": 8926484042661614894,
+      "childFileIds": [
+        8926484042661614896,
+        8926484042661614897,
+        8926484042661614898
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: ac39bd03fca81b849929b9c966f1836a, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614894}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614894}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "position",
       "serializedValues": [
@@ -1299,7 +3574,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat3.cs"
     },
     {
       "typeId": 114,
@@ -1307,6 +3583,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614895,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614895}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614894}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "x",
       "serializedValues": [
@@ -1315,7 +3617,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1323,6 +3626,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614895,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614895}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614894}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "y",
       "serializedValues": [
@@ -1331,7 +3660,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1339,6 +3669,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614895,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614895}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614894}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "z",
       "serializedValues": [
@@ -1347,7 +3703,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1355,6 +3712,32 @@
       "name": null,
       "scriptGuid": "b4c11ff25089a324daf359f4b0629b33",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: b4c11ff25089a324daf359f4b0629b33, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614899}",
+        "m_Direction": 0,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 8926484042661614893,
       "property": "_vfx_enabled",
       "serializedValues": [
@@ -1365,7 +3748,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b"
+      "ownerScriptGuid": "a971fa2e110a0ac42ac1d8dae408704b",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotBool.cs"
     },
     {
       "typeId": 114,
@@ -1373,6 +3757,38 @@
       "name": null,
       "scriptGuid": "330e0fca1717dde4aaa144f48232aa64",
       "label": null,
+      "parentFileId": 114350483966674976,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [
+        8926484042661614901
+      ],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: 330e0fca1717dde4aaa144f48232aa64, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 114350483966674976}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_InputSlots": [],
+        "m_ExposedName": "Pos",
+        "m_Exposed": 1,
+        "m_Order": 0,
+        "m_IsOutput": 0,
+        "m_EnumValues": [],
+        "m_ValueFilter": 0
+      },
       "ownerFileId": null,
       "property": null,
       "serializedValues": [
@@ -1386,7 +3802,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Parameters/VFXParameter.cs"
     },
     {
       "typeId": 114,
@@ -1394,6 +3811,36 @@
       "name": null,
       "scriptGuid": "ac39bd03fca81b849929b9c966f1836a",
       "label": null,
+      "parentFileId": 0,
+      "childFileIds": [
+        8926484042661614902,
+        8926484042661614903,
+        8926484042661614904
+      ],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [
+        8926484042661614894
+      ],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: ac39bd03fca81b849929b9c966f1836a, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 0}",
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614901}",
+        "m_Direction": 1
+      },
       "ownerFileId": 8926484042661614900,
       "property": "o",
       "serializedValues": [
@@ -1404,7 +3851,8 @@
         }
       ],
       "ownerName": null,
-      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64"
+      "ownerScriptGuid": "330e0fca1717dde4aaa144f48232aa64",
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat3.cs"
     },
     {
       "typeId": 114,
@@ -1412,6 +3860,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614901,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614901}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614901}",
+        "m_Direction": 1,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "x",
       "serializedValues": [
@@ -1420,7 +3894,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1428,6 +3903,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614901,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614901}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614901}",
+        "m_Direction": 1,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "y",
       "serializedValues": [
@@ -1436,7 +3937,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "typeId": 114,
@@ -1444,6 +3946,32 @@
       "name": null,
       "scriptGuid": "f780aa281814f9842a7c076d436932e7",
       "label": null,
+      "parentFileId": 8926484042661614901,
+      "childFileIds": [],
+      "inputSlotFileIds": [],
+      "outputSlotFileIds": [],
+      "linkedSlotFileIds": [],
+      "flowLinks": [],
+      "settings": {},
+      "serializedFields": {
+        "m_ObjectHideFlags": 0,
+        "m_CorrespondingSourceObject": "{fileID: 0}",
+        "m_PrefabInstance": "{fileID: 0}",
+        "m_PrefabAsset": "{fileID: 0}",
+        "m_GameObject": "{fileID: 0}",
+        "m_Enabled": 1,
+        "m_EditorHideFlags": 0,
+        "m_Script": "{fileID: 11500000, guid: f780aa281814f9842a7c076d436932e7, type: 3}",
+        "m_UIIgnoredErrors": [],
+        "m_Parent": "{fileID: 8926484042661614901}",
+        "m_Children": [],
+        "m_UIPosition": "{x: 0, y: 0}",
+        "m_UICollapsed": 1,
+        "m_UISuperCollapsed": 0,
+        "m_MasterSlot": "{fileID: 8926484042661614901}",
+        "m_Direction": 1,
+        "m_LinkedSlots": []
+      },
       "ownerFileId": 0,
       "property": "z",
       "serializedValues": [
@@ -1452,7 +3980,8 @@
           "raw": "",
           "value": null
         }
-      ]
+      ],
+      "scriptPath": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     }
   ],
   "assetReferences": [
@@ -1460,73 +3989,73 @@
       "fileId": 11500000,
       "guid": "d01270efd3285ea4a9d6c555cb0a8027",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/VFXUI.cs"
     },
     {
       "fileId": 11500000,
       "guid": "7d4c867f6b72b714dbb5fd1780afe208",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/VFXGraph.cs"
     },
     {
       "fileId": 11500000,
       "guid": "73a13919d81fb7444849bae8b5c812a2",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXBasicSpawner.cs"
     },
     {
       "fileId": 11500000,
       "guid": "f05c6884b705ce14d82ae720f0ec209f",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/Spawn/VFXSpawnerConstantRate.cs"
     },
     {
       "fileId": 11500000,
       "guid": "f780aa281814f9842a7c076d436932e7",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat.cs"
     },
     {
       "fileId": 11500000,
       "guid": "9dfea48843f53fc438eabc12a3a30abc",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXBasicInitialize.cs"
     },
     {
       "fileId": 11500000,
       "guid": "1b605c022ee79394a8a776c0869b3f9a",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/VFXSlot.cs"
     },
     {
       "fileId": 11500000,
       "guid": "ac39bd03fca81b849929b9c966f1836a",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotFloat3.cs"
     },
     {
       "fileId": 11500000,
       "guid": "d78581a96eae8bf4398c282eb0b098bd",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Data/VFXDataParticle.cs"
     },
     {
       "fileId": 11500000,
       "guid": "a971fa2e110a0ac42ac1d8dae408704b",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/SetAttribute.cs"
     },
     {
       "fileId": 11500000,
       "guid": "2dc095764ededfa4bb32fa602511ea4b",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXBasicUpdate.cs"
     },
     {
       "fileId": 11500000,
       "guid": "a0b9e6b9139e58d4c957ec54595da7d3",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXPlanarPrimitiveOutput.cs"
     },
     {
       "fileId": 11500000,
@@ -1538,73 +4067,73 @@
       "fileId": 11500000,
       "guid": "01ec2c1930009b04ea08905b47262415",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/Attribute/AttributeFromCurve.cs"
     },
     {
       "fileId": 11500000,
       "guid": "c117b74c5c58db542bffe25c78fe92db",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotAnimationCurve.cs"
     },
     {
       "fileId": 11500000,
       "guid": "76f778ff57c4e8145b9681fe3268d8e9",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotGradient.cs"
     },
     {
       "fileId": 11500000,
       "guid": "f68759077adc0b143b6e1c101e82065e",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Data/VFXDataSpawner.cs"
     },
     {
       "fileId": 11500000,
       "guid": "b4c11ff25089a324daf359f4b0629b33",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotBool.cs"
     },
     {
       "fileId": 11500000,
       "guid": "330e0fca1717dde4aaa144f48232aa64",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Parameters/VFXParameter.cs"
     },
     {
       "fileId": 11500000,
       "guid": "a9f9544b71b7dab44a4644b6807e8bf6",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotVector.cs"
     },
     {
       "fileId": 11500000,
       "guid": "d16c6aeaef944094b9a1633041804207",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/Orientation/Orient.cs"
     },
     {
       "fileId": 11500000,
       "guid": "5265657162cc1a241bba03a3b0476d99",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotPosition.cs"
     },
     {
       "fileId": 11500000,
       "guid": "2461f61b3c026d54db1951a4e17ab20e",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Contexts/Implementations/VFXBasicEvent.cs"
     },
     {
       "fileId": 11500000,
       "guid": "70a331b1d86cc8d4aa106ccbe0da5852",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Slots/Implementations/VFXSlotTexture2D.cs"
     },
     {
       "fileId": 11500000,
       "guid": "c079bc84df7c7e94f88c8ae0d1b0691d",
       "type": 3,
-      "path": null
+      "path": "Library/PackageCache/com.unity.visualeffectgraph@7204a6b6bf9d/Editor/Models/Blocks/Implementations/Forces/Force.cs"
     },
     {
       "fileId": null,

@@ -29,6 +29,8 @@ public static class ScreenSpriteLayout
     {
         ArgumentNullException.ThrowIfNull(sprite);
         if (sprite.Slice is not { } slice) return new[] { sprite };
+        if (MathF.IEEERemainder(sprite.RotationDegrees, 360f) != 0)
+            throw new ArgumentException("A rotated sprite cannot be sliced without changing its rotation pivot.", nameof(sprite));
         if (sprite.FadeOutsideDesign)
             throw new ArgumentException("A sliced sprite cannot also extend outside its design canvas.", nameof(sprite));
         Vector2 design = sprite.DesignSize ?? new Vector2(targetWidth, targetHeight);
@@ -87,6 +89,8 @@ public static class ScreenSpriteLayout
     public static IReadOnlyList<ScreenSprite> FitWithBleed(ScreenSprite sprite, int targetWidth, int targetHeight)
     {
         ArgumentNullException.ThrowIfNull(sprite);
+        if (MathF.IEEERemainder(sprite.RotationDegrees, 360f) != 0)
+            throw new ArgumentException("A rotated sprite cannot use design bleed.", nameof(sprite));
         if (sprite.DesignSize is not { } design || sprite.Rect != new Vector4(0,0,1,1) ||
             sprite.CornerOpacity != null)
             throw new ArgumentException("Bleed requires a full design canvas without a separate opacity gradient.",nameof(sprite));

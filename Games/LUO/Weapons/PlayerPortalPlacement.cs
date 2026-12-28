@@ -10,13 +10,16 @@ public sealed class PlayerPortalPlacement
 {
     public const uint BluePortalId = 90_001;
     public const uint OrangePortalId = 90_002;
-    // Unity RecursivePortalPair.prefab:377 raycastMask=4523, :617,749 Portal.placementMask=256 (layer 8).
-    public const uint RaycastMask = 4523u;
+    // Player.prefab:12893 overrides RecursivePortalPair.raycastMask from 4523 to 401.
+    // RecursivePortalPair:617,749 keeps Portal.placementMask=256 (layer 8).
+    public const uint RaycastMask = 401u;
     public const uint PlacementMask = 1u << 8; // 256
     public const uint QueryMask = RaycastMask | PlacementMask;
 
-    private static readonly Vector4 BlueTint = new(.2f, .5f, 1f, 1f);
-    private static readonly Vector4 OrangeTint = new(1f, .55f, .12f, 1f);
+    // Player.prefab overrides RecursivePortalPair portal colours: slot 0 is
+    // white and slot 1 is black (Unity Portal.GetColour / Crosshair.Start).
+    private static readonly Vector4 FirstPortalColour = Vector4.One;
+    private static readonly Vector4 SecondPortalColour = new(0f, 0f, 0f, 1f);
 
     private PortalFrame? blue;
     private PortalFrame? orange;
@@ -53,13 +56,11 @@ public sealed class PlayerPortalPlacement
     public long GetPlacementSequence(int portalIndex) => portalIndex == 0 ? bluePlacementSequence : orangePlacementSequence;
 
     // Unity Portal.cs:381 Mathf.Lerp(vfx.localScale.x, 1.25f, Time.deltaTime * 10f).
-    // Exponential form is identical for small dt and does not snap to 1.25 on a slow frame
-    // (Unity's Mathf.Lerp clamps t to 1, so dt >= 0.1 would skip the entire grow animation).
     public void TickVfx(float dt)
     {
         // Unity Portal.Update: Mathf.Lerp(vfx.localScale.x, 1.25f, Time.deltaTime * 10f) whenever vfx exists;
         // after a click reset the scale is 0.01 and must grow even if placement fails.
-        float t = 1f - MathF.Exp(-dt * 10f);
+        float t = Math.Clamp(dt * 10f, 0f, 1f);
         if (BluePlaced || blueVfxScale < 1.25f)
             blueVfxScale += (1.25f - blueVfxScale) * t;
         if (OrangePlaced || orangeVfxScale < 1.25f)
@@ -73,7 +74,7 @@ public sealed class PlayerPortalPlacement
         else if (portalIndex == 1) orangeVfxScale = 0.01f;
     }
 
-    public Vector4 GetColour(int portalIndex) => portalIndex == 0 ? BlueTint : OrangeTint;
+    public Vector4 GetColour(int portalIndex) => portalIndex == 0 ? FirstPortalColour : SecondPortalColour;
 
     // Unity Player.prefab portalWhite / portalBlack under Portal.vfx, scaled by Portal.cs FixedUpdate.
     public float VfxScale(uint portalId) =>
@@ -103,26 +104,35 @@ public sealed class PlayerPortalPlacement
 
     public void UpdatePlacementGates(SourcePlayer player)
     {
+        // Unity's trigger gate only exists while both linked portals are
+        // placed and active (Portal.OnTriggerEnter:673-695). Its box is
+        // 64 x 112 x 4 HU, so any player-hull overlap blocks moving that slot.
+        if (!PairActive || !BluePlaced || !OrangePlaced)
+        {
+            bluePlaceEnabled = true;
+            orangePlaceEnabled = true;
+            return;
+        }
+
         var half = new Vector3(SourcePlayer.Radius, player.Height * 0.5f, SourcePlayer.Radius);
         var center = player.Feet + player.Up * half.Y;
-        bluePlaceEnabled = blue is not { } b || !PortalSpace.Fits(b, center, half);
-        orangePlaceEnabled = orange is not { } o || !PortalSpace.Fits(o, center, half);
+        float triggerHalfDepth = 2f * SourcePlayer.UnitPerHu;
+        bluePlaceEnabled = blue is not { } b ||
+            !PortalSpace.OverlapsPlacementTrigger(b, center, half, triggerHalfDepth);
+        orangePlaceEnabled = orange is not { } o ||
+            !PortalSpace.OverlapsPlacementTrigger(o, center, half, triggerHalfDepth);
     }
 
     public bool TryPlace(IHullQuery world, int portalIndex, in PhysicsHit hit, Quaternion viewRotation,
         IReadOnlyList<SceneObject> sceneObjects, out string? error)
     {
-        LastPlaceReplacedExisting = portalIndex switch
-        {
-            0 => BluePlaced,
-            1 => OrangePlaced,
-            _ => false
-        };
+        LastPlaceReplacedExisting = false;
         if (portalIndex is not (0 or 1))
         {
             error = "invalid portal index";
             return false;
         }
+        bool replacedExisting = portalIndex == 0 ? BluePlaced : OrangePlaced;
         if (!PairActive)
         {
             error = "portal pair is inactive";
@@ -149,6 +159,7 @@ public sealed class PlayerPortalPlacement
         if (!PortalPlacementValidation.TryAdjustAndValidate(validationWorld, ref frame, hit.Entity, PlacementMask,
                 shotPosition, out error))
             return false;
+        LastPlaceReplacedExisting = replacedExisting;
         if (portalIndex == 0)
         {
             blue = frame;
@@ -189,14 +200,20 @@ public sealed class PlayerPortalPlacement
         out Quaternion localRotation)
     {
         Quaternion inv = Quaternion.Inverse(host.Rotation);
-        localPosition = Vector3.Transform(frame.Position - host.Position, inv);
+        Vector3 unrotated = Vector3.Transform(frame.Position - host.Position, inv);
+        localPosition = DivideByScale(unrotated, host.Scale);
         localRotation = Quaternion.Normalize(inv * frame.Rotation);
     }
 
     private static PortalFrame WorldFrame(Vector3 localPosition, Quaternion localRotation, SceneObject host,
         PortalFrame current) =>
-        new(host.Position + Vector3.Transform(localPosition, host.Rotation),
+        new(host.Position + Vector3.Transform(localPosition * host.Scale, host.Rotation),
             Quaternion.Normalize(host.Rotation * localRotation), current.HalfSize);
+
+    private static Vector3 DivideByScale(Vector3 value, Vector3 scale) => new(
+        MathF.Abs(scale.X) > 1e-8f ? value.X / scale.X : 0f,
+        MathF.Abs(scale.Y) > 1e-8f ? value.Y / scale.Y : 0f,
+        MathF.Abs(scale.Z) > 1e-8f ? value.Z / scale.Z : 0f);
 
     public IReadOnlyList<PortalPassage> BuildPassages()
     {

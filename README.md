@@ -37,6 +37,10 @@ dotnet build Games\LUO\LUO.Game.csproj -c Release
 | `MASTER_PLAN.md` | 唯一总方案：当前范围、架构边界、多窗口 lane 分工、里程碑任务、需求池 |
 | `AGENTS.md` | 给协作 agent 的硬规则（短，≤100 行） |
 | `Workstreams/TASKS.md` | 任务板（按 lane 分节，开工先认领本条） |
+| `Workstreams/FIXES.md` | 实机缺陷修复记录（根因、修复步骤、验证口径，按日期倒序） |
+| `Workstreams/PORTAL_CONTRACT_INDEX.md` | 传送门契约索引（Unity 文件:行号 → 桌面文件:行号、一致状态与 MCP 读序） |
+| `Workstreams/PARTICLE_SYSTEM_PLAN.md` | 通用 GPU 粒子系统方案（R1–R6 铁律、T-P0..T-P4） |
+| `Workstreams/EDITOR_PLAN.md` | 引擎编辑器界面方案（E0–E4、零新增依赖、复用现有宿主与渲染桥） |
 | `Games/LUO/README.md` | 游戏关卡、操作、模块入口、导出脚本与已知差异 |
 | `ThirdParty/README.md` | 第三方源码（Jolt Physics 5.7.0）来源与使用方式 |
 | `Engine/Assets/Skies/README.md` | 天空/环境资源的来源说明 |

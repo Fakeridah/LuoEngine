@@ -28,10 +28,13 @@ internal static class Win32
     internal const int WmMouseMove = 0x0200;
     internal const int WmLButtonDown = 0x0201;
     internal const int WmLButtonUp = 0x0202;
+    internal const int WmLButtonDblClk = 0x0203;
     internal const int WmRButtonDown = 0x0204;
     internal const int WmRButtonUp = 0x0205;
+    internal const int WmRButtonDblClk = 0x0206;
     internal const int WmMButtonDown = 0x0207;
     internal const int WmMButtonUp = 0x0208;
+    internal const int WmMButtonDblClk = 0x0209;
     internal const int WmMouseWheel = 0x020A;
     internal const int WmNcCalcSize = 0x0083;
     internal const int WmSetCursor = 0x0020;
@@ -447,7 +450,7 @@ internal class Win32Window : IDisposable
         var wc = new Win32.WndClassEx
         {
             CbSize = (uint)Marshal.SizeOf<Win32.WndClassEx>(),
-            Style = 0x00000008 | 0x00000002, // CS_HREDRAW | CS_VREDRAW
+            Style = 0x00000002 | 0x00000001, // CS_HREDRAW | CS_VREDRAW (no CS_DBLCLKS: rapid clicks must stay WM_LBUTTONDOWN)
             LpfnWndProc = Marshal.GetFunctionPointerForDelegate(wndProc),
             HInstance = module,
             HCursor = Win32.LoadCursorW(IntPtr.Zero, new IntPtr(32512)), // IDC_ARROW
@@ -628,6 +631,10 @@ internal class Win32Window : IDisposable
             case Win32.WmSysKeyDown:
             {
                 int vk = (int)Win32.LowWord(wParam);
+                // Alt+F4 and the Alt key itself belong to Windows (Unity passes
+                // them through); swallowing WM_SYSKEYDOWN breaks Alt+F4 close.
+                if (msg == Win32.WmSysKeyDown && (vk == 0x73 || vk == Win32.VkMenu))
+                    return Win32.DefWindowProcW(hwnd, msg, wParam, lParam);
                 // Windows key belongs to the shell: let DefWindowProc handle it so
                 // the Start menu / focus loss fires normally and releases the mouse.
                 if (vk == 0x5B || vk == 0x5C || vk == 0x5D)
@@ -644,6 +651,8 @@ internal class Win32Window : IDisposable
             case Win32.WmSysKeyUp:
             {
                 int vk = (int)Win32.LowWord(wParam);
+                if (vk == 0x5B || vk == 0x5C || vk == 0x5D || (msg == Win32.WmSysKeyUp && vk == Win32.VkMenu))
+                    return Win32.DefWindowProcW(hwnd, msg, wParam, lParam);
                 var args = new KeyArgs(Win32.KeyName(vk, lParam), Win32.PresentationKeyName(vk, lParam),
                     (Win32.GetKeyState(Win32.VkMenu) & 0x8000) != 0,
                     (Win32.GetKeyState(Win32.VkControl) & 0x8000) != 0,
@@ -657,8 +666,11 @@ internal class Win32Window : IDisposable
             case Win32.WmLButtonDown:
             case Win32.WmRButtonDown:
             case Win32.WmMButtonDown:
-                MouseDown?.Invoke(MouseEvent(lParam, msg == Win32.WmLButtonDown ? "MouseLeft" :
-                    msg == Win32.WmRButtonDown ? "MouseRight" : "MouseMiddle", 0, false));
+            case Win32.WmLButtonDblClk:
+            case Win32.WmRButtonDblClk:
+            case Win32.WmMButtonDblClk:
+                MouseDown?.Invoke(MouseEvent(lParam, msg is Win32.WmLButtonDown or Win32.WmLButtonDblClk ? "MouseLeft" :
+                    msg is Win32.WmRButtonDown or Win32.WmRButtonDblClk ? "MouseRight" : "MouseMiddle", 0, false));
                 return IntPtr.Zero;
             case Win32.WmLButtonUp:
             case Win32.WmRButtonUp:

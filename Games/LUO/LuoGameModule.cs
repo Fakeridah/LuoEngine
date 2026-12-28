@@ -197,7 +197,8 @@ public sealed partial class LuoGameModule : IGameModule
         }
         player.PortalTraversed += passage =>
         {
-            context.Camera.RequestTemporalHistoryReset();
+            // The render eye follows the portal-mapped pose continuously; resetting TAA here
+            // can introduce a one-frame cut during traversal.
             JumpStats.Cancel(player?.JumpCount ?? 0);
             Run.Teleported();
             Emit("portal-traversal", $"{passage.Entry.Id}->{passage.Exit.Id}");
@@ -506,15 +507,24 @@ public sealed partial class LuoGameModule : IGameModule
             if (noticeTime == 0) notice = "";
         }
         if (player != null && Tips.Tick(MathF.Max(0, dt), ShowSessionTips) is { } tip) Publish(context, tip);
+        bool portalFramesRefreshed = false;
         if (player != null && !context.Paused && screen == Screen.Play && float.IsFinite(dt) && dt > 0)
         {
+            // Unity PlayerAiming.Update advances the portal eye offset once
+            // per render frame in addition to SurfCharacter.FixedUpdate.
+            player.AdvancePortalEyeOffset(dt);
             var renderWeapon = context.RenderFrameWeaponInput;
             if (renderWeapon.Look.LengthSquared() > 0)
                 player.ApplyViewLook(renderWeapon.Look, LookSensitivity.Scale(settings.Sensitivity));
             UpdateCameraPose(context);
-            weaponLoadout?.Update(context, player, dt);
+            if (weaponLoadout is { } loadout)
+            {
+                loadout.Update(context, player, dt,
+                    () => RefreshWeaponPortalFrames(context));
+                portalFramesRefreshed = true;
+            }
         }
-        UpdateCamera(context);
+        UpdateCamera(context, portalFramesRefreshed);
         if (player != null && !context.Paused && screen == Screen.Play)
             weaponLoadout?.PresentViewModel(context);
         UpdateHud(context);
@@ -1558,17 +1568,24 @@ public sealed partial class LuoGameModule : IGameModule
         context.Camera.Rotation = rot;
         var camera = player.CameraSettings;
         context.Camera.VerticalFov = camera.VerticalFov;
-        context.Camera.Near = player.Portals.Any ? camera.PortalNear : camera.Near;
+        // Unity keeps the gameplay camera's prefab near clip (0.01 UU).
+        // RecursivePortalCamera alone raises its RT cameras to 0.01905 UU.
+        context.Camera.Near = camera.Near;
         context.Camera.Far = camera.Far;
         characterVisuals?.Update();
     }
 
-    private void UpdateCamera(GameContext context)
+    private void UpdateCamera(GameContext context, bool portalFramesRefreshed = false)
     {
         PublishColliderDebug(context);
-        UpdateCameraPose(context);
         if (player == null) return;
-        RefreshWeaponPortalFrames(context);
+        // Unity Portal.UpdateAttachmentPose runs before the render-time camera
+        // portal mapping. Refresh passages first so a moving portal host cannot
+        // leave the main camera one frame on the stale portal plane.
+        if (!portalFramesRefreshed)
+            RefreshWeaponPortalFrames(context);
+        UpdateCameraPose(context);
+        uint portalEnvironmentId = player.RecentPortalEnvironmentId;
         bool aperturesReady = weaponLoadout?.PortalPlacement is { } pp
             ? pp.ArePortalRenderersReady
             : true;
@@ -1582,7 +1599,8 @@ public sealed partial class LuoGameModule : IGameModule
             blueSeq = place.GetPlacementSequence(0);
             orangeSeq = place.GetPlacementSequence(1);
         }
-        portalViews?.Update(context.Camera, aperturesReady, BuildVfxScales(), blueSeq, orangeSeq);
+        portalViews?.Update(context.Camera, aperturesReady, BuildVfxScales(), blueSeq, orangeSeq,
+            portalEnvironmentId);
     }
 
     // Unity Portal.UpdateAttachmentPose — passages must follow moving gun hosts every frame, not only on re-place.

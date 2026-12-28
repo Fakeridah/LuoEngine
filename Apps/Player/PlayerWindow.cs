@@ -418,7 +418,9 @@ internal sealed class PlayerWindow : IDisposable
         last = now;
         if (!window.ContainsFocus || window.IsMinimized)
         {
-            ReleaseMouse(); accumulator = 0; Thread.Sleep(12); return;
+            // Drop input received while unfocused so it cannot fire on refocus.
+            ReleaseMouse(); accumulator = 0; pressed.Clear(); mouseLook = Vector2.Zero;
+            Thread.Sleep(12); return;
         }
         SetMenuInputMode(game.Context.Paused || game.Context.Overlay.Visible || game.Context.WeaponRingMenuOpen);
         SampleMouse(!menuInputActive);

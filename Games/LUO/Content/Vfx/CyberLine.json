@@ -18,7 +18,7 @@
     }
   ],
   "compatibilityNotes": [
-    "This content asset is a procedural particle approximation; VFX graph blocks, flipbook/3D textures, and ShaderGraph material behavior remain in the serialized contract."
+    "All three Unity VFXLineOutput axes share one GPU particle simulation. GridColor writes Float3 Color only; its serialized alpha is unused and Unity Alpha stays 1. Each line uses the serialized 40-unit particle size, targetOffset, and centered 0.5 pivot; the sequential 3D position block uses the Unity 8x1x8 index order over three 20-unit axis vectors."
   ],
   "emitters": [
     {
@@ -27,7 +27,7 @@
       "durationSeconds": 1,
       "loop": true,
       "ratePerSecond": 0,
-      "maxParticles": 1024,
+      "maxParticles": 256,
       "seed": 1,
       "lifetimeSeconds": {
         "min": 1,
@@ -35,22 +35,22 @@
       },
       "speed": {
         "min": 0,
-        "max": 1
+        "max": 0
       },
       "initialVelocity": {
         "x": 0,
         "y": 0,
-        "z": 1
+        "z": 0
       },
       "startSize": {
-        "x": 0.04,
-        "y": 0.04
+        "x": 40.0,
+        "y": 40.0
       },
       "startColor": {
         "x": 1.0,
         "y": 0.0,
         "z": 0.3236808776855469,
-        "w": 0.0
+        "w": 1.0
       },
       "sizeOverLife": [
         {
@@ -69,30 +69,89 @@
             "x": 1.0,
             "y": 0.0,
             "z": 0.3236808776855469,
-            "w": 0.0
+            "w": 1.0
           }
         }
       ],
       "alphaOverLife": [
         {
           "time": 0.0,
-          "alpha": 0.0
+          "alpha": 1.0
         }
       ],
-      "shape": "Box",
+      "shape": "SequentialGrid",
       "shapeExtents": {
-        "x": 20,
-        "y": 20,
-        "z": 20
+        "x": 20.0,
+        "y": 20.0,
+        "z": 20.0
       },
       "texture": null,
       "blend": "Additive",
+      "output": "Line",
+      "lineTargetOffset": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "lineScaleWithParticleSize": true,
+      "lineCentered": true,
+      "shapeGridCounts": {
+        "x": 8,
+        "y": 1,
+        "z": 8
+      },
+      "useSpeedRange": false,
       "bursts": [
         {
           "timeSeconds": 0,
           "count": 256
         }
-      ]
+      ],
+      "additionalOutputs": [
+        {
+          "name": "LineX",
+          "output": "Line",
+          "lineTargetOffset": {
+            "x": 1.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "blend": "Additive",
+          "lineScaleWithParticleSize": true,
+          "lineCentered": true,
+          "sorting": {
+            "enabled": false,
+            "mode": "DistanceToCamera",
+            "reversed": false,
+            "ownOutput": false
+          }
+        },
+        {
+          "name": "LineZ",
+          "output": "Line",
+          "lineTargetOffset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "blend": "Additive",
+          "lineScaleWithParticleSize": true,
+          "lineCentered": true,
+          "sorting": {
+            "enabled": false,
+            "mode": "DistanceToCamera",
+            "reversed": false,
+            "ownOutput": false
+          }
+        }
+      ],
+      "sorting": {
+        "enabled": false,
+        "mode": "DistanceToCamera",
+        "reversed": false,
+        "ownOutput": false
+      },
+      "space": "Local"
     }
   ],
   "parameters": [],

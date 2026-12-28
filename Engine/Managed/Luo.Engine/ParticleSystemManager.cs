@@ -11,7 +11,8 @@ public sealed class ParticleSystemManager : IDisposable
     private readonly List<ParticleSystemInstanceState> active=new(MaxSystems);
     private readonly Stack<ParticleSystemInstanceState> pooled=new(MaxSystems);
     private readonly Stack<uint> emitterIds=new(MaxEmitters);
-    private readonly HashSet<uint> drawIds=new();
+    private readonly bool[] emitterIdsUsed=new bool[MaxEmitters];
+    private readonly SceneParticleEmitterSettings?[] emitterSettings=new SceneParticleEmitterSettings?[MaxEmitters];
     private ulong revision;
     private bool disposed;
 
@@ -19,8 +20,7 @@ public sealed class ParticleSystemManager : IDisposable
     {
         this.plan=plan??throw new ArgumentNullException(nameof(plan));
         for(uint i=MaxEmitters;i>0;i--) emitterIds.Push(i-1);
-        plan.GpuParticleDraws.Capacity=Math.Max(plan.GpuParticleDraws.Capacity,MaxEmitters);
-        drawIds.EnsureCapacity(MaxEmitters);
+        plan.GpuParticleDraws.Capacity=Math.Max(plan.GpuParticleDraws.Capacity,MaxEmitters*5);
     }
     public int ActiveCount=>active.Count;
     public int RegisteredAssetCount=>assets.Count;
@@ -49,39 +49,47 @@ public sealed class ParticleSystemManager : IDisposable
             throw new InvalidOperationException("Particle effect instance capacity is exhausted: "+asset.Name);
 
         var state=pooled.Count>0 ? pooled.Pop() : new ParticleSystemInstanceState();
-        var allocated=new uint[asset.Emitters.Length];
-        for(int i=0;i<allocated.Length;i++) allocated[i]=emitterIds.Pop();
+        Span<uint> allocated=stackalloc uint[32];
+        int allocatedCount=0;
+        for(int i=0;i<asset.Emitters.Length;i++) allocated[allocatedCount++]=emitterIds.Pop();
         try
         {
-            var emitterByName=new Dictionary<string,uint>(StringComparer.OrdinalIgnoreCase);
-            for(int i=0;i<asset.Emitters.Length;i++) emitterByName.Add(asset.Emitters[i].Name,allocated[i]);
-            var emitters=new ParticleEmitterRuntime[asset.Emitters.Length];
-            for(int i=0;i<emitters.Length;i++)
+            if(state.Emitters.Length<asset.Emitters.Length)
+                Array.Resize(ref state.Emitters,asset.Emitters.Length);
+            state.EmitterCount=asset.Emitters.Length;
+            for(int i=0;i<state.EmitterCount;i++)
             {
                 var source=asset.Emitters[i];
-                uint? child=source.SubEmitter is { } name ? emitterByName[name] : null;
-                emitters[i]=new ParticleEmitterRuntime {
-                    Asset=source,Settings=source.ToSettings(child),EmitterId=allocated[i],
-                    Bursts=source.Bursts.OrderBy(b=>b.TimeSeconds).ToArray(),Seed=unchecked((uint)source.Seed),
-                    CycleStart=source.StartDelaySeconds,
-                    CycleDuration=SampleDuration(source,unchecked((uint)source.Seed))
-                };
+                int childIndex=source.SubEmitter is { } name ? FindEmitterIndex(asset.Emitters,name) : -1;
+                uint? child=childIndex>=0 ? allocated[childIndex] : null;
+                var emitter=state.Emitters[i] ??= new ParticleEmitterRuntime();
+                emitter.Asset=source; emitter.Settings=source.ToSettings(child); emitter.EmitterId=allocated[i];
+                emitterIdsUsed[emitter.EmitterId]=true; emitterSettings[emitter.EmitterId]=emitter.Settings;
+                emitter.Bursts=source.Bursts; emitter.Clock=emitter.RateRemainder=0;
+                emitter.Seed=unchecked((uint)source.Seed); emitter.ParticleIndex=0;
+                emitter.Cycle=0; emitter.BurstIndex=0; emitter.PendingCount=0; emitter.Completed=false;
+                emitter.CycleStart=source.StartDelaySeconds;
+                emitter.CycleDuration=SampleDuration(source,emitter.Seed);
             }
             state.Generation++; if(state.Generation==0) state.Generation++;
             state.InUse=true; state.Asset=asset; state.Playback=ParticleSystemPlaybackState.Playing;
             state.ResumeState=ParticleSystemPlaybackState.Playing; state.Pose=pose;
             state.Position=position; state.Rotation=Quaternion.Normalize(rotation);
-            state.DrainRemaining=0; state.ClearOnStop=false; state.Emitters=emitters;
+            state.EffectTimeSeconds=0; state.DrainRemaining=0;
+            state.DrainDuration=asset.MaximumCascadeLifetime+0.1;
+            state.ClearOnStop=state.RestartAfterClear=state.RestartPaused=false;
             state.Parameters.Clear();
             foreach(var parameter in asset.Parameters) state.Parameters.Add(parameter.Name,parameter.Default);
             foreach(var parameter in asset.Parameters) ApplyParameter(state,parameter,parameter.Default);
-            state.LineSegmentCount=state.ImpactCount=0;
+            state.LineSegmentCount=state.LineMarkerCount=state.ImpactCount=0;
+            var handle=new ParticleSystem(this,state);
             active.Add(state);
-            return new ParticleSystem(this,state);
+            return handle;
         }
         catch
         {
-            foreach(uint id in allocated) emitterIds.Push(id);
+            for(int i=0;i<allocatedCount;i++) emitterIds.Push(allocated[i]);
+            state.EmitterCount=0;
             state.InUse=false; pooled.Push(state); throw;
         }
     }
@@ -101,15 +109,19 @@ public sealed class ParticleSystemManager : IDisposable
             var state=active[systemIndex];
             bool paused=state.Playback==ParticleSystemPlaybackState.Paused;
             bool emitting=state.Playback==ParticleSystemPlaybackState.Playing;
+            if(!paused) state.EffectTimeSeconds+=deltaTime;
             if(!paused) AdvanceTrailHistory(state,deltaTime);
             bool allCompleted=true;
-            for(int emitterIndex=0;emitterIndex<state.Emitters.Length;emitterIndex++)
+            for(int emitterIndex=0;emitterIndex<state.EmitterCount;emitterIndex++)
             {
                 var emitter=state.Emitters[emitterIndex];
                 var settings=emitter.Settings;
-                Matrix4x4 transform=state.Pose;
+                emitterSettings[emitter.EmitterId]=settings;
+                Matrix4x4 transform=settings.Space==SceneParticleSpace.Local
+                    ? settings.EmitterTransform*Matrix4x4.CreateTranslation(settings.EmitterOffset)*state.Pose
+                    : state.Pose;
                 if(!step.TryAddDefinition(new SceneGpuParticleEmitterDefinition(emitter.EmitterId,++revision,
-                    settings,transform,paused)))
+                    settings,transform,paused&&!state.ClearOnStop,state.ClearOnStop)))
                     throw new InvalidOperationException("GPU particle emitter-definition step limit exceeded.");
                 if(emitting)
                 {
@@ -121,6 +133,8 @@ public sealed class ParticleSystemManager : IDisposable
                         EmitLines(step,state,emitter,cameraRight,cameraUp,deltaTime,false);
                     else if(emitter.Asset.Input==ParticleEmitterInput.LineEnds)
                         EmitLines(step,state,emitter,cameraRight,cameraUp,deltaTime,true);
+                    else if(emitter.Asset.Input==ParticleEmitterInput.LineMarkers)
+                        EmitLineMarkers(step,state,emitter,deltaTime);
                     else if(emitter.Asset.Input==ParticleEmitterInput.Impacts)
                         EmitImpacts(step,state,emitter,deltaTime);
                     else if(emitter.Asset.Input==ParticleEmitterInput.Trail)
@@ -131,11 +145,23 @@ public sealed class ParticleSystemManager : IDisposable
                     EmitTrail(step,state,emitter,cameraRight,cameraUp,deltaTime);
                 allCompleted &= emitter.Completed;
             }
-            state.LineSegmentCount=state.ImpactCount=0;
+            state.LineSegmentCount=state.LineMarkerCount=state.ImpactCount=0;
+            if(state.ClearOnStop)
+            {
+                if(state.RestartAfterClear)
+                {
+                    state.ClearOnStop=false; state.RestartAfterClear=false;
+                    state.Playback=state.RestartPaused ? ParticleSystemPlaybackState.Paused : ParticleSystemPlaybackState.Playing;
+                    state.ResumeState=ParticleSystemPlaybackState.Playing; state.RestartPaused=false;
+                    state.EffectTimeSeconds=0; state.DrainRemaining=0;
+                }
+                else Recycle(state,systemIndex);
+                continue;
+            }
             if(emitting && allCompleted)
             {
                 state.Playback=ParticleSystemPlaybackState.Draining;
-                state.DrainRemaining=state.Asset.MaximumCascadeLifetime+0.1;
+                state.DrainRemaining=state.DrainDuration;
             }
             else if(state.Playback==ParticleSystemPlaybackState.Draining)
             {
@@ -147,16 +173,54 @@ public sealed class ParticleSystemManager : IDisposable
 
     public void Update()
     {
-        ThrowIfDisposed(); plan.GpuParticleDraws.Clear(); drawIds.Clear();
+        ThrowIfDisposed(); plan.GpuParticleDraws.Clear();
         foreach(var state in active)
         {
             if(state.ClearOnStop) continue;
-            foreach(var emitter in state.Emitters)
-                if(drawIds.Add(emitter.EmitterId))
-                    plan.GpuParticleDraws.Add(new SceneGpuParticleDraw(emitter.EmitterId,emitter.Asset.Texture,
-                        emitter.Settings.Blend,state.Position,emitter.Settings.Output));
+            for(int emitterIndex=0;emitterIndex<state.EmitterCount;emitterIndex++)
+            {
+                var emitter=state.Emitters[emitterIndex];
+                Vector3 sortPosition=Vector3.Transform(emitter.Settings.EmitterOffset,state.Pose);
+                plan.GpuParticleDraws.Add(new SceneGpuParticleDraw(emitter.EmitterId,emitter.Asset.Texture,
+                    emitter.Settings.Blend,sortPosition,emitter.Settings.Output,emitter.Settings.MeshPrimitive,
+                    emitter.Asset.NoiseTexture,emitter.Asset.NormalTexture,emitter.Settings.LineTargetOffset,
+                    emitter.Settings.AlphaClipThreshold,(float)state.EffectTimeSeconds,
+                    emitter.Asset.BakedAlphaAnimation?.DurationSeconds??0,
+                    emitter.Asset.AlphaAnimationPeriodSeconds??0,
+                    ParticleAnimationFlags(emitter.Asset.RandomizeAlphaAnimationPhase,
+                        emitter.Asset.BakedAlphaAnimation?.Step??false),
+                    emitter.Asset.BakedAlphaAnimation?.Samples,emitter.Asset.OutputColor??Vector3.One,
+                    emitter.Asset.LitOutput,emitter.Settings.PlanarPrimitive,emitter.Settings.PlanarCropFactor,
+                    emitter.Asset.NormalBendingFactor,emitter.Asset.ReceiveShadows,1,emitter.Asset.SubpixelAA,
+                    emitter.Settings.LineScaleWithParticleSize,emitter.Settings.LineCentered,emitter.Asset.Sorting));
+                foreach(var output in emitter.Asset.AdditionalOutputs)
+                    plan.GpuParticleDraws.Add(new SceneGpuParticleDraw(emitter.EmitterId,
+                        output.Texture??emitter.Asset.Texture,output.Blend??emitter.Settings.Blend,sortPosition,
+                        output.Output??emitter.Settings.Output,output.MeshPrimitive??emitter.Settings.MeshPrimitive,
+                        output.NoiseTexture??emitter.Asset.NoiseTexture,
+                        output.NormalTexture??emitter.Asset.NormalTexture,
+                        output.LineTargetOffset??emitter.Settings.LineTargetOffset,
+                        output.AlphaClipThreshold??emitter.Settings.AlphaClipThreshold,(float)state.EffectTimeSeconds,
+                        output.BakedAlphaAnimation?.DurationSeconds??emitter.Asset.BakedAlphaAnimation?.DurationSeconds??0,
+                        output.AlphaAnimationPeriodSeconds??emitter.Asset.AlphaAnimationPeriodSeconds??0,
+                        ParticleAnimationFlags(output.RandomizeAlphaAnimationPhase??emitter.Asset.RandomizeAlphaAnimationPhase,
+                            output.BakedAlphaAnimation?.Step??emitter.Asset.BakedAlphaAnimation?.Step??false),
+                        output.BakedAlphaAnimation?.Samples??emitter.Asset.BakedAlphaAnimation?.Samples,
+                        output.OutputColor??emitter.Asset.OutputColor??Vector3.One,
+                        output.LitOutput??emitter.Asset.LitOutput,
+                        output.PlanarPrimitive??emitter.Settings.PlanarPrimitive,
+                        output.PlanarCropFactor??emitter.Settings.PlanarCropFactor,
+                        output.NormalBendingFactor??emitter.Asset.NormalBendingFactor,
+                        output.ReceiveShadows??emitter.Asset.ReceiveShadows,output.SizeScale??1,
+                        output.SubpixelAA??emitter.Asset.SubpixelAA,
+                        output.LineScaleWithParticleSize??emitter.Settings.LineScaleWithParticleSize,
+                        output.LineCentered??emitter.Settings.LineCentered,
+                        output.Sorting??emitter.Asset.Sorting));
+            }
         }
     }
+
+    private static uint ParticleAnimationFlags(bool randomizePhase,bool stepCurve)=>(randomizePhase ? 1u : 0u)|(stepCurve ? 2u : 0u);
 
     internal string GetAssetName(ParticleSystemInstanceState state,ulong generation)=>Get(state,generation).Asset.Name;
     internal ParticleSystemPlaybackState GetState(ParticleSystemInstanceState state,ulong generation)=>Get(state,generation).Playback;
@@ -178,36 +242,48 @@ public sealed class ParticleSystemManager : IDisposable
     {
         var current=Get(state,generation);
         if(current.Playback==ParticleSystemPlaybackState.Stopped) return;
-        if(current.Playback==ParticleSystemPlaybackState.Paused) current.ResumeState=ParticleSystemPlaybackState.Draining;
+        clear|=current.ClearOnStop;
+        if(clear)
+        {
+            current.Playback=ParticleSystemPlaybackState.Draining;
+            current.ResumeState=ParticleSystemPlaybackState.Draining;
+            current.RestartAfterClear=false; current.RestartPaused=false;
+        }
+        else if(current.Playback==ParticleSystemPlaybackState.Paused) current.ResumeState=ParticleSystemPlaybackState.Draining;
         else current.Playback=ParticleSystemPlaybackState.Draining;
         current.ClearOnStop=clear;
-        current.LineSegmentCount=current.ImpactCount=0;
+        current.LineSegmentCount=current.LineMarkerCount=current.ImpactCount=0;
         if(clear) current.TrailHead=current.TrailCount=0;
-        current.DrainRemaining=Math.Max(current.DrainRemaining,current.Asset.MaximumCascadeLifetime+0.1);
+        current.DrainRemaining=Math.Max(current.DrainRemaining,current.DrainDuration);
     }
     internal void Pause(ParticleSystemInstanceState state,ulong generation)
     {
         var current=Get(state,generation);
         if(current.Playback is not (ParticleSystemPlaybackState.Playing or ParticleSystemPlaybackState.Draining)) return;
+        if(current.RestartAfterClear) { current.RestartPaused=true; return; }
         current.ResumeState=current.Playback; current.Playback=ParticleSystemPlaybackState.Paused;
     }
     internal void Resume(ParticleSystemInstanceState state,ulong generation)
     {
         var current=Get(state,generation);
+        if(current.RestartAfterClear) { current.RestartPaused=false; return; }
         if(current.Playback==ParticleSystemPlaybackState.Paused) current.Playback=current.ResumeState;
     }
     internal void Restart(ParticleSystemInstanceState state,ulong generation)
     {
         var current=Get(state,generation);
-        foreach(var emitter in current.Emitters)
+        for(int emitterIndex=0;emitterIndex<current.EmitterCount;emitterIndex++)
         {
+            var emitter=current.Emitters[emitterIndex];
             emitter.Clock=emitter.RateRemainder=0; emitter.Cycle=0; emitter.BurstIndex=0;
-            emitter.PendingCount=0; emitter.Completed=false; emitter.Seed=unchecked((uint)emitter.Asset.Seed);
+            emitter.PendingCount=0; emitter.ParticleIndex=0; emitter.Completed=false; emitter.Seed=unchecked((uint)emitter.Asset.Seed);
             emitter.CycleStart=emitter.Asset.StartDelaySeconds;
             emitter.CycleDuration=SampleDuration(emitter.Asset,emitter.Seed);
         }
-        current.Playback=ParticleSystemPlaybackState.Playing; current.ResumeState=ParticleSystemPlaybackState.Playing;
-        current.DrainRemaining=0; current.ClearOnStop=false; current.LineSegmentCount=current.ImpactCount=0;
+        current.Playback=ParticleSystemPlaybackState.Draining; current.ResumeState=ParticleSystemPlaybackState.Playing;
+        current.EffectTimeSeconds=0;
+        current.DrainRemaining=0; current.ClearOnStop=true; current.RestartAfterClear=true; current.RestartPaused=false;
+        current.LineSegmentCount=current.LineMarkerCount=current.ImpactCount=0;
         current.TrailHead=current.TrailCount=0;
     }
     internal bool SendEvent(ParticleSystemInstanceState state,ulong generation,string name)
@@ -263,13 +339,20 @@ public sealed class ParticleSystemManager : IDisposable
         throw new KeyNotFoundException("Unknown particle parameter: "+name);
     }
     internal void ClearInputs(ParticleSystemInstanceState state,ulong generation)
-    { var current=Get(state,generation); current.LineSegmentCount=current.ImpactCount=0; current.TrailHead=current.TrailCount=0; }
+    { var current=Get(state,generation); current.LineSegmentCount=current.LineMarkerCount=current.ImpactCount=0; current.TrailHead=current.TrailCount=0; }
     internal void AddLineSegment(ParticleSystemInstanceState state,ulong generation,Vector3 start,Vector3 end)
     {
         var current=Get(state,generation);
         if(!Finite(start) || !Finite(end) || current.LineSegmentCount==current.LineSegments.Length)
             throw new ArgumentOutOfRangeException(nameof(end));
         current.LineSegments[current.LineSegmentCount++]=new SceneParticleLineSegment(start,end);
+    }
+    internal void AddLineMarker(ParticleSystemInstanceState state,ulong generation,Vector3 position)
+    {
+        var current=Get(state,generation);
+        if(!Finite(position) || current.LineMarkerCount==current.LineMarkers.Length)
+            throw new ArgumentOutOfRangeException(nameof(position));
+        current.LineMarkers[current.LineMarkerCount++]=position;
     }
     internal void AddImpact(ParticleSystemInstanceState state,ulong generation,Vector3 position)
     {
@@ -359,8 +442,10 @@ public sealed class ParticleSystemManager : IDisposable
         {
             int a=(state.TrailHead+i-1)%state.TrailPoints.Length,b=(state.TrailHead+i)%state.TrailPoints.Length;
             if(state.TrailAges[a]>emitter.Asset.TrailLifetimeSeconds || state.TrailAges[b]>emitter.Asset.TrailLifetimeSeconds) continue;
+            float normalizedAge=Math.Clamp((state.TrailAges[a]+state.TrailAges[b])/(2*emitter.Asset.TrailLifetimeSeconds),0,1);
+            float width=emitter.Asset.TrailWidth*emitter.Settings.SizeOverLife.Evaluate(normalizedAge);
             EmitRibbonSegment(step,state,emitter,new(state.TrailPoints[a],state.TrailPoints[b]),
-                cameraRight,cameraUp,dt,emitter.Asset.TrailWidth,emitter.Asset.LineSubdivisions);
+                cameraRight,cameraUp,dt,width,emitter.Asset.LineSubdivisions);
         }
     }
     private void EmitRibbonSegment(SceneGpuParticleStep step,ParticleSystemInstanceState state,
@@ -384,8 +469,11 @@ public sealed class ParticleSystemManager : IDisposable
     private static void AdvanceTrailHistory(ParticleSystemInstanceState state,float dt)
     {
         float lifetime=0;
-        foreach(var emitter in state.Emitters)
+        for(int i=0;i<state.EmitterCount;i++)
+        {
+            var emitter=state.Emitters[i];
             if(emitter.Asset.Input==ParticleEmitterInput.Trail) lifetime=MathF.Max(lifetime,emitter.Asset.TrailLifetimeSeconds);
+        }
         for(int i=0;i<state.TrailCount;i++)
         {
             int index=(state.TrailHead+i)%state.TrailPoints.Length;
@@ -402,6 +490,13 @@ public sealed class ParticleSystemManager : IDisposable
             AddRequest(step,state,emitter,count,state.Impacts[i],emitter.Settings.StartSize.X,
                 emitter.Settings.StartSize.Y,Vector3.UnitZ,0,dt);
     }
+    private void EmitLineMarkers(SceneGpuParticleStep step,ParticleSystemInstanceState state,
+        ParticleEmitterRuntime emitter,float dt)
+    {
+        for(int i=0;i<state.LineMarkerCount;i++)
+            AddRequest(step,state,emitter,1,state.LineMarkers[i],emitter.Settings.StartSize.X,
+                emitter.Settings.StartSize.Y,Vector3.Zero,0,dt);
+    }
     private void AddRequest(SceneGpuParticleStep step,ParticleSystemInstanceState state,
         ParticleEmitterRuntime emitter,uint count,Vector3 position,float size,float sizeY,Vector3 velocity,
         float rotation,float dt)
@@ -409,24 +504,25 @@ public sealed class ParticleSystemManager : IDisposable
         var settings=emitter.Settings;
         count=Math.Min(count,(uint)settings.MaxParticles);
         if(count==0) return;
-        Quaternion shapeRotation=settings.Space==SceneParticleSpace.Local ? Quaternion.Identity : state.Rotation;
-        Vector3 requestPosition=settings.Space==SceneParticleSpace.Local ? Vector3.Zero : position;
+        if(!Matrix4x4.Decompose(settings.EmitterTransform,out _,out var emitterRotation,out _))
+            throw new InvalidOperationException("Particle emitter transform must be decomposable.");
+        Quaternion shapeRotation=settings.Space==SceneParticleSpace.Local ? Quaternion.Identity :
+            Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateFromQuaternion(emitterRotation)*
+                Matrix4x4.CreateFromQuaternion(state.Rotation));
+        Vector3 worldEmitterOffset=Vector3.Transform(settings.EmitterOffset,state.Pose)-state.Position;
+        Vector3 requestPosition=settings.Space==SceneParticleSpace.Local ? Vector3.Zero : position+worldEmitterOffset;
         Vector3 requestVelocity=velocity==Vector3.Zero
             ? Vector3.Zero
             : settings.Space==SceneParticleSpace.Local ? velocity : Vector3.Transform(velocity,state.Rotation);
-        if(emitter.Asset.Input==ParticleEmitterInput.Rate && velocity==Vector3.UnitZ && settings.Space==SceneParticleSpace.World)
-            requestPosition=state.Position;
         if(emitter.Asset.Input is ParticleEmitterInput.LineSegments or ParticleEmitterInput.LineEnds)
             shapeRotation=Quaternion.Identity;
         float lifetime=settings.UseLifetimeRange ? settings.LifetimeSeconds.Min : MathF.Max(dt,1e-4f);
-        float rotationRadians=rotation;
-        if(emitter.Asset.Input==ParticleEmitterInput.Rate)
-            rotationRadians+=SampleRange(settings.RotationRadians,emitter.Seed++);
-        float angular=SampleRange(settings.AngularSpeedRadians,emitter.Seed++);
+        uint indexOffset=emitter.ParticleIndex;
         if(!step.TryAddRequest(new SceneGpuParticleEmitRequest(requestPosition,size,requestVelocity,
             MathF.Max(lifetime,1e-4f),settings.StartColor,count,emitter.EmitterId,sizeY,emitter.Seed++,
-            rotationRadians,angular,shapeRotation)))
+            rotation,0,indexOffset,shapeRotation)))
             throw new InvalidOperationException("GPU particle emit-request step limit exceeded.");
+        emitter.ParticleIndex=uint.MaxValue-emitter.ParticleIndex<count ? uint.MaxValue : emitter.ParticleIndex+count;
     }
 
     private static float SampleRange(ParticleRange range,uint seed)
@@ -449,8 +545,9 @@ public sealed class ParticleSystemManager : IDisposable
 
     private static void ApplyParameter(ParticleSystemInstanceState state,ParticleParameterAsset parameter,float value)
     {
-        foreach(var emitter in state.Emitters)
+        for(int emitterIndex=0;emitterIndex<state.EmitterCount;emitterIndex++)
         {
+            var emitter=state.Emitters[emitterIndex];
             if(!string.Equals(emitter.Asset.Name,parameter.Emitter,StringComparison.OrdinalIgnoreCase)) continue;
             var s=emitter.Settings;
             switch(parameter.Target)
@@ -475,16 +572,26 @@ public sealed class ParticleSystemManager : IDisposable
 
     private static ParticleEmitterRuntime FindEmitter(ParticleSystemInstanceState state,string name)
     {
-        foreach(var emitter in state.Emitters)
+        for(int i=0;i<state.EmitterCount;i++)
+        {
+            var emitter=state.Emitters[i];
             if(string.Equals(emitter.Asset.Name,name,StringComparison.OrdinalIgnoreCase)) return emitter;
+        }
         throw new KeyNotFoundException("Unknown particle emitter: "+name);
+    }
+    private static int FindEmitterIndex(ParticleEmitterAsset[] emitters,string name)
+    {
+        for(int i=0;i<emitters.Length;i++)
+            if(string.Equals(emitters[i].Name,name,StringComparison.OrdinalIgnoreCase)) return i;
+        throw new KeyNotFoundException("Unknown child particle emitter: "+name);
     }
     private void Recycle(ParticleSystemInstanceState state,int index)
     {
-        foreach(var emitter in state.Emitters) emitterIds.Push(emitter.EmitterId);
-        active.RemoveAt(index); state.Emitters=[]; state.Parameters.Clear(); state.InUse=false;
-        state.Generation++; state.Playback=ParticleSystemPlaybackState.Stopped; state.ClearOnStop=false;
-        state.LineSegmentCount=state.ImpactCount=state.TrailHead=state.TrailCount=0; pooled.Push(state);
+        for(int i=0;i<state.EmitterCount;i++) emitterIds.Push(state.Emitters[i].EmitterId);
+        active.RemoveAt(index); state.EmitterCount=0; state.Parameters.Clear(); state.InUse=false;
+        state.Generation++; state.Playback=ParticleSystemPlaybackState.Stopped;
+        state.ClearOnStop=state.RestartAfterClear=state.RestartPaused=false;
+        state.LineSegmentCount=state.LineMarkerCount=state.ImpactCount=state.TrailHead=state.TrailCount=0; pooled.Push(state);
     }
     private ParticleSystemInstanceState Get(ParticleSystemInstanceState state,ulong generation)
     {
@@ -503,7 +610,28 @@ public sealed class ParticleSystemManager : IDisposable
     public void Dispose()
     {
         if(disposed) return;
-        foreach(var state in active) foreach(var emitter in state.Emitters) emitterIds.Push(emitter.EmitterId);
-        active.Clear(); pooled.Clear(); assets.Clear(); plan.GpuParticleSteps.Clear(); plan.GpuParticleDraws.Clear(); disposed=true;
+        // IDs can have left the active list while their GPU clear step is still queued.
+        // Clear every ID this manager has used before another manager reuses the range.
+        bool hasUsedEmitter=false;
+        for(int i=0;i<emitterIdsUsed.Length;i++) hasUsedEmitter|=emitterIdsUsed[i];
+        if(hasUsedEmitter)
+        {
+            if(!plan.GpuParticleSteps.TryEnqueue(0,out var clearStep))
+            {
+                plan.GpuParticleSteps.Clear();
+                if(!plan.GpuParticleSteps.TryEnqueue(0,out clearStep))
+                    throw new InvalidOperationException("GPU particle clear step could not be queued during dispose.");
+            }
+            for(uint emitterId=0;emitterId<MaxEmitters;emitterId++)
+            {
+                if(!emitterIdsUsed[emitterId]) continue;
+                var settings=emitterSettings[emitterId]
+                    ?? throw new InvalidOperationException("GPU particle emitter settings are missing during dispose.");
+                if(!clearStep.TryAddDefinition(new SceneGpuParticleEmitterDefinition(emitterId,
+                    ++revision,settings,Matrix4x4.Identity,false,true)))
+                    throw new InvalidOperationException("GPU particle clear step exceeded emitter capacity.");
+            }
+        }
+        active.Clear(); pooled.Clear(); assets.Clear(); plan.GpuParticleDraws.Clear(); disposed=true;
     }
 }

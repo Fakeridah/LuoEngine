@@ -4,7 +4,10 @@
   "sourceContract": "Contracts/BlackGlow.contract.json",
   "sourceParameters": [],
   "compatibilityNotes": [
-    "Rate, lifetime, and size curve are mapped; BlackGlow.shadergraph alpha-power shading is retained in the contract only."
+    "ShaderGraph texture alpha power is evaluated in the generic particle material stage.",
+    "BlackGlow leaves ShaderGraph Base Color unconnected at its serialized 0.5 default; particle Color and Alpha remain Unity's default white and one.",
+    "Unity transparent sorting criteria and per-output scope are preserved in the runtime asset and draw descriptor; depth ordering is not yet applied by the GPU renderer.",
+    "ShaderGraph alpha clip threshold 0.0199999996 is applied by the generic particle material."
   ],
   "emitters": [
     {
@@ -13,30 +16,30 @@
       "durationSeconds": 1,
       "loop": true,
       "ratePerSecond": 15.92,
-      "maxParticles": 2048,
+      "maxParticles": 64,
       "seed": 1,
       "lifetimeSeconds": {
         "min": 1.0,
         "max": 1.0
       },
       "speed": {
-        "min": 0,
-        "max": 1
+        "min": 0.0,
+        "max": 0.0
       },
       "initialVelocity": {
-        "x": 0,
-        "y": 0,
-        "z": 1
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
       },
       "startSize": {
         "x": 1.0,
         "y": 1.0
       },
       "startColor": {
-        "x": 0.0,
-        "y": 0.0,
-        "z": 0.0,
-        "w": 0.0
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0,
+        "w": 1.0
       },
       "sizeOverLife": [
         {
@@ -52,17 +55,17 @@
         {
           "time": 0.0,
           "color": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0,
-            "w": 0.0
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
           }
         }
       ],
       "alphaOverLife": [
         {
           "time": 0.0,
-          "alpha": 0.0
+          "alpha": 1.0
         }
       ],
       "shape": "Point",
@@ -71,9 +74,29 @@
         "y": 0,
         "z": 0
       },
-      "texture": "Content/Vfx/Textures/White.png",
-      "blend": "Additive",
-      "softParticleFadeDistance": 0.0
+      "texture": "Content/Vfx/Textures/DefaultDot.png",
+      "blend": "Alpha",
+      "sizeOverLifeComposition": "Multiply",
+      "sizeOverLifeSampleMode": "OverLife",
+      "useSpeedRange": false,
+      "softParticleFadeDistance": 0.0,
+      "litOutput": true,
+      "materialMode": "AlphaPower",
+      "alphaPower": 6.46,
+      "alphaScale": 1.0,
+      "outputColor": {
+        "x": 0.5,
+        "y": 0.5,
+        "z": 0.5
+      },
+      "sorting": {
+        "enabled": true,
+        "mode": "DistanceToCamera",
+        "reversed": false,
+        "ownOutput": true
+      },
+      "space": "Local",
+      "alphaClipThreshold": 0.019999999552965164
     }
   ],
   "parameters": [],

@@ -344,8 +344,10 @@
     }
   ],
   "compatibilityNotes": [
-    "Unity Fire and Color Over Life gradients are both retained in sourceParameters; the runtime maps the HDR Fire Gradient to the single GPU particle color LUT.",
-    "Unity Sparkle Texture GUID has no matching .meta under Assets; desktop uses the existing Sparkle.png fallback."
+    "Unity Fire and Color Over Life gradients are independently baked and multiplied in the GPU vertex shader.",
+    "The output scale curve keeps its serialized Add composition and BySpeed sampling, lowered into a size multiplier LUT.",
+    "Sparkle.tga resolves from the Unity VFXGraph PackageCache; Content/Vfx/Textures/Sparkle.png matches its decoded RGBA pixels.",
+    "The serialized Perlin 3D Curl noise, density-derived mass, absolute force mode, and exponential drag are evaluated by the generic GPU update shader."
   ],
   "emitters": [
     {
@@ -354,7 +356,7 @@
       "durationSeconds": 1.0,
       "loop": true,
       "ratePerSecond": 10.0,
-      "maxParticles": 4096,
+      "maxParticles": 320,
       "seed": 1,
       "lifetimeSeconds": {
         "min": 0.5,
@@ -381,12 +383,12 @@
       },
       "sizeOverLife": [
         {
-          "time": 0,
-          "value": 1
+          "time": 0.0,
+          "value": 1.4397322833538055
         },
         {
-          "time": 1,
-          "value": 1
+          "time": 1.0,
+          "value": 2.983198404312134
         }
       ],
       "colorOverLife": [
@@ -461,7 +463,7 @@
         "y": 0.04,
         "z": 0.04
       },
-      "texture": "Content/Vfx/Sparkle.png",
+      "texture": "Content/Vfx/Textures/Sparkle.png",
       "blend": "Additive",
       "durationRangeSeconds": {
         "min": 0.20000000298023224,
@@ -486,7 +488,79 @@
       },
       "velocityDivergenceRadians": 1.5,
       "drag": 0.1,
-      "turbulenceIntensity": 0.02
+      "turbulenceIntensity": 0.02,
+      "turbulenceOffset": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "turbulenceMode": "PerlinCurl",
+      "turbulenceFrequency": 5.0,
+      "turbulenceOctaves": 1,
+      "turbulencePersistence": 0.5,
+      "turbulenceLacunarity": 2.0,
+      "massDensityKgPerCubicMeter": 1000.0,
+      "sizeOverLifeComposition": "Multiply",
+      "sizeOverLifeSampleMode": "BySpeed",
+      "curveSpeedRange": {
+        "min": 0.0,
+        "max": 1.0
+      },
+      "colorMultiplyOverLife": [
+        {
+          "time": 0.1726405769586563,
+          "color": {
+            "x": 21.11212730407715,
+            "y": 21.11212730407715,
+            "z": 21.11212730407715,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 0.4092012047767639,
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 1.0,
+          "color": {
+            "x": 1.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+          }
+        }
+      ],
+      "alphaMultiplyOverLife": [
+        {
+          "time": 0.0,
+          "alpha": 0.0
+        },
+        {
+          "time": 0.09117265790700912,
+          "alpha": 1.0
+        },
+        {
+          "time": 0.7764706015586853,
+          "alpha": 0.9577465057373047
+        },
+        {
+          "time": 1.0,
+          "alpha": 0.0
+        }
+      ],
+      "alignment": "Velocity",
+      "sorting": {
+        "enabled": false,
+        "mode": "DistanceToCamera",
+        "reversed": false,
+        "ownOutput": false
+      },
+      "space": "World"
     }
   ],
   "parameters": [],

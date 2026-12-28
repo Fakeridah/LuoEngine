@@ -4,7 +4,7 @@
 > 状态：`[ ]` 待做；`[~] 名字@HH:MM` 进行中；`[x] <commit> [待用户试玩]` 完成；`[!] 原因` 阻塞。
 > 任务细节、写文件、审查清单见 `MASTER_PLAN.md` §6/§7 同名 ID；每轮只读本 lane 段落 + 任务 `读:` 列出的文件。用户新需求写在 `MASTER_PLAN.md` §9「需求池」，开工先扫。
 
-令牌: 空闲（占用格式：`<lane> -> <文件> @<HH:MM>`；可锁文件清单以 `MASTER_PLAN.md` §3 第 3 条为准）
+令牌: procmesh -> portal subsystem full parity @22:45
 
 ---
 
@@ -20,6 +20,7 @@
 - [x] T-M11 PortalPlacement 玩家放门（动态 PortalNetwork 对）
 - [x] T-M12 MagnetGun / LaserWeapon 最小切换（1/2/3、滚轮；磁/镭射 stub）
 - [x] b2482a4 T-M13 Unity portal parity tranche 1: recursive RT size + dynamic and kinematic object angular velocity
+- [~] procmesh@22:45 T-M14 Unity portal subsystem full parity; keep active until checklist items 1–10 align
 - [ ] T-M6 P2 构造：extrude/lathe/array
 - [ ] T-M7 P3 SDF 节点 + Surface Nets
 - [ ] T-M8 程序化材质预设 lit.checker/noise/brick
@@ -33,7 +34,7 @@
 - [x] 0639656 T-P1 S2 通用模拟模块：形状/曲线/渐变(HDR)/重力/阻力/噪声/力场/旋转/子发射器
 - [x] 0639656 T-P2 S3 特效资产格式 + EffectManager：JSON 定义 + 生命周期/播放控制/池化/事件解耦，迁移并删除 WeaponParticleSystems 硬编码
 - [x] 0639656 T-P3 S4 渲染增强：软粒子/Trail-Ribbon/Mesh 输出/Billboard 朝向模式
-- [x] 0639656 T-P4 S5 Unity .vfx 契约提取与 13 效果逐项复刻：提取器 + 资产 + 对照表
+- [~] particles@2026-12-28 T-P4 S5 Unity .vfx 契约提取与 13 效果逐项复刻：提取器 + 资产 + 对照表（契约参数已提取；13 项观感仍未验收，继续实现差异）
 
 ## webcore（默认 Codex 窗口 B 或 Grok 窗口 B；开场 lane=webcore）
 

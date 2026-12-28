@@ -15,6 +15,7 @@ public sealed record SceneOverlay(SceneObject Object, CameraState Camera, bool U
 public readonly record struct ScenePostProcess(float Exposure = 0, float BloomIntensity = 0,
     float BloomThreshold = 1, float Vignette = 0, bool ToneMapping = false)
 {
+    public float BloomScatter { get; init; }=0.68f;
     public bool FastApproximateAntialiasing { get; init; }
     // Explicit mode takes precedence over the legacy FXAA flag.
     public SceneAntialiasingMode? Antialiasing { get; init; }
@@ -26,7 +27,8 @@ public enum SceneAntialiasingMode { Off=0, Fxaa=1, Smaa=2, Taa=3 }
 // Borders use left, top, right, bottom order. Source values are UV fractions, destination values are design or target pixels.
 public readonly record struct SceneSpriteSlice(Vector4 SourceBorder, Vector4 DestinationBorder);
 public sealed record SceneScreenSprite(Vector4 Rect,Vector4 Color,string? Texture=null,Vector4? Uv=null,
-    Vector2? DesignSize=null,Vector4? CornerOpacity=null,bool FadeOutsideDesign=false,Vector4? ClipRect=null,SceneSpriteSlice? Slice=null,bool Mipmapped=false);
+    Vector2? DesignSize=null,Vector4? CornerOpacity=null,bool FadeOutsideDesign=false,Vector4? ClipRect=null,
+    SceneSpriteSlice? Slice=null,bool Mipmapped=false,float RotationDegrees=0);
 public enum SceneScreenTextAlign { Near=0, Center=1, Far=2 }
 public enum SceneScreenTextLayout { Default=0, Typographic=1, Midline=2 }
 public sealed record SceneScreenText(string Text,Vector4 Rect,Vector4 Color,float FontSize,string? FontFile=null,

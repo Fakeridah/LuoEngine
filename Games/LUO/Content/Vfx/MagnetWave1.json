@@ -29,7 +29,7 @@
     }
   ],
   "compatibilityNotes": [
-    "The original shockwave.tif is converted to Content/Vfx/Textures/shockwave.png; output shading still needs in-game visual comparison."
+    "Output size and color keep their serialized additive over-life compositions; the original shockwave.tif is converted to Content/Vfx/Textures/shockwave.png."
   ],
   "emitters": [
     {
@@ -38,7 +38,7 @@
       "durationSeconds": 1,
       "loop": true,
       "ratePerSecond": 10.0,
-      "maxParticles": 1024,
+      "maxParticles": 128,
       "seed": 1,
       "lifetimeSeconds": {
         "min": 0.5,
@@ -181,7 +181,25 @@
       },
       "texture": "Content/Vfx/Textures/shockwave.png",
       "blend": "Additive",
-      "softParticleFadeDistance": 1.0
+      "sizeOverLifeComposition": "Add",
+      "sizeOverLifeSampleMode": "OverLife",
+      "colorOverLifeComposition": "Add",
+      "alphaOverLifeComposition": "Add",
+      "colorOverLifeSampleMode": "OverLife",
+      "force": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "softParticleFadeDistance": 1.0,
+      "alignment": "LookAtEmitterOrigin",
+      "sorting": {
+        "enabled": false,
+        "mode": "DistanceToCamera",
+        "reversed": false,
+        "ownOutput": false
+      },
+      "space": "Local"
     }
   ],
   "parameters": [

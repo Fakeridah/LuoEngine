@@ -4,11 +4,18 @@ namespace Luo.Engine;
 
 public readonly record struct SceneGpuParticleEmitRequest(Vector3 Position,float Size,Vector3 Velocity,
     float Lifetime,Vector4 Color,uint Count,uint EmitterId,float SizeY,uint Seed,float RotationRadians,
-    float AngularSpeedRadians,Quaternion ShapeRotation);
+    float AngularSpeedRadians,uint IndexOffset,Quaternion ShapeRotation);
 public readonly record struct SceneGpuParticleEmitterDefinition(uint EmitterId,ulong Revision,
-    SceneParticleEmitterSettings Settings,Matrix4x4 EmitterTransform,bool SimulationPaused);
+    SceneParticleEmitterSettings Settings,Matrix4x4 EmitterTransform,bool SimulationPaused,bool ClearParticles=false);
 public readonly record struct SceneGpuParticleDraw(uint EmitterId,string? Texture,SceneParticleBlend Blend,
-    Vector3 SortPosition,SceneParticleOutput Output=SceneParticleOutput.Billboard);
+    Vector3 SortPosition,SceneParticleOutput Output=SceneParticleOutput.Billboard,
+    SceneParticleMeshPrimitive MeshPrimitive=SceneParticleMeshPrimitive.Cube,string? NoiseTexture=null,
+    string? NormalTexture=null,Vector3 LineTargetOffset=default,float AlphaClipThreshold=0,
+    float AlphaAnimationTimeSeconds=0,float AlphaAnimationDurationSeconds=0,float AlphaAnimationPeriodSeconds=0,
+    uint AlphaAnimationFlags=0,float[]? AlphaAnimationLut=null,Vector3? OutputColor=null,bool LitOutput=false,
+    SceneParticlePlanarPrimitive PlanarPrimitive=SceneParticlePlanarPrimitive.Quad,float PlanarCropFactor=0.293f,
+    float NormalBendingFactor=0,bool ReceiveShadows=false,float SizeScale=1,bool SubpixelAA=false,
+    bool LineScaleWithParticleSize=false,bool LineCentered=false,SceneParticleSorting Sorting=default);
 
 public sealed class SceneGpuParticleStep
 {

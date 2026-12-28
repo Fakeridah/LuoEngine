@@ -162,9 +162,11 @@
     }
   ],
   "compatibilityNotes": [
-    "The serialized graph has VFXQuadOutput, not VFXStaticMeshOutput; HeadGradient HDR values are mapped without clamping.",
-    "The second 200/sec spawner, linked trail feedback, and TrailGradient are retained in the contract but not driven as a full Unity graph.",
-    "The Unity texture GUID is unresolved in Assets/**/*.meta; desktop uses the built-in white texture fallback."
+    "Head maps the serialized ten-point sequential circle and the uniformly sampled velocity vector range, 2–6 second lifetime, HDR gradient, and randomized signed 0.25 rad/s Y-axis position rotation.",
+    "Unity QuadStripOutput is represented by bounded GPU TrailSegment children emitted by the serialized OverDistance GPUEventRate at 200 per unit distance (clampToOne=true); each child inherits event position, size, and color curves.",
+    "The trail output's enabled soft-particle depth fade uses its serialized distance or Unity's 1.0 default.",
+    "The built-in DefaultDot texture is used for both outputs; the second Unity texture GUID is unresolved in the local Assets tree and uses DefaultDot as its fallback.",
+    "Unity transparent sorting criteria and per-output scope are preserved in the runtime asset and draw descriptor; depth ordering is not yet applied by the GPU renderer."
   ],
   "emitters": [
     {
@@ -172,25 +174,25 @@
       "input": "Rate",
       "durationSeconds": 1,
       "loop": true,
-      "ratePerSecond": 10,
-      "maxParticles": 2048,
+      "ratePerSecond": 10.0,
+      "maxParticles": 64,
       "seed": 1,
       "lifetimeSeconds": {
-        "min": 0.7,
-        "max": 0.7
+        "min": 2.0,
+        "max": 6.0
       },
       "speed": {
         "min": 0,
-        "max": 1
+        "max": 0
       },
       "initialVelocity": {
-        "x": 0.0,
-        "y": 1.0,
-        "z": 0.0
+        "x": 0,
+        "y": 0,
+        "z": 0
       },
       "startSize": {
-        "x": 1.0,
-        "y": 1.0
+        "x": 2.0,
+        "y": 2.0
       },
       "startColor": {
         "x": 1.0,
@@ -200,12 +202,12 @@
       },
       "sizeOverLife": [
         {
-          "time": 0,
-          "value": 1
+          "time": 0.0,
+          "value": 0.08673095703125
         },
         {
-          "time": 1,
-          "value": 1
+          "time": 1.0,
+          "value": 0.489593505859375
         }
       ],
       "colorOverLife": [
@@ -219,7 +221,7 @@
           }
         },
         {
-          "time": 0.2235294133424759,
+          "time": 0.18260471522808075,
           "color": {
             "x": 0.10901953279972076,
             "y": 15.297372817993164,
@@ -230,9 +232,9 @@
         {
           "time": 1.0,
           "color": {
-            "x": 0.003922775387763977,
-            "y": 0.9998636245727539,
-            "z": 1.8488235473632812,
+            "x": 0.0,
+            "y": 0.4662039577960968,
+            "z": 1.0,
             "w": 1.0
           }
         }
@@ -251,15 +253,173 @@
           "alpha": 0.0
         }
       ],
-      "shape": "Box",
+      "shape": "SequentialCircle",
       "shapeExtents": {
-        "x": 0.333,
-        "y": 0.9,
-        "z": 0.333
+        "x": 3.43,
+        "y": 0,
+        "z": 0
       },
-      "texture": "Content/Vfx/Textures/White.png",
-      "blend": "Additive",
-      "softParticleFadeDistance": 1.0
+      "texture": "Content/Vfx/Textures/DefaultDot.png",
+      "blend": "Alpha",
+      "sizeOverLifeComposition": "Multiply",
+      "sizeOverLifeSampleMode": "OverLife",
+      "startDelaySeconds": 0.0,
+      "shapeGridCounts": {
+        "x": 10,
+        "y": 1,
+        "z": 1
+      },
+      "sequentialCircleNormal": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 1.0
+      },
+      "sequentialCircleUp": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "initialVelocityRange": {
+        "min": {
+          "x": -0.3330000042915344,
+          "y": 0.20000000298023224,
+          "z": -0.3330000042915344
+        },
+        "max": {
+          "x": 0.3330000042915344,
+          "y": 2.0,
+          "z": 0.3330000042915344
+        }
+      },
+      "useInitialVelocityRange": true,
+      "useSpeedRange": false,
+      "orbitCenter": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "orbitAxis": {
+        "x": 0.0,
+        "y": 1.0,
+        "z": 0.0
+      },
+      "orbitAngularSpeedRadians": 0.25,
+      "orbitRandomness": {
+        "min": 0.8,
+        "max": 1.2
+      },
+      "orbitRandomDirection": true,
+      "softParticleFadeDistance": 1.0,
+      "subEmitter": "TrailBody",
+      "subEmitterCount": 1,
+      "subEmitterTrigger": "OverDistance",
+      "subEmitterClampToOne": true,
+      "subEmitterRatePerUnit": 200.0,
+      "initialVelocityRangeUniform": true,
+      "sorting": {
+        "enabled": true,
+        "mode": "DistanceToCamera",
+        "reversed": false,
+        "ownOutput": false
+      },
+      "space": "Local"
+    },
+    {
+      "name": "TrailBody",
+      "input": "Rate",
+      "durationSeconds": 1,
+      "loop": true,
+      "ratePerSecond": 0,
+      "maxParticles": 60000,
+      "seed": 1,
+      "lifetimeSeconds": {
+        "min": 0.7,
+        "max": 0.7
+      },
+      "speed": {
+        "min": 0,
+        "max": 1
+      },
+      "initialVelocity": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "startSize": {
+        "x": 1,
+        "y": 1
+      },
+      "startColor": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0,
+        "w": 1.0
+      },
+      "sizeOverLife": [
+        {
+          "time": 0.0,
+          "value": 1.0
+        },
+        {
+          "time": 1.0,
+          "value": 0.0
+        }
+      ],
+      "colorOverLife": [
+        {
+          "time": 0.0,
+          "color": {
+            "x": 0.0,
+            "y": 1.3104336261749268,
+            "z": 14.925329208374023,
+            "w": 1.0
+          }
+        },
+        {
+          "time": 1.0,
+          "color": {
+            "x": 0.0,
+            "y": 1.3104336261749268,
+            "z": 14.925329208374023,
+            "w": 1.0
+          }
+        }
+      ],
+      "alphaOverLife": [
+        {
+          "time": 0.0,
+          "alpha": 1.0
+        },
+        {
+          "time": 0.42352941632270813,
+          "alpha": 0.9577465057373047
+        },
+        {
+          "time": 1.0,
+          "alpha": 0.29411765933036804
+        }
+      ],
+      "shape": "Point",
+      "shapeExtents": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "texture": "Content/Vfx/Textures/DefaultDot.png",
+      "blend": "Opaque",
+      "alignment": "CameraPosition",
+      "softParticleFadeDistance": 1.0,
+      "sizeOverLifeComposition": "Multiply",
+      "sizeOverLifeSampleMode": "OverLife",
+      "useSpeedRange": false,
+      "output": "TrailSegment",
+      "sorting": {
+        "enabled": false,
+        "mode": "DistanceToCamera",
+        "reversed": false,
+        "ownOutput": false
+      },
+      "space": "Local"
     }
   ],
   "parameters": [],

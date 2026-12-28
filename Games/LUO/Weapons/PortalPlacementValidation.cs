@@ -15,6 +15,12 @@ internal static class PortalPlacementValidation
     private const float SourcePlayerDuckHalfHeightHu = 27f;
     private const float SourceShallowSurfaceDot = 0.707f;
 
+    // PortalFrame uses outward +Z, while Unity Portal.transform.forward points
+    // into the host. The frame's local +X therefore points opposite Unity's
+    // transform.right; preserve Unity's direction order in placement searches.
+    private static Vector3 UnityPortalRight(PortalFrame frame) =>
+        -Vector3.Transform(Vector3.UnitX, frame.Rotation);
+
     public static bool TryAdjustAndValidate(IHullQuery world, ref PortalFrame frame, uint hostEntity, uint mask,
         Vector3 shotPosition, out string? error)
     {
@@ -71,13 +77,13 @@ internal static class PortalPlacementValidation
         Vector3 center = frame.Position - normal * (recess * 0.5f);
         // Unity Portal.cs:1383 uses Physics.AllLayers (uint.MaxValue) so non-portalable walls behind the host still block.
         return world.OverlapBox(center, extents, frame.Rotation, uint.MaxValue)
-            .All(h => h.Entity == hostEntity || h.Penetration <= 0.0015f);
+            .All(h => h.Entity == hostEntity);
     }
 
     // Unity Portal.cs:1443-1493 TrySlideOutOfOverlap — 4 cardinal directions, 8 steps, stepSize = Max(halfX, halfY) / 8.
     private static bool TrySlideOutOfOverlap(IHullQuery world, ref PortalFrame frame, uint hostEntity, uint mask)
     {
-        Vector3 right = Vector3.Transform(Vector3.UnitX, frame.Rotation);
+        Vector3 right = UnityPortalRight(frame);
         Vector3 up = Vector3.Transform(Vector3.UnitY, frame.Rotation);
         Vector3 originalPosition = frame.Position;
         ReadOnlySpan<Vector3> directions = [up, -up, right, -right];
@@ -132,7 +138,7 @@ internal static class PortalPlacementValidation
 
     private static bool TrySlideOnSurface(IHullQuery world, ref PortalFrame frame, uint hostEntity, uint mask)
     {
-        Vector3 right = Vector3.Transform(Vector3.UnitX, frame.Rotation);
+        Vector3 right = UnityPortalRight(frame);
         Vector3 up = Vector3.Transform(Vector3.UnitY, frame.Rotation);
         Vector3 original = frame.Position;
         float best = float.PositiveInfinity;
@@ -161,7 +167,7 @@ internal static class PortalPlacementValidation
 
     private static void FixIntersects(IHullQuery world, ref PortalFrame frame, uint mask)
     {
-        Vector3 right = Vector3.Transform(Vector3.UnitX, frame.Rotation);
+        Vector3 right = UnityPortalRight(frame);
         Vector3 up = Vector3.Transform(Vector3.UnitY, frame.Rotation);
         Vector3 normal = frame.Normal;
         ReadOnlySpan<Vector3> dirs = [right, -right, up, -up];
@@ -208,7 +214,7 @@ internal static class PortalPlacementValidation
         var normal = frame.Normal;
         var center = frame.Position + normal * (halfDepth * 2f);
         if (!world.OverlapBox(center, half, frame.Rotation, mask)
-                .All(h => h.Entity == hostEntity || h.Penetration <= 0.0015f))
+                .All(h => h.Entity == hostEntity))
             return false;
 
         Vector3 right = Vector3.Transform(Vector3.UnitX, frame.Rotation);

@@ -48,6 +48,14 @@
 - **高频坑（grep 抽查）**：①绘制/命中/图标同角 ②`Uv` 整图叠 AABB ③alpha×资源真实尺寸 ④HU ⑤`SignedAngle-step/2` ⑥`lockShoot` 等同名**极性** ⑦点击当帧重算命中（非仅 hover）⑧指针 design 变换。
 - **角度自检表**：每段 i 列「命中中心 / 弧起止 / 图标」三列，单位一致。
 
+## 自研宿主层输入对齐（Win32，Unity 权威）
+- `Apps/Player/Win32Host.cs` / `RawInputMouseCapture.cs` / `PlayerWindow.cs` 替代 Unity 窗口层；**窗口类样式、系统消息、按键名、输入边沿必须与 Unity 运行时的游戏可见语义逐项对齐**，禁止凭常量直觉自造。
+- `CS_*` 必须写命名常量并核值：`CS_HREDRAW=0x0001`、`CS_VREDRAW=0x0002`、`CS_DBLCLKS=0x0008`。**禁止 `CS_DBLCLKS`**（指针锁定时连点被合并成 `WM_LBUTTONDBLCLK` 吞掉，曾导致传送门连点卡顿），并须兜底 `*BUTTONDBLCLK` 按按下处理。
+- 宿主产出与游戏层消费的 `InputState.Pressed` 键名必须一一对应（历史坑：宿主 `WheelUp` vs 游戏层 `MouseWheelUp` 不一致）；改任一侧须全局 grep 校验。
+- **滚轮 = 跳跃**（Unity `SurfCharacter.IsWheelUp` / `playerInput.actions["Jump"]`），只由 `SourcePlayer` / `PlayerHud` 消费；**禁止**绑定切武器或任何武器切换（历史错误：`WeaponLoadout` 用滚轮 `CycleNext`）。武器切换仅走 Tab 环菜单与数字键。
+- `WM_SYSKEY*` 中 `VK_F4`/`VK_MENU` 交 `DefWindowProcW`（保留 Alt+F4）；失焦/切菜单清空未消费 `pressed` 与 `mouseLook`，避免旧输入在回焦时触发。
+- 宿主层修复必须重发 NativeAOT `LuoPlayer.exe` 并跑 `--render-check`；连点/失焦/滚轮/系统键等手感问题以 Unity 源码为准，不得仅凭日志推断语义。
+
 ## 省 token
 
 - 汇报 ≤8 行：改动 / 文件 / 契约表结论 / 预览同步路径 / **待试玩（可选）** / 下一条。

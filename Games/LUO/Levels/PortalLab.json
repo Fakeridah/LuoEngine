@@ -175,7 +175,9 @@
         "targetId": "12",
         "surfaceId": "2",
         "halfWidth": "0.6096",
-        "halfHeight": "1.0668"
+        "halfHeight": "1.0668",
+        "portalColour": "0,0,0,0",
+        "_OutlineColour": "0,0,0,1"
       }
     },
     {
@@ -198,7 +200,9 @@
         "targetId": "11",
         "surfaceId": "3",
         "halfWidth": "0.6096",
-        "halfHeight": "1.0668"
+        "halfHeight": "1.0668",
+        "portalColour": "0,0,0,0",
+        "_Color": "1,1,1,1"
       }
     },
     {
@@ -822,6 +826,7 @@
       "id": 210,
       "name": "Magnet crate",
       "role": "magnet",
+      "layer": 7,
       "position": { "x": 4.2, "y": 0.35, "z": -0.4 },
       "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 },
       "scale": { "x": 0.45, "y": 0.45, "z": 0.45 },
@@ -834,6 +839,7 @@
       "collider": {
         "kind": "Box",
         "motion": "Dynamic",
+        "layer": 7,
         "halfExtents": { "x": 0.5, "y": 0.5, "z": 0.5 },
         "mass": 12
       }

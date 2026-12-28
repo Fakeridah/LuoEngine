@@ -3,7 +3,7 @@ cbuffer Post : register(b0)
 {
     float2 Texel; float Exposure; float BloomIntensity;
     float BloomThreshold; float Vignette; int ToneMapping; int Dithering;
-    int FxaaEnabled; uint2 NoiseOffset; int PostPad;
+    int FxaaEnabled; uint2 NoiseOffset; float BloomScatter;
 };
 Texture2D Scene : register(t0);
 Texture2D Bloom : register(t1);
@@ -118,7 +118,7 @@ float4 PSUrpUpsample(Fullscreen input) : SV_Target
 {
     float3 high = Scene.Sample(LinearClamp,input.uv).rgb;
     float3 low = Bloom.Sample(LinearClamp,input.uv).rgb;
-    return float4(lerp(high,low,.68), 1); // URP default scatter 0.7
+    return float4(lerp(high,low,saturate(BloomScatter)), 1);
 }
 
 // FXAA quality filtering, based on Timothy Lottes' FXAA 3.11 algorithm.

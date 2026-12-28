@@ -18,7 +18,11 @@
     }
   ],
   "compatibilityNotes": [
-    "This content asset is a procedural particle approximation; VFX graph blocks, flipbook/3D textures, and ShaderGraph material behavior remain in the serialized contract."
+    "The serialized TransformPosition rotation and scale are retained as a generic local emitter transform.",
+    "Unity initialization lifetime, size range, uniform position offset, random initial frame, and fixed-rate flipbook are mapped from serialized blocks.",
+    "The Unity planar primitive, crop factor, and normal-bending factor are represented by reusable GPU output settings.",
+    "The 8x8 smoke flipbook and paired normal texture are sampled by the generic GPU material stage.",
+    "Unity transparent sorting criteria and per-output scope are preserved in the runtime asset and draw descriptor; depth ordering is not yet applied by the GPU renderer."
   ],
   "emitters": [
     {
@@ -27,29 +31,29 @@
       "durationSeconds": 1,
       "loop": true,
       "ratePerSecond": 0,
-      "maxParticles": 1024,
+      "maxParticles": 64,
       "seed": 1,
       "lifetimeSeconds": {
-        "min": 4,
-        "max": 12
-      },
-      "speed": {
-        "min": 0,
+        "min": 1,
         "max": 1
       },
+      "speed": {
+        "min": 0.0,
+        "max": 0.0
+      },
       "initialVelocity": {
-        "x": 0,
-        "y": 0,
-        "z": 1
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
       },
       "startSize": {
         "x": 0.1,
         "y": 0.1
       },
       "startColor": {
-        "x": 1.0,
-        "y": 1.0,
-        "z": 1.0,
+        "x": 0.33018869161605835,
+        "y": 0.33018869161605835,
+        "z": 0.33018869161605835,
         "w": 1.0
       },
       "sizeOverLife": [
@@ -66,9 +70,9 @@
         {
           "time": 0.0,
           "color": {
-            "x": 1.0,
-            "y": 1.0,
-            "z": 1.0,
+            "x": 0.33018869161605835,
+            "y": 0.33018869161605835,
+            "z": 0.33018869161605835,
             "w": 1.0
           }
         }
@@ -79,20 +83,77 @@
           "alpha": 1.0
         }
       ],
-      "shape": "Sphere",
+      "shape": "Torus",
       "shapeExtents": {
         "x": 12,
         "y": 3,
-        "z": 12
+        "z": 6.283185307179586
       },
       "texture": "Content/Vfx/Textures/WispySmoke03b_8x8.png",
-      "blend": "Additive",
+      "blend": "Alpha",
+      "startSizeRange": {
+        "min": 4.0,
+        "max": 12.0
+      },
+      "flipbookInitialFrameRange": {
+        "min": 1.0,
+        "max": 50.0
+      },
+      "useSpeedRange": false,
+      "flipbookMode": "FixedRate",
+      "flipbookFrameRate": 1.0,
+      "emitterOffset": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "emitterRotationDegrees": {
+        "x": -69.5999984741211,
+        "y": 158.8000030517578,
+        "z": -34.0
+      },
+      "emitterScale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "litOutput": true,
+      "receiveShadows": true,
+      "planarPrimitive": "Octagon",
+      "planarCropFactor": 0.293,
+      "normalBendingFactor": 1.0,
       "bursts": [
         {
-          "timeSeconds": 0,
+          "timeSeconds": 0.0,
           "count": 128
         }
-      ]
+      ],
+      "atlasColumns": 8,
+      "atlasRows": 8,
+      "flipbookBlendFrames": true,
+      "normalTexture": "Content/Vfx/Textures/WispySmoke03b_8x8_N.png",
+      "rotationRadians": {
+        "min": 0.0,
+        "max": 6.283185307179586
+      },
+      "initialPositionOffsetMin": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": -1.0
+      },
+      "initialPositionOffsetMax": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 1.0
+      },
+      "initialPositionOffsetUniform": true,
+      "sorting": {
+        "enabled": true,
+        "mode": "DistanceToCamera",
+        "reversed": false,
+        "ownOutput": false
+      },
+      "space": "Local"
     }
   ],
   "parameters": [],
