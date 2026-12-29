@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 
 namespace Luo.Engine;
 
@@ -14,6 +15,7 @@ public enum SceneParticleSortMode { DistanceToCamera=0, YoungestInFront=1, Camer
 public readonly record struct SceneParticleSorting(bool Enabled=false,
     SceneParticleSortMode Mode=SceneParticleSortMode.DistanceToCamera,bool Reversed=false,bool OwnOutput=false)
 {
+    [JsonIgnore]
     public uint NativeFlags => (Enabled ? 1u : 0u) | ((uint)Mode << 1) |
         (Reversed ? 1u << 3 : 0u) | (OwnOutput ? 1u << 4 : 0u);
 }

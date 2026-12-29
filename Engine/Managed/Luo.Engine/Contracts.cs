@@ -25,6 +25,10 @@ public sealed class LevelData
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
+    // Unity RecursivePortalCamera component default, overridable by scene serialization.
+    public int PortalRecursionDepth { get; set; } = 2;
+    // Unity PortalPlacement.raycastMask from Player.prefab; scenes may override it.
+    public uint PortalRaycastMask { get; set; } = 401u;
     public Vector3 SpawnPosition { get; set; }
     public Quaternion SpawnRotation { get; set; } = Quaternion.Identity;
     public Vector3 Ambient { get; set; } = new(.22f);

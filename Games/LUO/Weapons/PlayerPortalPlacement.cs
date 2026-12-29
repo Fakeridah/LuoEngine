@@ -10,11 +10,8 @@ public sealed class PlayerPortalPlacement
 {
     public const uint BluePortalId = 90_001;
     public const uint OrangePortalId = 90_002;
-    // Player.prefab:12893 overrides RecursivePortalPair.raycastMask from 4523 to 401.
-    // RecursivePortalPair:617,749 keeps Portal.placementMask=256 (layer 8).
-    public const uint RaycastMask = 401u;
+    // Unity Portal.placementMask=256 (layer 8); raycastMask is per scene LevelData.
     public const uint PlacementMask = 1u << 8; // 256
-    public const uint QueryMask = RaycastMask | PlacementMask;
 
     // Player.prefab overrides RecursivePortalPair portal colours: slot 0 is
     // white and slot 1 is black (Unity Portal.GetColour / Crosshair.Start).

@@ -752,20 +752,34 @@ void CS_Update(uint3 id : SV_DispatchThreadID)
     if(def.subEmitterTrigger==5 && def.subEmitterId!=0xffffffffu && def.subEmitterTime>0)
     {
         float rateCount=(bits>>16)*(1.0/65536.0);
-        float total=rateCount+length(p.velocity)*DeltaTime*def.subEmitterTime;
+        float3 distanceDelta=nextPosition-oldPosition;
+        float distanceStep=length(distanceDelta);
+        float total=rateCount+distanceStep*def.subEmitterTime;
         float whole=min(floor(max(total,0)),1024.0);
         uint eventCount=(uint)whole;
-        if((def.flags&EmitterSubEmitterClampToOne)!=0) eventCount=min(eventCount,1u);
+        bool clampToOne=(def.flags&EmitterSubEmitterClampToOne)!=0;
+        if(clampToOne) eventCount=min(eventCount,1u);
         uint rateCountFixed=min((uint)(frac(max(total,0))*65536.0),65535u);
         bits=(bits&ParticleSizeYMask)|(rateCountFixed<<16);
+        bool trailSegment=EmitterDefinitions[def.subEmitterId].reserved2.x==3;
+        float3 distanceDirection=distanceStep>1e-8 ? distanceDelta/distanceStep : 0;
         [loop] for(uint eventIndex=0;eventIndex<eventCount;++eventIndex)
         {
-            float eventSize=ParticleSizeAt(def,p.size,life,p.velocity,p.seed);
-            float eventSizeY=ParticleSizeAt(def,sizeY,life,p.velocity,p.seed);
-            float4 eventColor=ParticleColorAt(def,baseColor,life,p.velocity,p.seed);
+            float eventsToCross=clampToOne ? whole : eventIndex+1;
+            float distanceToEvent=max(0,eventsToCross-rateCount)/def.subEmitterTime;
+            float eventT=distanceStep>1e-8 ? saturate(distanceToEvent/distanceStep) : 1;
+            float eventLife=saturate(lerp(oldLife,life,eventT));
+            float eventSize=ParticleSizeAt(def,p.size,eventLife,p.velocity,p.seed);
+            float eventSizeY=ParticleSizeAt(def,sizeY,eventLife,p.velocity,p.seed);
+            float4 eventColor=ParticleColorAt(def,baseColor,eventLife,p.velocity,p.seed);
             uint eventSeed=Hash(p.seed^asuint(p.age)^(eventIndex*0x9e3779b9u));
-            SpawnChildren(def.subEmitterId,def.subEmitterCount,nextPosition,p.velocity,
-                eventSize,eventSizeY,eventColor,eventSeed,0,Capacity,false);
+            float segmentEvents=clampToOne ? whole : 1;
+            float3 segmentDelta=distanceDirection*(segmentEvents/def.subEmitterTime);
+            float3 eventPosition=oldPosition+distanceDirection*distanceToEvent;
+            // TrailSegment uses this vector for both facing and quad length.
+            if(trailSegment) eventPosition-=segmentDelta*.5;
+            SpawnChildren(def.subEmitterId,def.subEmitterCount,eventPosition,p.velocity,
+                eventSize,eventSizeY,eventColor,eventSeed,segmentDelta,Capacity,false);
         }
     }
     p.position=nextPosition; p.flags=bits;
@@ -861,10 +875,11 @@ void CS_CullParticles(uint3 id : SV_DispatchThreadID)
     if(visibleIndex<Capacity) ActiveOut[visibleIndex]=slot;
 }
 
-float ParticleSortKey(uint activeIndex,uint sortFlags,uint visibleCount)
+float ParticleSortKey(uint activeIndex,uint sortFlags)
 {
-    if(activeIndex>=visibleCount) return asfloat(0x7f7fffffu);
-    GpuParticle p=CullPool[ActiveOut[activeIndex]];
+    uint slot=ActiveOut[activeIndex];
+    if(slot==0xffffffffu) return asfloat(0x7f7fffffu);
+    GpuParticle p=CullPool[slot];
     uint mode=(sortFlags>>1)&3u;
     float key;
     if(mode==1u) key=p.age;
@@ -876,7 +891,14 @@ float ParticleSortKey(uint activeIndex,uint sortFlags,uint visibleCount)
             key=clip.z/max(abs(clip.w),1e-6);
         } else key=dot(worldPosition-CameraPosition,worldPosition-CameraPosition);
     }
+    if(!isfinite(key)) key=asfloat(0x7f7ffffeu);
     return (sortFlags&8u)!=0u ? key : -key;
+}
+
+[numthreads(64,1,1)]
+void CS_FillParticleSortSentinels(uint3 id : SV_DispatchThreadID)
+{
+    if(id.x>=Counts[3] && id.x<Capacity) ActiveOut[id.x]=0xffffffffu;
 }
 
 [numthreads(64,1,1)]
@@ -886,9 +908,8 @@ void CS_SortVisibleParticles(uint3 id : SV_DispatchThreadID)
     if(left>=Capacity) return;
     uint right=left^NextCountIndex;
     if(right>=Capacity || left>=right) return;
-    uint visibleCount=Counts[3];
-    float leftKey=ParticleSortKey(left,SimPad1,visibleCount);
-    float rightKey=ParticleSortKey(right,SimPad1,visibleCount);
+    float leftKey=ParticleSortKey(left,SimPad1);
+    float rightKey=ParticleSortKey(right,SimPad1);
     bool ascending=(left&SimPad0)==0u;
     if((ascending && leftKey>rightKey) || (!ascending && leftKey<rightKey)) {
         uint leftSlot=ActiveOut[left],rightSlot=ActiveOut[right];

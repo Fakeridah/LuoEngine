@@ -18,6 +18,7 @@ public sealed class GameSession : IDisposable
     private IAudioSystem? audio;
     private IGameModule? module;
     private float? fixedInterval;
+    private double scaledTimeSeconds;
     private uint[]? appliedLayerMasks;
     private GameContext? context;
     private string? pendingLevel;
@@ -166,7 +167,11 @@ public sealed class GameSession : IDisposable
     }
     public void Update(float dt)
     {
+        if (!Context.Paused && !ExitRequested && float.IsFinite(dt) && dt > 0)
+            scaledTimeSeconds += dt;
+        Context.Rendering.TimeSeconds = (float)scaledTimeSeconds;
         module!.Update(Context, dt);
+        Context.Rendering.TimeSeconds = (float)scaledTimeSeconds;
         var camera = Context.Camera;
         audio!.SetListener(camera.Position, Vector3.Transform(Vector3.UnitX, camera.Rotation));
         audio.Update();

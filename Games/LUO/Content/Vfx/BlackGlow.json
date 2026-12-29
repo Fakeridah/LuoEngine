@@ -5,9 +5,8 @@
   "sourceParameters": [],
   "compatibilityNotes": [
     "ShaderGraph texture alpha power is evaluated in the generic particle material stage.",
-    "BlackGlow leaves ShaderGraph Base Color unconnected at its serialized 0.5 default; particle Color and Alpha remain Unity's default white and one.",
-    "Unity sorting is applied per visible GPU particle for DistanceToCamera, YoungestInFront and CameraDepth modes, including reversed order and own-output isolation. Custom sort attributes are not serialized by these assets; Unity visual comparison remains pending.",
-    "ShaderGraph alpha clip threshold 0.0199999996 is applied by the generic particle material."
+    "BlackGlow leaves ShaderGraph Base Color unconnected; its Base Color slot serializes m_Value and m_DefaultValue as black. The 0.02 alpha-clip slot is inactive because both the ShaderGraph target and VFX output disable alpha clipping. Its VFX output also disables soft particles. Particle Color and Alpha remain Unity's default white and one.",
+    "Unity sorting is applied per visible GPU particle for DistanceToCamera, YoungestInFront and CameraDepth modes, including reversed order and own-output isolation. Custom sort attributes are not serialized by these assets; Unity visual comparison remains pending."
   ],
   "emitters": [
     {
@@ -86,9 +85,9 @@
       "alphaPower": 6.46,
       "alphaScale": 1.0,
       "outputColor": {
-        "x": 0.5,
-        "y": 0.5,
-        "z": 0.5
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
       },
       "sorting": {
         "enabled": true,
@@ -96,8 +95,7 @@
         "reversed": false,
         "ownOutput": true
       },
-      "space": "Local",
-      "alphaClipThreshold": 0.019999999552965164
+      "space": "Local"
     }
   ],
   "parameters": [],

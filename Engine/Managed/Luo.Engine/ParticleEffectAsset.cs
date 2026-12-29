@@ -111,7 +111,8 @@ public sealed record ParticleEffectAsset
                emitter.AdditionalOutputs.Any(o=>o is null || string.IsNullOrWhiteSpace(o.Name) ||
                    (o.Blend.HasValue && !Enum.IsDefined(o.Blend.Value)) ||
                    (o.Output.HasValue && !Enum.IsDefined(o.Output.Value)) ||
-                   (o.Sorting.HasValue && !Enum.IsDefined(o.Sorting.Value.Mode)) ||
+                   (o.Sorting.HasValue && (!Enum.IsDefined(o.Sorting.Value.Mode) ||
+                    (o.Sorting.Value.Enabled && o.Sorting.Value.Mode==SceneParticleSortMode.Custom))) ||
                    (o.MeshPrimitive.HasValue && !Enum.IsDefined(o.MeshPrimitive.Value)) ||
                    (o.PlanarPrimitive.HasValue && !Enum.IsDefined(o.PlanarPrimitive.Value)) ||
                    (o.PlanarCropFactor.HasValue && (!float.IsFinite(o.PlanarCropFactor.Value) ||
@@ -129,6 +130,7 @@ public sealed record ParticleEffectAsset
                     (!float.IsFinite(o.AlphaClipThreshold.Value) || o.AlphaClipThreshold.Value<0 || o.AlphaClipThreshold.Value>1)) ||
                    !ParticleOutputAlphaCurve.Valid(o.AlphaAnimationOverEffectTime,o.AlphaAnimationPeriodSeconds)) ||
                !Enum.IsDefined(emitter.Sorting.Mode) ||
+               (emitter.Sorting.Enabled && emitter.Sorting.Mode==SceneParticleSortMode.Custom) ||
                !ParticleOutputAlphaCurve.Valid(emitter.AlphaAnimationOverEffectTime,emitter.AlphaAnimationPeriodSeconds) ||
                emitter.SizeOverLife is null || emitter.ColorOverLife is null ||
                emitter.AlphaOverLife is null || emitter.ColorMultiplyOverLife is null ||

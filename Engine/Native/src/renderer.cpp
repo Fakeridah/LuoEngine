@@ -343,7 +343,8 @@ struct Renderer {
     ComPtr<ID3D11ComputeShader> occlusionCs;
     ComPtr<ID3D11ComputeShader> particleEmitCs, particleResetCs, particleDispatchArgsCs, particleBuildFreeArgsCs;
     ComPtr<ID3D11ComputeShader> particleUpdateCs, particleDrawArgsCs, particleCommitFreeCs;
-    ComPtr<ID3D11ComputeShader> particleCullCs, particleSortCs, particleResetViewCountCs, particleViewDrawArgsCs;
+    ComPtr<ID3D11ComputeShader> particleCullCs, particleSortCs, particleSortSentinelsCs;
+    ComPtr<ID3D11ComputeShader> particleResetViewCountCs, particleViewDrawArgsCs;
     ComPtr<ID3D11VertexShader> gpuParticleVs;
     ComPtr<ID3D11PixelShader> gpuParticlePs,gpuParticleReactivePs;
     ComPtr<ID3D11PixelShader> smaaGammaPs, smaaEdgesPs, smaaWeightsPs, smaaBlendPs, ditherOnlyPs;
@@ -550,6 +551,7 @@ struct Renderer {
         particleDrawArgsCs=ComputeShader(file,"CS_BuildDrawArgs");
         particleCullCs=ComputeShader(file,"CS_CullParticles");
         particleSortCs=ComputeShader(file,"CS_SortVisibleParticles");
+        particleSortSentinelsCs=ComputeShader(file,"CS_FillParticleSortSentinels");
         particleResetViewCountCs=ComputeShader(file,"CS_ResetViewCount");
         particleViewDrawArgsCs=ComputeShader(file,"CS_BuildViewDrawArgs");
         gpuParticleVs=VertexShader(file,"VSGpuParticle"); gpuParticlePs=PixelShader(file,"PSGpuParticle");
@@ -741,6 +743,17 @@ struct Renderer {
             uint32_t sortCapacity=1;
             while(sortCapacity<maximumVisible && sortCapacity<LUO_MAX_GPU_PARTICLES) sortCapacity<<=1;
             if(sortCapacity>1) {
+                const UINT groups=(sortCapacity+63u)/64u;
+                sim.capacity=sortCapacity; sim.simPad[0]=sortCapacity;
+                sim.simPad[1]=filters[0].sortFlags;
+                context->UpdateSubresource(gpuParticleSimBuffer.Get(),0,nullptr,&sim,0,0);
+                ID3D11UnorderedAccessView* sentinelUavs[4]={gpuParticleCountsUav.Get(),nullptr,nullptr,
+                    gpuParticleActiveUav[1-gpuParticleCurrent].Get()};
+                context->CSSetUnorderedAccessViews(0,4,sentinelUavs,nullptr);
+                context->CSSetConstantBuffers(0,1,&simCb);
+                context->CSSetShader(particleSortSentinelsCs.Get(),nullptr,0);
+                context->Dispatch(groups,1,1); ClearParticleComputeBindings();
+
                 ID3D11UnorderedAccessView* sortUavs[4]={gpuParticleCountsUav.Get(),nullptr,nullptr,
                     gpuParticleActiveUav[1-gpuParticleCurrent].Get()};
                 ID3D11ShaderResourceView* sortSrvs[6]={nullptr,nullptr,gpuParticlePoolSrv.Get(),nullptr,nullptr,
@@ -749,8 +762,6 @@ struct Renderer {
                 context->CSSetShaderResources(0,6,sortSrvs);
                 context->CSSetConstantBuffers(7,1,&cameraCb);
                 context->CSSetShader(particleSortCs.Get(),nullptr,0);
-                const UINT groups=(sortCapacity+63u)/64u;
-                sim.capacity=sortCapacity;
                 for(uint32_t width=2;width<=sortCapacity;width<<=1) {
                     for(uint32_t stride=width>>1;stride>0;stride>>=1) {
                         sim.nextCountIndex=stride; sim.simPad[0]=width; sim.simPad[1]=filters[0].sortFlags;
@@ -1970,6 +1981,29 @@ struct Renderer {
         XMMATRIX vp = Matrix(frame.viewProjection);
         XMMATRIX invVp = XMMatrixInverse(&vpDet, vp);
         if (std::abs(XMVectorGetX(vpDet)) < 1e-12f) return false;
+        // Unity BuildRegularPortalNearPlaneCap first clips the four aperture
+        // corners against the camera near plane. If every corner is farther
+        // than that plane, it does not draw a cap at all. Without this gate,
+        // the fullscreen shader below turns every distant portal into a
+        // rectangular overlay over nearer opaque walls.
+        XMVECTOR nearH = XMVector4Transform(XMVectorSet(0.f, 0.f, 0.f, 1.f), invVp);
+        float nearW = XMVectorGetW(nearH);
+        if (std::abs(nearW) < 1e-6f) return false;
+        XMVECTOR nearWorld = XMVectorScale(nearH, 1.f / nearW);
+        XMVECTOR cameraForward = XMVector3Normalize(nearWorld - camWorld);
+        float nearPlaneDepth = XMVectorGetX(XMVector3Length(nearWorld - camWorld)) + 0.005715f;
+        float maxNearPlaneDistance = -FLT_MAX;
+        for (float rightSign : { -1.f, 1.f }) {
+            for (float upSign : { -1.f, 1.f }) {
+                XMVECTOR corner = XMVectorAdd(center,
+                    XMVectorAdd(XMVectorScale(rightVec, rightSign * halfW),
+                        XMVectorScale(upVec, upSign * halfH)));
+                corner = XMVectorAdd(corner, XMVectorScale(normalVec, offset));
+                float cornerDepth = XMVectorGetX(XMVector3Dot(cameraForward, corner - camWorld));
+                maxNearPlaneDistance = std::max(maxNearPlaneDistance, nearPlaneDepth - cornerDepth);
+            }
+        }
+        if (maxNearPlaneDistance < 0.f) return false;
         out.invViewProjection = StoreMatrix(invVp);
         out.viewProjection = StoreMatrix(vp);
         XMFLOAT3 c{}, n{}, r{}, u{};
@@ -3129,7 +3163,8 @@ struct Renderer {
                        std::begin(head.alphaAnimationLut))) break;
                 batch[count++]=candidate; ++next;
             }
-            CullGpuParticles(occlusionHistories.at(frame.target).hiz,batch.data(),count);
+            if ((frame.flags & LUO_FRAME_DISABLE_OCCLUSION_CULLING) == 0)
+                CullGpuParticles(occlusionHistories.at(frame.target).hiz,batch.data(),count);
             ID3D11ShaderResourceView* sceneColor=nullptr;
             if(!reactive) {
                 bool samplesScene=false;
@@ -3454,6 +3489,7 @@ int32_t LUO_CALL LuoRendererDrawGpuParticles(void* renderer,const LuoGpuParticle
            !Finite(draw->alphaClipThreshold) || draw->alphaClipThreshold<0 || draw->alphaClipThreshold>1 ||
            draw->alphaAnimationCurveCount>64 || draw->alphaAnimationFlags>3 ||
            (draw->sortFlags&~31u)!=0 ||
+           ((draw->sortFlags&1u)!=0 && ((draw->sortFlags>>1)&3u)==3u) ||
            !Finite(draw->alphaAnimationTime) || !Finite(draw->alphaAnimationDuration) || draw->alphaAnimationDuration<0 ||
            !Finite(draw->alphaAnimationPeriod) || draw->alphaAnimationPeriod<0 ||
            !Finite(draw->outputColor) || draw->litOutput>1 || draw->receiveShadows>1 ||

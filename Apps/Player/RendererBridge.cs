@@ -205,9 +205,11 @@ internal sealed class RendererBridge : IDisposable
         }
     }
     private static RenderOptions Options(SceneRenderFeatures features,IReadOnlyList<SceneGpuParticleDraw> gpuParticleDraws,
-        bool matchMainViewportAspect=false, float? orthographicSize=null) => new()
+        bool matchMainViewportAspect=false, float? orthographicSize=null, float timeSeconds=0) => new()
     {
         MatchMainViewportAspect=matchMainViewportAspect,
+        DisableOcclusionCulling=features.DisableOcclusionCulling,
+        TimeSeconds=timeSeconds,
         OrthographicSize=orthographicSize,
         AmbientProbe=features.AmbientProbe,
         CameraBackground=features.CameraBackground is { } b
@@ -278,13 +280,16 @@ internal sealed class RendererBridge : IDisposable
             Post(view.PostProcess);
             var sourceLevel = view.Level ?? context.Level;
             renderer.RenderView(Filter(sourceLevel, view.Features, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), view.Camera, root,
-                target.Id, view.ClipPlane, Options(view.Features,plan.GpuParticleDraws,view.MatchMainViewportAspect,view.Camera.OrthographicSize), sourceLevel);
+                target.Id, view.ClipPlane, Options(view.Features,plan.GpuParticleDraws,view.MatchMainViewportAspect,
+                    view.Camera.OrthographicSize,plan.TimeSeconds), sourceLevel);
         }
         Post(plan.PostProcess);
         if (temporalCamera != null && (!ReferenceEquals(temporalCamera, context.Camera) ||
             temporalHistoryRevision != context.Camera.TemporalHistoryRevision))
             renderer.ResetTemporalHistory(0);
-        renderer.RenderView(Filter(context.Level, plan.Main, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), context.Camera, root, 0, plan.MainClipPlane, Options(plan.Main,plan.GpuParticleDraws,orthographicSize:context.Camera.OrthographicSize), context.Level);
+        renderer.RenderView(Filter(context.Level, plan.Main, plan.ImageBasedLighting is { PreserveSceneAmbient: false }), context.Camera,
+            root, 0, plan.MainClipPlane, Options(plan.Main,plan.GpuParticleDraws,
+                orthographicSize:context.Camera.OrthographicSize,timeSeconds:plan.TimeSeconds), context.Level);
         temporalCamera = context.Camera;
         temporalHistoryRevision = context.Camera.TemporalHistoryRevision;
         context.FrameCaptures.Process(renderer.ReadMainFrame,context.Log);

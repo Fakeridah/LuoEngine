@@ -41,9 +41,9 @@ internal struct MaterialData
 internal struct FrameData
 {
     public Matrix4x4 ViewProjection;
-    public Vector3 CameraPosition; public float Padding0;
+    public Vector3 CameraPosition; public uint Flags;
     public Vector3 LightDirection; public float LightIntensity;
-    public Vector3 LightColor; public float Padding1;
+    public Vector3 LightColor; public float TimeSeconds;
     public Vector3 Ambient; public float Padding2;
     public Vector4 ClearColor;
     public uint Target;

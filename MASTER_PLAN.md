@@ -174,7 +174,7 @@ Luo.Engine (net8.0, 契约: SceneObject/ProcMeshSpec/ColliderSpec/SceneRenderPla
 - 任务完成定义：代码已改 + 审查清单逐条过 + 无未说明的 `TODO`/`!` 阻塞 + TASKS 更新 + 单独 commit。**不建证据目录、不写 D28 九字段。**
 - **V0 例外**：`W0` 环境探测任务允许执行只读命令（`dotnet --list-sdks`、`dotnet workload list`、`node -v`、`emcc -v` 等），不安装、不写代码。
 - 已知约束（不要试图跑）：本机没有 Unity 编辑器；旧 `Build.ps1`/`Publish.ps1`/`Tests/` 已删除。
-- **桌面预览打包（仅用户点名 V2 时做；精简包约 23 MB / 108 文件）**，按顺序执行：
+- **桌面预览打包（仅用户点名 V2 时做；精简包约 23 MB / 108 文件）**，按顺序执行（**最小包白名单与验收以 §14.4 / `Tools/VerifyGates.ps1` 为准，本节步骤与之冲突时以 §14.4 为准**）：
   1. **托管播放器**：`dotnet publish Apps\Player\LuoPlayer.csproj -c Release -r win-x64 --self-contained false -p:DebugType=none -o <新目录>`（framework-dependent，需本机 .NET 8 Desktop Runtime x64）。
   2. **游戏程序集**：`dotnet build Games\LUO\LUO.Game.csproj -c Release`，复制 `Games\LUO\bin\Release\net8.0\LUO.Game.dll` 与 `LUO.Game.deps.json` 到输出目录。
   3. **原生库 `LuoNative.dll`**（源码在 `Engine/Native`、`Engine/ThirdParty/SMAA`、`ThirdParty/JoltPhysics-5.7.0`；仅在原生有改动时需要重建）：`"D:\WeGameApps\VisualStudio\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -S . -B Out/native -G "Visual Studio 17 2022" -A x64`，再 `cmake --build Out/native --config Release --target LuoNative`，取 `Out/native/Release/LuoNative.dll`（`Out/native` 是未入库缓存，可删）。
@@ -377,3 +377,54 @@ Games/LUO/Tools/ExtractVfxContracts.py       P4 .vfx 契约提取器
 读 D:\Unity\LuoEngine\AGENTS.md、MASTER_PLAN.md §0/§9、Workstreams\PARTICLE_SYSTEM_PLAN.md
 和 MASTER_PLAN.md §13。我是 particles 窗口，按 Workstreams\TASKS.md §particles 第一条 [ ] 做一条后停下。
 ```
+
+---
+
+## 14. 验收闸门与产物硬约束（2026-12-28 用户要求落地）
+
+> 起因：反复出现「自报完成但一问仍有一堆未对齐」、预览包未按最小集、C 盘产生 389 个抓图、`.bak` 与 stash 长期挂账。以下为**机器可判定的完成条件**，覆盖 §5 的旧口径；违反即判本轮未完成，不靠模型自觉。
+
+### 14.1 唯一完成定义（清单驱动）
+
+- 对齐/移植类任务的唯一进度表是 `Workstreams/PORTAL_PARITY_AUDIT.md` §1–§7 表格；每行首格为 `[ ] 项目名`（关闭后改 `[x]`）。
+- 关闭一条 = 首格 `[x]` **且**同一行写明证据：`commit:行号` + 可复现命令 + 运行/抓图路径 + 像素或数值对照。只有静态核对、只有 `--render-check` 通过、或判定仍含「待验证 / 不同 / 差异 / 缺口」的一律不得打 `[x]`。
+- 旧表里仅写「对齐」但无 `[x]` 与证据的行按**未关闭**处理；改不动的条目写「阻塞 + 原因 + 需要什么」，保持 `[ ]`，不许静默跳过或用「大体对齐」冒充完成。
+- 表格仍有 `[ ]` 时，任何汇报/目标状态**禁止**出现「完成 / 已对齐 / 全部通过」；目标只有在全表 `[x]` 或用户明确书面缩减范围后才可标 `complete`。
+- 验收者分离：执行者只交「关闭行名 + 证据 + 命令退出码」，由独立只读核查判定；不代执行者宣布完成。
+
+### 14.2 投递粒度
+
+- 禁止「继续对齐 / 把差异补齐」这类开放指令。每次只指定表中 2–3 条（写行名），关闭并过闸门后再发下一批。
+- 可一键粘贴的封闭批次模板：
+
+```text
+本轮只关闭 Workstreams/PORTAL_PARITY_AUDIT.md §1-§7 中「<行名1>」「<行名2>」两条：
+改代码 → 编译 → 运行证据 → 在这两行首格标 [x] 并补证据（commit:行号 + 命令 + 抓图路径 + 像素/数值对照）。
+其余行一律不动；跑 powershell -File Tools/VerifyGates.ps1 -All，汇报退出码与未关闭行数。
+未过闸门不许写「完成 / 已对齐」。TEMP/TMP 设 D:\Unity\LuoEngine\Out\tmp，抓图落
+D:\Unity\LuoEngine\Out\captures，禁止 C 盘产物、.bak、stash 挂账与临时文档。
+```
+
+### 14.3 C 盘禁写与抓图落点
+
+- 启动 Codex / LuoPlayer 的父进程先设：`TEMP=D:\Unity\LuoEngine\Out\tmp`、`TMP=D:\Unity\LuoEngine\Out\tmp`（子进程继承）。
+- 所有 capture、诊断图、临时脚本、发布 staging 一律落 `D:\Unity\LuoEngine\Out\captures\` / `Out\tmp\`；`Apps/Player/RenderCheck.cs` 的默认抓图根须指向 D 盘，不得写 `%TEMP%`（C 盘）。
+- 边界：Codex 自身 `C:\Users\Administrator\.codex\*` 状态库属程序固有行为，本规则约束的是**项目产物**。
+- 存量 C 盘产物只生成清单报告，未经用户逐项确认不移动、不删除。
+
+### 14.4 最小安装包白名单（对齐 §5 精简包）
+
+预览根（如 `D:\Unity\LuoEngine\LuoEngine-LUO-Preview-20261224-win-x64\`）只允许：
+
+- 根文件：`LuoPlayer.exe`、`LuoNative.dll`、`LUO.Game.dll`、`LUO.Game.deps.json`、`README.txt`、`package-manifest.json`；
+- 目录：`Shaders\*.hlsl`、`Games\LUO\**`（仅 `Content/`、`Levels/`、`Audio/`、`*.luoproject`；禁 `bin/`、`obj/`、`Diagnostics/`、`Test1.luoproject`）、`ThirdPartyNotices\*.txt`。
+
+禁止出现：`Logs/`、根目录重复 `.hlsl`、`.bak`/`.tmp`/`.pdb`/`.log`/`.cache`、publish 的 .NET 运行时 dll、任何临时脚本。同步后跑 `powershell -File Tools/VerifyGates.ps1 -All`，**退出码 0 才算同步成功**（§5 目标约 23 MB / 108 文件，显著超出即判失败）。
+
+### 14.5 闸门脚本
+
+`Tools/VerifyGates.ps1` 三项检查，任一失败整体退出 1：
+
+1. `-Audit`：统计 §1–§7 表中 `[x]` / `[ ]` 数量，未关闭 > 0 即失败（禁止自报完成）。
+2. `-Package <预览根>`：按 14.4 白名单逐文件校验并列出违规项。
+3. `-Temp`：检查 `TEMP`/`TMP` 是否指向 D 盘，并只读统计 C 盘历史 `%TEMP%` 中 `luo_*` 文件数（只报告，不删除）。

@@ -266,15 +266,11 @@ internal static class RenderCheck
         var player = (LUO.Game.Movement.SourcePlayer)(typeof(LUO.Game.LuoGameModule)
             .GetField("player", PrivateInstance)?.GetValue(module)
             ?? throw new InvalidOperationException("RenderCheck cannot find the active player."));
-        // Snapshot read from the open Unity Play Mode hierarchy. RidahFPS is
-        // a child of Player, so its Inspector position is local; add the
-        // Player parent position to reproduce the actual world camera pose.
-        Vector3 playerRoot = new(-4.23061f, 0f, 0.48611f);
-        Vector3 ridahLocal = new(-27.5327f, 0.5015188f, 16.27015f);
-        Vector3 feet = playerRoot + ridahLocal;
-        Quaternion yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -94.9f * (MathF.PI / 180f));
-        Quaternion pitch = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -22.65f * (MathF.PI / 180f));
-        Quaternion view = Quaternion.Normalize(yaw * pitch);
+        // Match the user's horizontal, front-on overlap reference: both portal
+        // centers share one wall height, with the camera centered and level.
+        // Camera eye height in this level is 1.21828m above the reset feet.
+        Vector3 feet = new(-33.359f, 2.20449f, 16.02578f);
+        Quaternion view = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -90f * (MathF.PI / 180f));
         player.Reset(feet, view);
     }
 
@@ -287,7 +283,7 @@ internal static class RenderCheck
             ?? throw new InvalidOperationException("Portal overlap capture requires Unity's Cube (8) wall in luo.first-level.");
         var placement = GetPortalPlacement(game);
         Vector3 unityWhitePortalCenter = new(-34.859f, 3.422768f, 15.62578f);
-        Vector3 unityBlackPortalCenter = new(-34.859f, 2.650661f,
+        Vector3 unityBlackPortalCenter = new(-34.859f, 3.422768f,
             partialOverlap && !fringeOnlyOverlap ? 16.42578f : 16.79041f);
         Vector3 unityPortalCenter = partialOverlap
             ? slot == 0 ? unityWhitePortalCenter : unityBlackPortalCenter

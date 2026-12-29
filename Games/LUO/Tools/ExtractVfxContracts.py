@@ -1008,6 +1008,17 @@ def shadergraph_alpha_clip_threshold(contract: dict[str, Any], unity_root: Path 
         if isinstance(value, dict):
             objects.append(value)
     graph = objects[0] if objects else {}
+    target = next((value for value in objects
+                   if str(value.get("m_Type", "")).endswith("UniversalTarget")), None)
+    if target is None or not bool(target.get("m_AlphaClip", False)):
+        return None
+    output_clip_flags = [
+        str(node.get("serializedFields", {}).get("useAlphaClipping")).strip().casefold() in {"1", "true"}
+        for node in contract.get("nodes", [])
+        if "useAlphaClipping" in node.get("serializedFields", {})
+    ]
+    if output_clip_flags and not all(output_clip_flags):
+        return None
     objects_by_id = {str(value.get("m_ObjectId")): value for value in objects if value.get("m_ObjectId")}
     connected_slots = {(edge.get("m_InputSlot", {}).get("m_Node", {}).get("m_Id"),
                         str(edge.get("m_InputSlot", {}).get("m_SlotId")))
@@ -1221,8 +1232,10 @@ def runtime_asset(contract: dict[str, Any], contract_lookup: dict[str, dict[str,
             emitter["alphaScale"] = 1.0
             notes.append("ShaderGraph texture alpha power is evaluated in the generic particle material stage.")
         if name == "BlackGlow":
-            emitter["outputColor"] = {"x": 0.5, "y": 0.5, "z": 0.5}
-            notes.append("BlackGlow leaves ShaderGraph Base Color unconnected at its serialized 0.5 default; particle Color and Alpha remain Unity's default white and one.")
+            # The Base Color slot's m_Value and m_DefaultValue are black;
+            # its auxiliary m_DefaultColor field is not the block default.
+            emitter["outputColor"] = {"x": 0.0, "y": 0.0, "z": 0.0}
+            notes.append("BlackGlow leaves ShaderGraph Base Color unconnected; its Base Color slot serializes m_Value and m_DefaultValue as black. The 0.02 alpha-clip slot is inactive because both the ShaderGraph target and VFX output disable alpha clipping. Its VFX output also disables soft particles. Particle Color and Alpha remain Unity's default white and one.")
         else:
             notes.append("The Unity VFX Graph default particle texture is DefaultDot.tga; its package pixels are copied to Content/Vfx/Textures/DefaultDot.png and sampled by the generic additive quad. Unity image comparison remains pending.")
     elif profile in {"MagnetWave", "MagnetWave-1"}:
@@ -1400,7 +1413,7 @@ def runtime_asset(contract: dict[str, Any], contract_lookup: dict[str, dict[str,
         notes += ["Head maps the serialized ten-point sequential circle and the uniformly sampled velocity vector range, 2–6 second lifetime, HDR gradient, and randomized signed 0.25 rad/s Y-axis position rotation.",
                   f"Unity QuadStripOutput is represented by bounded GPU TrailSegment children emitted by the serialized {event_rate_trigger} GPUEventRate at {event_rate:g} per {'unit distance' if event_rate_trigger == 'OverDistance' else 'second'} (clampToOne={str(event_rate_clamp).lower()}); each child inherits event position, size, and color curves.",
                   "The trail output's enabled soft-particle depth fade uses its serialized distance or Unity's 1.0 default.",
-                  "The built-in DefaultDot texture is intentionally used for both outputs; the optional second Unity texture is absent from the source project and is not required by this runtime asset."]
+                  "The second output temporarily reuses the built-in DefaultDot texture; its original Unity texture GUID is absent from available source assets, so that output's visual parity remains unresolved."]
     else:
         color_gradient = params.get("New Gradient") or params.get("GridColor")
         if profile == "BiggerCloud":

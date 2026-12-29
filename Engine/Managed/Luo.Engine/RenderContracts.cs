@@ -50,6 +50,8 @@ public sealed record SceneVideoTexture(string Name,string Path,bool Loop=true,do
 public readonly record struct SceneDebugLine(Vector3 A, Vector3 B);
 public sealed class SceneRenderFeatures
 {
+    // Unity RecursivePortalCamera.useOcclusionCulling=false.
+    public bool DisableOcclusionCulling { get; set; }
     public Vector3[]? AmbientProbe { get; set; }
     public SceneCameraBackground? CameraBackground { get; set; }
     public Dictionary<uint,SceneSurfaceEffect> SurfaceEffects { get; } = new();
@@ -66,6 +68,7 @@ public sealed class SceneRenderFeatures
     {
         HiddenObjects.Clear(); UnlitObjects.Clear(); NonShadowCasters.Clear(); Decals.Clear(); Overlays.Clear(); ParticleBatches.Clear();
         DebugLines.Clear();
+        DisableOcclusionCulling = false;
         AmbientProbe=null; CameraBackground=null; SurfaceEffects.Clear(); ScreenSprites.Clear(); ScreenTexts.Clear();
     }
 }
@@ -93,6 +96,8 @@ public sealed class SceneRenderPlan
     public List<SceneVideoTexture> Videos { get; } = new();
     public double VideoTimeSeconds { get; set; }
     public List<SceneRenderView> Views { get; } = new();
+    // Scaled game time, matching Unity shader _Time.y.
+    public float TimeSeconds { get; set; }
     public SceneRenderFeatures Main { get; } = new();
     public SceneGpuParticleStepQueue GpuParticleSteps { get; } = new();
     public List<SceneGpuParticleDraw> GpuParticleDraws { get; } = new();
@@ -115,7 +120,7 @@ public sealed class SceneRenderPlan
     public ScenePostProcess? PostProcess { get; set; }
     public void Clear()
     {
-        Targets.Clear(); Videos.Clear(); VideoTimeSeconds=0; Views.Clear(); Main.Clear(); MainClipPlane = default;
+        Targets.Clear(); Videos.Clear(); VideoTimeSeconds=0; Views.Clear(); TimeSeconds=0; Main.Clear(); MainClipPlane = default;
         GpuParticleSteps.Clear(); GpuParticleDraws.Clear(); PostProcess = null; Samples = 1; ShadowResolution = 2048;
         RenderScalePercent = 100; Upscaling = SceneUpscalingMode.Linear; AnisotropicFiltering = true;
         TextureAnisotropy.Clear(); TextureFilters.Clear(); AmbientOcclusion = null; LocalLights.Clear(); Skybox = null; ImageBasedLighting = null;

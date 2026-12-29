@@ -8,7 +8,16 @@ namespace LUO.Game.Weapons;
 /// <summary>Unity <c>LaserWeapon</c> — recursive beam (portal/reflector/receiver) with LineRenderer + sparks VFX.</summary>
 public sealed class LaserWeapon : WeaponController
 {
-    private const uint RayMask = uint.MaxValue & ~(1u << 2);
+    // Player/RidahFPS.prefab places Arma magnetica under CameraHolder at
+    // (.22, -.12, .67), scale .1. Arma magnetica Variant nests LaserGun at
+    // (1.3292146, -.5948449, -.13202727) with the serialized local rotation.
+    private static readonly Vector3 MuzzlePositionFromCamera = new(
+        0.22f + 0.1f * 1.3292146f,
+        -0.12f + 0.1f * -0.5948449f,
+        0.67f + 0.1f * -0.13202727f);
+    private static readonly Quaternion MuzzleRotationFromCamera =
+        new(0f, -0.05425309f, 0f, 0.9985273f);
+
     private readonly List<LaserBeamSegment> segments = [];
     private readonly List<(Vector3 Point, Vector3 Normal)> impacts = [];
     private readonly List<Vector3> crossoverMarkers = [];
@@ -41,7 +50,7 @@ public sealed class LaserWeapon : WeaponController
             return;
         }
 
-        Vector3 origin = player.EyePosition;
+        Vector3 origin = MuzzlePosition(player);
         var passages = GetPassages?.Invoke() ?? Array.Empty<PortalPassage>();
         var unpairedPortals = GetUnpairedPortals?.Invoke() ?? Array.Empty<PortalSide>();
         Vector3 forward = AimDirection(player, context.Physics, context.Level.Objects,
@@ -69,16 +78,27 @@ public sealed class LaserWeapon : WeaponController
     private Vector3 AimDirection(SourcePlayer player, IPhysicsWorld physics, IReadOnlyList<SceneObject> objects,
         IReadOnlyList<PortalPassage> passages, IReadOnlyList<PortalSide> unpairedPortals)
     {
-        Vector3 forward = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, player.ViewRotation));
+        Quaternion cameraRotation = player.CameraRotation;
+        Vector3 forward = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, cameraRotation));
         Vector3 origin = player.EyePosition;
+        Vector3 muzzle = MuzzlePosition(player);
+        Vector3 target = origin + forward * 100f;
         if (player.SolidWorld is { } aimWorld &&
             LaserBeamTrace.RaycastClosest(aimWorld, physics, origin,
                 forward * LaserBeamTrace.SceneRayDistance(aimWorld, objects, passages, unpairedPortals, origin),
-                RayMask) is { } hit)
+                LaserBeamTrace.UnityRayMask) is { } hit)
         {
-            var aim = hit.Point - origin;
-            if (aim.LengthSquared() > 1e-8f && Vector3.Dot(aim, forward) > 0) return Vector3.Normalize(aim);
+            target = hit.Point;
         }
-        return forward;
+
+        Vector3 aim = target - muzzle;
+        if (aim.LengthSquared() > 1e-8f && Vector3.Dot(aim, forward) > 0)
+            return Vector3.Normalize(aim);
+
+        return Vector3.Normalize(Vector3.Transform(
+            Vector3.Transform(Vector3.UnitZ, MuzzleRotationFromCamera), cameraRotation));
     }
+
+    private static Vector3 MuzzlePosition(SourcePlayer player) =>
+        player.EyePosition + Vector3.Transform(MuzzlePositionFromCamera, player.CameraRotation);
 }

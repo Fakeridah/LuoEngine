@@ -188,7 +188,7 @@ public sealed partial class LuoGameModule : IGameModule
         if (context.Level.Id == FirstLevel)
             player.SetViewRotation(player.CameraSettings.InitialViewRotation);
         weaponLoadout = WeaponLoadout.CreateForLevel(context.Level.Id, context.Rendering, () => SyncGunPortalsAfterPlace(context),
-            () => weaponPortals?.Passages ?? Array.Empty<PortalPassage>(), msg => Notify(context, msg));
+            () => weaponPortals?.Passages ?? Array.Empty<PortalPassage>(), msg => Notify(context, msg), context.Log);
         if (weaponLoadout != null)
         {
             RefreshDynamicPortals(context);
@@ -246,7 +246,8 @@ public sealed partial class LuoGameModule : IGameModule
         UpdateCamera(context);
         if (playerFeatures.RecordOnStart) StartManualRecording(context, notify: false);
         if (portalViews == null && player.Portals.Any)
-            portalViews = new PortalViews(context, player.Portals);
+            portalViews = new PortalViews(context, player.Portals,
+                depth: context.Level.PortalRecursionDepth);
         UpdateHud(context);
         if (saveRecovery.Warnings.Count > 0) Notify(context, "存档需要检查，详情见日志。");
         Emit("level-start", context.Level.Id);
@@ -334,7 +335,8 @@ public sealed partial class LuoGameModule : IGameModule
 
         if (portalViews == null)
         {
-            portalViews = new PortalViews(context, net, unpairedSides: unpaired,
+            portalViews = new PortalViews(context, net, depth: context.Level.PortalRecursionDepth,
+                unpairedSides: unpaired,
                 lastPlacedPortalIndex: weaponLoadout!.PortalPlacement.LastPlacedPortalIndex,
                 vfxScales: BuildVfxScales());
             return;
@@ -343,7 +345,8 @@ public sealed partial class LuoGameModule : IGameModule
         if (topologyChanged)
         {
             portalViews.Dispose();
-            portalViews = new PortalViews(context, net, unpairedSides: unpaired,
+            portalViews = new PortalViews(context, net, depth: context.Level.PortalRecursionDepth,
+                unpairedSides: unpaired,
                 lastPlacedPortalIndex: weaponLoadout!.PortalPlacement.LastPlacedPortalIndex,
                 vfxScales: BuildVfxScales());
             return;

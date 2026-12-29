@@ -69,6 +69,10 @@ public sealed class RenderOptions
     // Use the main viewport's projection aspect for a differently sized offscreen target.
     // Screen-projected surfaces require this when the target and viewport aspects differ.
     public bool MatchMainViewportAspect { get; init; }
+    // Unity portal cameras set Camera.useOcclusionCulling=false.
+    public bool DisableOcclusionCulling { get; init; }
+    // Scaled game time, supplied to shaders that use Unity _Time.y.
+    public float TimeSeconds { get; init; }
     public CameraBackground? CameraBackground { get; init; }
     // Half the vertical span in world units. Null selects perspective projection.
     public float? OrthographicSize { get; init; }
@@ -594,6 +598,9 @@ public sealed partial class Renderer : IDisposable
         bool portalFringeRenderAfterPartner = portalFringe &&
             obj.Properties.TryGetValue("portalFringeRenderAfterPartner", out var fringeSortOrder) &&
             string.Equals(fringeSortOrder, "1", StringComparison.Ordinal);
+        bool portalFringeRenderBeforePartner = portalFringe &&
+            obj.Properties.TryGetValue("portalFringeRenderBeforePartner", out var fringeBeforeSortOrder) &&
+            string.Equals(fringeBeforeSortOrder, "1", StringComparison.Ordinal);
         bool portalGunStencil = false;
         uint portalBatchFlags = 0;
         if (obj.Properties.TryGetValue("portalCompositeBatch", out string? batchText) &&
@@ -610,6 +617,7 @@ public sealed partial class Renderer : IDisposable
         uint flags = (m.Transparent ? 1u : 0u) | (m.AlphaClip ? 2u : 0u) | (m.DoubleSided ? 4u : 0u) |
             (unlit ? 8u : 0u) | ((noShadow || unlit) ? 16u : 0u) | (screenTexture ? 32u : 0u) |
             (preserveSpecular ? 64u : 0u) | (portalFringeRenderAfterPartner ? 128u : 0u) |
+            (portalFringeRenderBeforePartner ? 512u : 0u) |
             (portalSlot1 ? 256u : 0u) |
             (portalFringe ? 1024u : 0u) | (portalGunStencil ? 2048u : 0u) | portalBatchFlags;
         // Unity Noise4.psd importer: sRGB off — sample as linear data.
@@ -661,7 +669,8 @@ public sealed partial class Renderer : IDisposable
         return projection;
     }
     private static FrameData Frame(LevelData level, CameraState camera, int width, int height, uint target,
-        float? projectionAspect = null, float? orthographicSize = null, Vector4 clipPlane = default)
+        float? projectionAspect = null, float? orthographicSize = null, Vector4 clipPlane = default,
+        bool disableOcclusionCulling = false, float timeSeconds = 0)
     {
         float rotationLength = camera.Rotation.LengthSquared();
         if (width <= 0 || height <= 0 || !float.IsFinite(camera.Near) || !float.IsFinite(camera.Far) ||
@@ -692,8 +701,9 @@ public sealed partial class Renderer : IDisposable
                 projection = ApplyObliqueNearPlane(camera, view, projection, clipPlane);
         }
         return new FrameData { ViewProjection = view * projection, CameraPosition = camera.Position,
+            Flags = disableOcclusionCulling ? 1u : 0u,
             LightDirection = level.LightDirection, LightIntensity = level.LightIntensity, LightColor = level.LightColor,
-            Ambient = level.Ambient, ClearColor = level.ClearColor, Target = target,
+            TimeSeconds = timeSeconds, Ambient = level.Ambient, ClearColor = level.ClearColor, Target = target,
             PortalOverlapColor = level.PortalOverlapColor, PortalOverlapFlags = level.PortalOverlapFlags };
     }
     public void Render(LevelData level, CameraState camera, string contentRoot)
@@ -713,7 +723,9 @@ public sealed partial class Renderer : IDisposable
             targets.TryGetValue(target, out var t) ? t : throw new ArgumentException("Unknown render target.", nameof(target));
         float? projectionAspect = options?.MatchMainViewportAspect == true && target != 0
             ? (float)width / height : null;
-        FrameData frame = Frame(level, camera, size.Width, size.Height, target, projectionAspect, options?.OrthographicSize, clipPlane);
+        FrameData frame = Frame(level, camera, size.Width, size.Height, target, projectionAspect,
+            options?.OrthographicSize, clipPlane, options?.DisableOcclusionCulling == true,
+            options?.TimeSeconds ?? 0);
         var draws = new List<(DrawData Draw, LightmapData? Lightmap, SurfaceEffectData? Surface, uint Id)>();
         foreach (var obj in level.Objects)
         {
@@ -747,7 +759,9 @@ public sealed partial class Renderer : IDisposable
         var overlays = new List<(DrawData Draw, FrameData Frame)>();
         if (options?.Overlays != null)
             foreach (var o in options.Overlays)
-                overlays.Add((Draw(o.Object, contentRoot, unlit: o.Unlit, noShadow: true), Frame(level, o.Camera, size.Width, size.Height, target, projectionAspect, o.OrthographicSize)));
+                overlays.Add((Draw(o.Object, contentRoot, unlit: o.Unlit, noShadow: true),
+                    Frame(level, o.Camera, size.Width, size.Height, target, projectionAspect,
+                        o.OrthographicSize, timeSeconds: options.TimeSeconds)));
 
         var particles=PrepareParticles(options?.ParticleBatches,options?.SceneParticleBatches,contentRoot);
         if(options?.GpuParticleDraws is { } gpuDraws)

@@ -31,7 +31,6 @@
   "compatibilityNotes": [
     "Unity StaticMeshOutput transform is applied to the generic procedural sphere mesh output.",
     "PortalDistortion samples scene color and the Unity Perlin texture; NoiseTime follows the VFX Total Time built-in, Pixel Depth uses saturate(clipW / 3), and squared inside-edge attenuation is mapped, with final output still awaiting Unity visual comparison.",
-    "ShaderGraph alpha clip threshold 0 is applied by the generic particle material.",
     "ShaderGraph Pixel Depth fade divisor 3 is applied by the generic portal material."
   ],
   "emitters": [

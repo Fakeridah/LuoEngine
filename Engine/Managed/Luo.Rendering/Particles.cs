@@ -459,6 +459,7 @@ public sealed partial class Renderer
             !Enum.IsDefined(planarPrimitive) || !float.IsFinite(planarCropFactor) || planarCropFactor<0 || planarCropFactor>1 ||
             !float.IsFinite(normalBendingFactor) || normalBendingFactor<0 || normalBendingFactor>1 ||
             !float.IsFinite(sizeScale) || sizeScale<=0 || (sortFlags&~31u)!=0 ||
+            ((sortFlags&1u)!=0 && ((sortFlags>>1)&3u)==3u) ||
             (alphaAnimationLut is { Length: >64 }) ||
             (alphaAnimationLut is { Length: >0 } && alphaAnimationDuration<=0) ||
             (outputColor.HasValue && !ParticleFinite(outputColor.Value)))

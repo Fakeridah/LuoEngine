@@ -103,6 +103,8 @@ internal static class Program
                 else if (args[i] == "--verify" || args[i] == "--render-check" ||
                          args[i] == "--from-launcher" || args[i] == "--launcher" ||
                          args[i] == "--no-ring" || args[i] == "--shoot-portals" ||
+                         args[i] == "--shoot-laser" ||
+                         args[i] == "--portal-near-cap" ||
                          args[i] == "--walk-portal" || args[i] == "--portal-overlap-no-fringe-sort" ||
                          args[i] == "--portal-overlap-force-latest-fringe-visible" ||
                          args[i] == "--portal-overlap-hide-fringes" ||
@@ -141,7 +143,9 @@ internal static class Program
                     portalOverlapRenderMappedCamera: args.Contains("--portal-overlap-render-mapped-camera"),
                     portalWalkStartFrame: portalWalkStartFrame,
                     portalWalkCaptureStartFrame: portalWalkCaptureStartFrame,
-                    portalWalkCaptureEndFrame: portalWalkCaptureEndFrame);
+                    portalWalkCaptureEndFrame: portalWalkCaptureEndFrame,
+                    shootLaser: args.Contains("--shoot-laser"),
+                    portalNearCap: args.Contains("--portal-near-cap"));
                 return 0;
             }
             if (verify)

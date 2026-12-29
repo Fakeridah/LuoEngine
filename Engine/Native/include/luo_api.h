@@ -31,15 +31,16 @@ typedef struct {
 } LuoMaterial;
 typedef struct {
     LuoMat4 viewProjection;
-    LuoVec3 cameraPosition; float padding0;
+    LuoVec3 cameraPosition; uint32_t flags;
     LuoVec3 lightDirection; float lightIntensity;
-    LuoVec3 lightColor; float padding1;
+    LuoVec3 lightColor; float timeSeconds;
     LuoVec3 ambient; float padding2;
     LuoVec4 clearColor;
     uint32_t target;
     LuoVec4 portalOverlapColor;
     uint32_t portalOverlapFlags;
 } LuoFrame;
+enum { LUO_FRAME_DISABLE_OCCLUSION_CULLING = 1u << 0 };
 typedef struct { LuoMat4 world, normalMatrix; uint32_t mesh; LuoMaterial material; } LuoDraw;
 typedef struct {
     uint32_t body, entity;

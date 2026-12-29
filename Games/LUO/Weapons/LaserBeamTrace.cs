@@ -9,15 +9,16 @@ internal readonly record struct LaserBeamSegment(Vector3 Start, Vector3 End);
 
 internal static class LaserBeamTrace
 {
-    // Unity LaserGun.prefab sets maxLaserLines=100, and LaserWeapon.drCast
-    // only recurses while index < maxLaserLines - 1, yielding 99 beam segments.
-    private const int UnityMaxLaserLines = 100;
+    // Player.prefab overrides LaserGun.prefab's default maxLaserLines=100 to
+    // 88; drCast draws one segment per index and recurses while index < 87.
+    private const int UnityMaxLaserLines = 88;
     private const int MaxSegments = UnityMaxLaserLines - 1;
     // Unity LaserWeapon.cs:211 draws 100 UU on a miss; its RaycastIgnoringOwner
     // uses Mathf.Infinity for every segment that has a hit to find.
     private const float NoHitLineLengthUu = 100f;
     private const float PortalNudgeUu = 0.3f; // Unity LaserWeapon.cs:166: hit.point += dr.dir * .3f
-    private const uint RayMask = uint.MaxValue & ~(1u << 2);
+    // Player.prefab overrides LaserWeapon.layerMask to 4491 (Unity layer bits).
+    internal const uint UnityRayMask = 4491u;
 
     public static void Trace(SourceBrushWorld world, IPhysicsWorld physics, IReadOnlyList<SceneObject> objects,
         Vector3 start, Vector3 direction,
@@ -121,7 +122,7 @@ internal static class LaserBeamTrace
 
         // Probe solid world and active portal aperture rectangles; closest hit wins
         // (mirrors Unity LaserWeapon.cs:164 hitting SimplePortal's aperture collider).
-        var wallHit = RaycastClosest(world, physics, start, dir * rayDistance, RayMask);
+        var wallHit = RaycastClosest(world, physics, start, dir * rayDistance, UnityRayMask);
         float wallDist = wallHit is { } wh ? wh.Fraction * rayDistance : float.PositiveInfinity;
 
         if (TryHitPortalAperture(passages, unpairedPortals, start, dir,

@@ -33,25 +33,13 @@ public sealed class WeaponLoadout
     public bool RingMenuOpen => Ring.IsOpen;
 
     public static WeaponLoadout? CreateForLevel(string levelId, SceneRenderPlan rendering, Action refreshPortals,
-        Func<IReadOnlyList<PortalPassage>> getPassages, Action<string>? notify = null)
+        Func<IReadOnlyList<PortalPassage>> getPassages, Action<string>? notify = null, Action<string>? log = null)
     {
         if (levelId is not (LuoGameModule.FirstLevel or LuoGameModule.PortalLabLevel))
             return null;
         var placement = new PlayerPortalPlacement();
         var particles = new ParticleSystemManager(rendering);
-        string[] resources=typeof(WeaponLoadout).Assembly.GetManifestResourceNames();
-        Array.Sort(resources,StringComparer.Ordinal);
-        const string particleResourcePrefix="LUO.Game.Content.Vfx.";
-        const string particleResourceSuffix=".json";
-        int registeredAssets=0;
-        foreach(string resource in resources)
-        {
-            if(!resource.StartsWith(particleResourcePrefix,StringComparison.Ordinal) ||
-               !resource.EndsWith(particleResourceSuffix,StringComparison.Ordinal)) continue;
-            particles.RegisterAsset(LoadParticleAsset(resource));
-            registeredAssets++;
-        }
-        if(registeredAssets==0) throw new InvalidDataException("No embedded particle effect assets were found.");
+        RegisterParticleAssets(particles);
         var laserParticles = particles.PlayEffect("Laser", Matrix4x4.Identity);
         var magnetParticles = particles.PlayEffect("MagnetWave", Matrix4x4.Identity);
         var primaryParticles = particles.PlayEffect("WhiteGlow", Matrix4x4.Identity);
@@ -59,7 +47,7 @@ public sealed class WeaponLoadout
         var bulletParticles = particles.PlayEffect("Sparks", Matrix4x4.Identity);
         var list = new WeaponController[]
         {
-            new PortalPlacementWeapon(placement, refreshPortals, notify),
+            new PortalPlacementWeapon(placement, refreshPortals, log),
             new MagnetWeapon { Particles = magnetParticles },
             new LaserWeapon
             {
@@ -73,11 +61,48 @@ public sealed class WeaponLoadout
         return new WeaponLoadout(list, placement, notify, particles);
     }
 
-    private static ParticleEffectAsset LoadParticleAsset(string resourceName)
+    private static void RegisterParticleAssets(ParticleSystemManager particles)
     {
-        using var stream = typeof(WeaponLoadout).Assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidDataException("Missing particle effect asset: " + resourceName);
-        return ParticleEffectAsset.Load(stream);
+        var assembly=typeof(WeaponLoadout).Assembly;
+        string[] resources=assembly.GetManifestResourceNames();
+        Array.Sort(resources,StringComparer.Ordinal);
+        const string resourcePrefix="LUO.Game.Content.Vfx.";
+        const string resourceSuffix=".json";
+        int registeredAssets=0;
+        foreach(string resource in resources)
+        {
+            if(!resource.StartsWith(resourcePrefix,StringComparison.Ordinal) ||
+               !resource.EndsWith(resourceSuffix,StringComparison.Ordinal)) continue;
+            using var stream=assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidDataException("Missing particle effect asset: "+resource);
+            particles.RegisterAsset(ParticleEffectAsset.Load(stream));
+            registeredAssets++;
+        }
+
+        // Content is copied as a directory into preview packages. Scanning it lets new
+        // effects ship as JSON without adding another EmbeddedResource project entry.
+        string outputContent=Path.Combine(AppContext.BaseDirectory,"Content","Vfx");
+        string currentContent=Path.Combine(Environment.CurrentDirectory,"Content","Vfx");
+        registeredAssets+=particles.RegisterAssetsFromDirectory(outputContent);
+        if(!StringComparer.OrdinalIgnoreCase.Equals(currentContent,outputContent))
+            registeredAssets+=particles.RegisterAssetsFromDirectory(currentContent);
+        string? repositoryContent=FindRepositoryVfxDirectory(Environment.CurrentDirectory)
+            ?? FindRepositoryVfxDirectory(AppContext.BaseDirectory);
+        if(repositoryContent is not null &&
+           !StringComparer.OrdinalIgnoreCase.Equals(repositoryContent,outputContent) &&
+           !StringComparer.OrdinalIgnoreCase.Equals(repositoryContent,currentContent))
+            registeredAssets+=particles.RegisterAssetsFromDirectory(repositoryContent);
+
+        if(registeredAssets==0)
+            throw new InvalidDataException("No particle effect assets were found in embedded resources or Content/Vfx.");
+    }
+
+    private static string? FindRepositoryVfxDirectory(string startDirectory)
+    {
+        for(DirectoryInfo? directory=new(startDirectory);directory is not null;directory=directory.Parent)
+            if(File.Exists(Path.Combine(directory.FullName,"Games","LUO","LUO.Game.csproj")))
+                return Path.Combine(directory.FullName,"Games","LUO","Content","Vfx");
+        return null;
     }
 
     public void Dispose() => Particles.Dispose();
@@ -192,6 +217,7 @@ public sealed class WeaponLoadout
             }
             AddTaichi(ViewModelIdBase, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI), Vector4.One);
             AddTaichi(ViewModelIdBase + 1, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI * .5f), Vector4.Zero with { W = 1f });
+
         }
         else
         {

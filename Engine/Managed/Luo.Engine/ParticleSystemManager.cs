@@ -37,6 +37,17 @@ public sealed class ParticleSystemManager : IDisposable
         assets[asset.Name]=asset;
     }
 
+    public int RegisterAssetsFromDirectory(string directory)
+    {
+        ThrowIfDisposed();
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        if(!Directory.Exists(directory)) return 0;
+        string[] paths=Directory.GetFiles(directory,"*.json",SearchOption.TopDirectoryOnly);
+        Array.Sort(paths,StringComparer.OrdinalIgnoreCase);
+        foreach(string path in paths) RegisterAsset(ParticleEffectAsset.Load(path));
+        return paths.Length;
+    }
+
     public ParticleSystem PlayEffect(string assetName,Matrix4x4 pose)
     {
         ThrowIfDisposed();

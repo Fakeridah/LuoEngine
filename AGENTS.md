@@ -6,7 +6,7 @@
 ## 硬性规则
 
 - **禁止往本文件追加交接、批次结果、时间戳流水。** 完成记录只写 `Workstreams/TASKS.md` 任务行 + git commit。
-- 本文件上限 **100 行**。新增规则必须先删一条旧的。
+- 本文件上限 **100 行**。超限时先合并重复条目或把细节下沉到 `MASTER_PLAN.md`；**禁止为腾行数删除仍有效的规则**，仅可删除已明确过时或被新规则覆盖的条目。
 - 冲突优先级：**用户当轮指令 > `MASTER_PLAN.md` §9 需求池 > `MASTER_PLAN.md` 其余 > 本文件**（用户点名移植/武器时，覆盖 §1.1「武器暂缓」默认不做）。
 
 ## 多窗口与分工（细节见 `MASTER_PLAN.md` §0/§3/§9）
@@ -55,6 +55,14 @@
 - **滚轮 = 跳跃**（Unity `SurfCharacter.IsWheelUp` / `playerInput.actions["Jump"]`），只由 `SourcePlayer` / `PlayerHud` 消费；**禁止**绑定切武器或任何武器切换（历史错误：`WeaponLoadout` 用滚轮 `CycleNext`）。武器切换仅走 Tab 环菜单与数字键。
 - `WM_SYSKEY*` 中 `VK_F4`/`VK_MENU` 交 `DefWindowProcW`（保留 Alt+F4）；失焦/切菜单清空未消费 `pressed` 与 `mouseLook`，避免旧输入在回焦时触发。
 - 宿主层修复必须重发 NativeAOT `LuoPlayer.exe` 并跑 `--render-check`；连点/失焦/滚轮/系统键等手感问题以 Unity 源码为准，不得仅凭日志推断语义。
+
+## 验收闸门与产物硬约束（细节见 `MASTER_PLAN.md` §14）
+
+- **完成不许自报**：只认 `Workstreams/PORTAL_PARITY_AUDIT.md` §1–§7 逐行 `[x] + 证据`；仍有 `[ ]` 时禁止写「已对齐 / 完成 / 通过」，违者按未完成返工。
+- **批次粒度**：「继续对齐」这类开放指令无效；每轮只关闭清单中 2–3 条指定项并附运行证据，未过闸门不收尾。
+- **C 盘禁写项目产物**：`TEMP`/`TMP` 指向 `D:\Unity\LuoEngine\Out\tmp`，抓图落 `D:\Unity\LuoEngine\Out\captures`；禁止在 C 盘生成 capture / 备份 / 临时脚本（Codex 自身 `~/.codex` 状态库除外）。
+- **最小安装包**：预览目录只允许 `MASTER_PLAN.md` §14 白名单；同步后跑 `powershell -File Tools/VerifyGates.ps1 -All`，退出码非 0 即判同步失败。
+- **禁垃圾**：禁止 `.bak`/`.tmp`/`.pdb`/日志/临时文档入库或进预览包；Git stash 不得长期挂账；存量 C 盘文件只报告、不擅自删除。
 
 ## 省 token
 
