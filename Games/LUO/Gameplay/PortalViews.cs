@@ -1012,10 +1012,12 @@ public sealed class PortalViews : IDisposable
     }
 
     internal static bool FrustumVisible(PortalFrame portal, CameraState viewCamera,
-        int recursionLevel, float aspect, uint portalId = 0) =>
-        ShouldUpdatePortalViewCore(VisualPortalFrame(portalId, portal), viewCamera, recursionLevel, aspect);
+        int recursionLevel, float aspect, uint portalId = 0, Vector4 exitClipPlane = default) =>
+        ShouldUpdatePortalViewCore(VisualPortalFrame(portalId, portal), viewCamera, recursionLevel, aspect,
+            exitClipPlane);
 
-    private static bool ShouldUpdatePortalViewCore(PortalFrame portal, CameraState viewCamera, int recursionLevel, float aspect)
+    private static bool ShouldUpdatePortalViewCore(PortalFrame portal, CameraState viewCamera, int recursionLevel,
+        float aspect, Vector4 exitClipPlane = default)
     {
         float halfHeight = portal.HalfSize.Y;
         if (recursionLevel == 0 &&
@@ -1033,11 +1035,14 @@ public sealed class PortalViews : IDisposable
             portal.ToWorld(new Vector3(portal.HalfSize.X, portal.HalfSize.Y, 0)),
             portal.ToWorld(new Vector3(portal.HalfSize.X, -portal.HalfSize.Y, 0))
         };
-        var planes = BuildFrustumPlanes(viewCamera, aspect);
+        var planes = recursionLevel > 0 && exitClipPlane != Vector4.Zero
+            ? PortalCameraMath.BuildFrustumPlanesFromViewProjection(
+                PortalCameraMath.BuildViewProjection(viewCamera, aspect, exitClipPlane))
+            : BuildFrustumPlanes(viewCamera, aspect);
         var scratch = new List<Vector3>(8);
         for (int planeIndex = 0; planeIndex < planes.Length; planeIndex++)
         {
-            // Recursive cameras use an oblique near plane; skip the near plane at nested levels.
+            // Unity ShouldUpdatePortalView skips near plane while the recursive camera uses oblique projection.
             if (recursionLevel > 0 && planeIndex == 4) continue;
             if (!ClipPolygonToPlane(polygon, scratch, planes[planeIndex], FrustumEpsilonUnity))
                 return false;

@@ -66,6 +66,8 @@ constexpr uint32_t PortalBatchBit0 = 4096;
 constexpr uint32_t PortalBatchBit1 = 8192;
 constexpr uint32_t PortalBatchBit2 = 16384;
 constexpr uint32_t PortalBatchBit3 = 32768;
+// Unity RecursivePortalMask on offscreen RT apertures (not main-camera PortalPass).
+constexpr uint32_t PortalRecursiveMask = 65536;
 
 [[noreturn]] void Fail(const std::string& message) { throw std::runtime_error(message); }
 void Check(HRESULT hr, const char* operation) {
@@ -152,7 +154,7 @@ bool ValidDraw(const LuoDraw& d) {
         Finite(m.normalStrength) && Finite(m.occlusionStrength) &&
         (!(m.flags & ScreenTexture) || m.baseTexture != 0) &&
         (!(m.flags & LuoPreserveTransparentSpecular) || ((m.flags & Transparent) && !(m.flags & (AlphaClip | LUO_RENDER_UNLIT | ScreenTexture)))) &&
-        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalFringeRenderAfterPartner | PortalFringeRenderBeforePartner | PortalSlot1 | PortalFringe | PortalGunStencil | PortalBatchBit0 | PortalBatchBit1 | PortalBatchBit2 | PortalBatchBit3));
+        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalFringeRenderAfterPartner | PortalFringeRenderBeforePartner | PortalSlot1 | PortalFringe | PortalGunStencil | PortalBatchBit0 | PortalBatchBit1 | PortalBatchBit2 | PortalBatchBit3 | PortalRecursiveMask));
 }
 template<class T, class F> T Safe(T fallback, F&& f) noexcept {
     try { LuoSetError(""); return f(); }
@@ -366,6 +368,8 @@ struct Renderer {
     ComPtr<ID3D11ShaderResourceView> smaaArea, smaaSearch;
     ComPtr<ID3D11SamplerState> pointClampSampler;
     ComPtr<ID3D11PixelShader> ps, shadowPs, downsamplePs, extractPs, blurHPs, blurVPs, compositePs, decalPs, spritePs, particlePs, portalCompositePs, portalDepthPs, portalNearCapPs, portalOverlapPs, portalDepthFixPs, portalFringePs;
+    ComPtr<ID3D11VertexShader> recursivePortalVs;
+    ComPtr<ID3D11PixelShader> recursivePortalPs;
     ComPtr<ID3D11Buffer> portalCapBuffer;
     ComPtr<ID3D11PixelShader> urpPrefilterPs, urpHorizontalPs, urpVerticalPs, urpUpsamplePs, fxaaPs, upscalePs, easuPs, rcasPs;
     ComPtr<ID3D11PixelShader> normalsPs, aoPs, aoBlurPs, depthResolvePs, skyPs, diffuseEnvPs, specularEnvPs, surfacePs;
@@ -943,6 +947,9 @@ struct Renderer {
         portalOverlapPs = PixelShader(portalFile, "PSOverlap");
         portalDepthFixPs = PixelShader(portalFile, "PSDepthFixCap");
         portalFringePs = PixelShader(lit.parent_path() / L"PortalFringe.hlsl", "PSMain");
+        const auto recursivePortalFile = lit.parent_path() / L"RecursivePortalMask.hlsl";
+        recursivePortalVs = VertexShader(recursivePortalFile, "VSMain");
+        recursivePortalPs = PixelShader(recursivePortalFile, "PSMain");
         const auto particleFile=lit.parent_path()/L"Particles.hlsl";
         auto particleCode=Compile(particleFile,"VSMain","vs_5_0");
         Check(device->CreateVertexShader(particleCode->GetBufferPointer(),particleCode->GetBufferSize(),nullptr,&particleVs),"Particle VS");
@@ -1616,6 +1623,13 @@ struct Renderer {
         }
         BindMaterial(d.material, shadowPass, lightmap); context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
     }
+    void DrawRecursivePortalMask(const RenderDraw& d) {
+        BindMesh(d, false, &d.lightmap);
+        context->VSSetShader(recursivePortalVs.Get(), nullptr, 0);
+        context->PSSetShader(recursivePortalPs.Get(), nullptr, 0);
+        BindMaterial(d.material, false, &d.lightmap);
+        context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
+    }
     void DrawDepth(const RenderDraw& d) {
         BindMesh(d, false, &d.lightmap);
         bool skinned = MeshFor(d.mesh).boneCount != 0;
@@ -1917,7 +1931,8 @@ struct Renderer {
         context->OMSetRenderTargets(0, nullptr, shadow.dsv.Get());
         context->ClearDepthStencilView(shadow.dsv.Get(), D3D11_CLEAR_DEPTH, 1, 0);
         context->OMSetDepthStencilState(depthWrite.Get(), 0); context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
-        SetFrame(frame, light, false, clipPlane);
+        // Portal clip planes must not cull shadow casters; Unity builds shadow maps from unclipped geometry.
+        SetFrame(frame, light, false, {0,0,0,0});
         for (const auto& d : draws)
             if (!(d.material.flags & (LUO_RENDER_NO_SHADOW | ScreenTexture)) && (!(d.material.flags & Transparent) || (d.material.flags & AlphaClip))) DrawMesh(d, true);
         Unbind();
@@ -3099,7 +3114,10 @@ struct Renderer {
             SetFrame(frame,light,shadows,clipPlane,aoReady);
             for (size_t i = 0; i < draws.size(); ++i) {
                 if (!DrawIsVisible(i) || !(draws[i].material.flags & ScreenTexture)) continue;
-                DrawMesh(draws[i], false, false, &draws[i].lightmap);
+                if (draws[i].material.flags & PortalRecursiveMask)
+                    DrawRecursivePortalMask(draws[i]);
+                else
+                    DrawMesh(draws[i], false, false, &draws[i].lightmap);
             }
         }
         for (const auto& p : particles) transparent.push_back({nullptr,&p,nullptr,p.depth});

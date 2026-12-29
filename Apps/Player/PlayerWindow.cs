@@ -80,6 +80,7 @@ internal sealed class PlayerWindow : IDisposable
     private int pendingPointerScope;
     private bool leftPointerDown;
     private bool leftMouseHeld, rightMouseHeld, middleMouseHeld;
+    private float pendingWheelScroll;
     // Unity PortalPlacement.cs:43-58: Gamepad.current.buttonSouth / buttonEast fire edges.
     private ushort previousGamepadButtons;
     private bool gamepadSouthHeld, gamepadEastHeld;
@@ -340,9 +341,12 @@ internal sealed class PlayerWindow : IDisposable
             catch (Exception ex) { Fail(ex); }
             return;
         }
-        if (e.Delta > 0 && captured && session is { } game &&
-            !game.Context.Paused && !game.Context.Overlay.Visible)
-            pressed.Add("WheelUp");
+        if (captured && session is { } game && !game.Context.Paused && !game.Context.Overlay.Visible)
+        {
+            pendingWheelScroll += e.Delta / 120f;
+            if (e.Delta > 0)
+                pressed.Add("WheelUp");
+        }
     }
 
     // Keys held in a menu must be released before they can drive gameplay.
@@ -381,16 +385,19 @@ internal sealed class PlayerWindow : IDisposable
         finally { mouseLook = Vector2.Zero; }
     }
 
-    private InputState TakeInput(Vector2? lookOverride = null)
+    private InputState TakeInput(Vector2? lookOverride = null, bool applyWheelScroll = false)
     {
         var move = new Vector2((GameplayHeld("D") || GameplayHeld("Right") ? 1 : 0) - (GameplayHeld("A") || GameplayHeld("Left") ? 1 : 0),
                                (GameplayHeld("W") || GameplayHeld("Up") ? 1 : 0) - (GameplayHeld("S") || GameplayHeld("Down") ? 1 : 0));
+        float wheelScroll = applyWheelScroll ? pendingWheelScroll : 0f;
+        if (applyWheelScroll) pendingWheelScroll = 0f;
         var input = new InputState
         {
             Move = move, Look = menuInputActive ? Vector2.Zero : (lookOverride ?? mouseLook),
+            WheelScrollDelta = wheelScroll,
             JumpPressed = !menuInputActive && pressed.Contains("Space"),
             JumpHeld = GameplayHeld("Space"),
-            Crouch = GameplayHeld("ControlKey") || GameplayHeld("C"),
+            Crouch = GameplayHeld("ControlKey"),
             Sprint = GameplayHeld("ShiftKey"),
             PrimaryFirePressed = (pressed.Contains("MouseLeft") || pressed.Contains("GamepadSouth")) &&
                 (!menuInputActive || session?.Context.WeaponRingMenuOpen == true),
@@ -444,7 +451,7 @@ internal sealed class PlayerWindow : IDisposable
                 Vector2 lookPerStep = mouseLook / steps;
                 for (int i = 0; i < steps; i++)
                 {
-                    var tickInput = TakeInput(lookPerStep);
+                    var tickInput = TakeInput(lookPerStep, applyWheelScroll: i == 0);
                     game.FixedUpdate(tickInput, (float)step);
                     accumulator -= step;
                     if (game.Context.Paused || game.ExitRequested) { accumulator = 0; break; }

@@ -9,7 +9,8 @@ public enum PlayerControlAction { Forward, Back, Left, Right, Jump, Crouch, Paus
 public static class PlayerControlBindings
 {
     private static readonly string[] Defaults = ["W", "S", "A", "D", "Space", "ControlKey", "Escape", "ShiftKey", "Tab"];
-    private static readonly string[][] DefaultAliases = [["Up"], ["Down"], ["Left"], ["Right"], [], ["C"], [], [], []];
+    // Unity FirstRoom crouch is leftCtrl only; C is reserved for NoClip.
+    private static readonly string[][] DefaultAliases = [["Up"], ["Down"], ["Left"], ["Right"], [], [], [], [], []];
     private static readonly string[] Keys = ShortcutBindings.AvailableKeys
         .Concat(["W", "A", "S", "D", "C", "Space", "ControlKey", "Escape", "ShiftKey", "Up", "Down", "Left", "Right", "Tab"])
         .Distinct(StringComparer.Ordinal).ToArray();

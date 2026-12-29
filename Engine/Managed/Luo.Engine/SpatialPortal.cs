@@ -18,6 +18,10 @@ public readonly record struct PortalFrame
     }
     private static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
     public Vector3 Normal => Vector3.Transform(Vector3.UnitZ, Rotation);
+    // Unity PortalPlacement: LookRotation(-hit.normal) so transform.forward points into the wall.
+    // RecursivePortalCamera.GetTransformedCameraPose uses transform.rotation, not outward +Z.
+    public Quaternion UnityMappingRotation =>
+        Quaternion.Normalize(Rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI));
     public Vector3 ToLocal(Vector3 point) => Vector3.Transform(point - Position, Quaternion.Conjugate(Rotation));
     public Vector3 ToWorld(Vector3 point) => Position + Vector3.Transform(point, Rotation);
     public float SignedDistance(Vector3 point) => Vector3.Dot(point - Position, Normal);
@@ -36,7 +40,8 @@ public sealed class PortalLink
         if (entry.HalfSize.X <= 0 || entry.HalfSize.Y <= 0 || exit.HalfSize.X <= 0 || exit.HalfSize.Y <= 0)
             throw new ArgumentException("Portal frames must be initialized.");
         Entry = entry; Exit = exit;
-        rotation = Quaternion.Normalize(exit.Rotation * Turn * Quaternion.Conjugate(entry.Rotation));
+        rotation = Quaternion.Normalize(
+            exit.UnityMappingRotation * Turn * Quaternion.Conjugate(entry.UnityMappingRotation));
     }
     public Vector3 MapPoint(Vector3 point) => Exit.Position + Vector3.Transform(point - Entry.Position, rotation);
     public Vector3 MapDirection(Vector3 direction) => Vector3.Transform(direction, rotation);

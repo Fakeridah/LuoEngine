@@ -398,7 +398,9 @@ public sealed partial class LuoGameModule : IGameModule
         }
         AdvanceZoneTeleports(context, dt);
         if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.FreeView)) { ToggleNoclip(); Notify(context, player.Noclip ? "自由视角" : "恢复碰撞"); }
-        if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.Gravity)) { ToggleGravity(context); Notify(context, "重力方向已切换"); }
+        // Unity disables SurfCharacter while noclip is active; Q is fly down/up instead of GravityShift.
+        if (!player.Noclip && ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.Gravity))
+        { ToggleGravity(context); Notify(context, "重力方向已切换"); }
         if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.CreateCheckpoint)) MakeCheckpoint(context);
         if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.LoadCheckpoint)) LoadCheckpoint(context);
         if (ShortcutBindings.Pressed(input.Pressed, settings.ShortcutKeys, ShortcutAction.SaveLocation)) SaveLocation(context);
@@ -513,12 +515,20 @@ public sealed partial class LuoGameModule : IGameModule
         bool portalFramesRefreshed = false;
         if (player != null && !context.Paused && screen == Screen.Play && float.IsFinite(dt) && dt > 0)
         {
-            // Unity PlayerAiming.Update advances the portal eye offset once
-            // per render frame in addition to SurfCharacter.FixedUpdate.
-            player.AdvancePortalEyeOffset(dt);
+            float renderLookScale = LookSensitivity.Scale(settings.Sensitivity);
             var renderWeapon = context.RenderFrameWeaponInput;
-            if (renderWeapon.Look.LengthSquared() > 0)
-                player.ApplyViewLook(renderWeapon.Look, LookSensitivity.Scale(settings.Sensitivity));
+            if (player.Noclip)
+            {
+                // RidahSimpleCameraController.Movement runs in Update (per frame), not SurfCharacter fixed.
+                if (renderWeapon.Look.LengthSquared() > 0)
+                    player.ApplyNoclipViewLook(renderWeapon.Look, renderLookScale);
+            }
+            else
+            {
+                player.AdvancePortalEyeOffset(dt);
+                if (renderWeapon.Look.LengthSquared() > 0)
+                    player.ApplyViewLook(renderWeapon.Look, renderLookScale);
+            }
             UpdateCameraPose(context);
             if (weaponLoadout is { } loadout)
             {
@@ -1563,10 +1573,18 @@ public sealed partial class LuoGameModule : IGameModule
     private void UpdateCameraPose(GameContext context)
     {
         if (player == null) return;
-        Vector3 eye = player.RenderEyePosition;
-        Quaternion rot = player.CameraRotation;
-        player.Portals.TryGetMainCameraViewPose(eye, player.Feet, rot, out eye, out rot,
-            player.RecentPortalEnvironmentId);
+        Vector3 eye;
+        Quaternion rot = player.Noclip ? player.NoclipCameraRotation : player.CameraRotation;
+        if (player.Noclip)
+        {
+            eye = player.NoclipCameraWorld;
+        }
+        else
+        {
+            eye = player.RenderEyePosition;
+            player.Portals.TryGetMainCameraViewPose(eye, player.Feet, rot, out eye, out rot,
+                player.RecentPortalEnvironmentId);
+        }
         context.Camera.Position = eye;
         context.Camera.Rotation = rot;
         var camera = player.CameraSettings;

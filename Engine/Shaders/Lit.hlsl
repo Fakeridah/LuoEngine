@@ -97,6 +97,7 @@ struct PixelInput
     float clipDistance : SV_ClipDistance0;
     float2 lightUv : TEXCOORD3;
     float4 previousClip : TEXCOORD4;
+    float4 screenPos : TEXCOORD5; // Unity RecursivePortalMask ComputeScreenPos
 };
 
 PixelInput VSMain(VertexInput input)
@@ -109,6 +110,7 @@ PixelInput VSMain(VertexInput input)
     output.uv = input.uv;
     output.lightUv = 0;
     output.previousClip = 0;
+    output.screenPos = output.position;
     output.clipDistance = dot(position, ClipPlane);
     return output;
 }
@@ -217,18 +219,32 @@ ShadowInput VSDepthLightmapped(LightmappedInput input)
     return VSDepth(vertex);
 }
 
-float4 ReadBase(float2 uv, float2 pixel)
+float4 ComputeScreenPos(float4 clipPos)
+{
+    float4 o = clipPos * 0.5;
+    o.y = -o.y;
+    o.xy += o.w;
+    o.z += o.w;
+    return o;
+}
+float2 ScreenTextureUv(float4 clipPos)
+{
+    float4 screenPos = ComputeScreenPos(clipPos);
+    float2 uv = screenPos.xy / max(screenPos.w, 1e-6);
+    return uv;
+}
+float4 ReadBase(float2 uv, float4 screenPos)
 {
     float4 sampleColor = 1.0.xxxx;
     if (TextureFlags & HasBase)
-        sampleColor = (MaterialFlags & ScreenTexture) ? BaseMap.Sample(ClampSampler, pixel / TargetSize)
+        sampleColor = (MaterialFlags & ScreenTexture) ? BaseMap.Sample(ClampSampler, ScreenTextureUv(screenPos))
                                                      : BaseMap.Sample(MaterialSampler, uv);
     return BaseColor * sampleColor;
 }
 void PSShadow(ShadowInput input)
 {
     if (MaterialFlags & AlphaClip)
-        clip(ReadBase(input.uv, input.position.xy).a - AlphaCutoff);
+        clip(ReadBase(input.uv, float4(input.position.xy, 0, 1)).a - AlphaCutoff);
 }
 
 float3 SurfaceNormal(PixelInput input, bool frontFace)
@@ -254,7 +270,7 @@ float3 SurfaceNormal(PixelInput input, bool frontFace)
 }
 float4 PSNormals(PixelInput input, bool frontFace : SV_IsFrontFace) : SV_Target
 {
-    if (MaterialFlags & AlphaClip) clip(ReadBase(input.uv, input.position.xy).a - AlphaCutoff);
+    if (MaterialFlags & AlphaClip) clip(ReadBase(input.uv, float4(input.position.xy, 0, 1)).a - AlphaCutoff);
     return float4(SurfaceNormal(input, frontFace), 1);
 }
 float Shadow(float3 position, float3 normal, float3 toLight)
@@ -312,7 +328,7 @@ struct Surface
 Surface ReadSurface(PixelInput input, bool frontFace)
 {
     Surface s;
-    s.base=ReadBase(input.uv,input.position.xy);
+    s.base=ReadBase(input.uv,input.screenPos);
     if(MaterialFlags & AlphaClip) clip(s.base.a-AlphaCutoff);
     s.metal=saturate(Metallic); s.smooth=saturate(Smoothness);
     if(TextureFlags & HasMetalSmooth)
@@ -409,6 +425,6 @@ float4 TemporalMotion(PixelInput input)
 // Transparent pixels have no reliable single surface motion.
 float4 PSReactive(PixelInput input) : SV_Target
 {
-    clip(ReadBase(input.uv,input.position.xy).a-.01);
+    clip(ReadBase(input.uv,input.screenPos).a-.01);
     return float4(0,0,0,-1);
 }

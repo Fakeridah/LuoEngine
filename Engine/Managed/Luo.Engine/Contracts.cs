@@ -176,6 +176,8 @@ public sealed class InputState
     public IReadOnlySet<string> Pressed { get; set; } = new HashSet<string>();
     // Null means that the host does not provide held-key snapshots.
     public IReadOnlySet<string>? Held { get; set; }
+    // Vertical mouse wheel in Unity mouseScrollDelta units (one notch ~= 1).
+    public float WheelScrollDelta { get; set; }
 }
 public sealed record UiButton(string Text, Action Action);
 public sealed class GameOverlay

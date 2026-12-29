@@ -140,7 +140,7 @@ internal sealed class UnityGunPortalRenderer
             objects.Add(obj);
         }
         uint exitId = passage.Exit.Id;
-        var entryClone = MakeSurface(passage.Entry, childTex, AllocateRtSurfaceId(), slot);
+        var entryClone = MakeSurface(passage.Entry, childTex, AllocateRtSurfaceId(), slot, includeCompositeBatch: false);
         objects.Add(entryClone);
         view.Features.UnlitObjects.Add(entryClone.Id);
         view.Features.NonShadowCasters.Add(entryClone.Id);
@@ -187,7 +187,7 @@ internal sealed class UnityGunPortalRenderer
             // Unity RenderPortalView (:924-930): skip the whole chain when the entry is not visible.
             bool rootVisible = forceRefresh || PortalViews.FrustumVisible(
                 passage.Entry.Frame, mainCamera, 0, frustumAspect, passage.Entry.Id);
-            var poses = rootVisible ? BuildCameraChain(passage, mainCamera, frustumAspect) : [];
+            var poses = BuildCameraChain(passage, mainCamera, frustumAspect, rootVisible);
             foreach (var layer in layers.Where(l => l.PortalSlot == slot))
             {
                 layer.View.SnapshotTarget = null;
@@ -204,13 +204,7 @@ internal sealed class UnityGunPortalRenderer
                 cam.Near = MathF.Max(mainCamera.Near, PortalNearClipUnity);
                 cam.Far = mainCamera.Far;
                 cam.OrthographicSize = mainCamera.OrthographicSize;
-                Vector3 clipNormal = passage.Exit.Frame.Normal;
-                float planeW = Vector3.Dot(clipNormal, passage.Exit.Frame.Position) - ExitClipOffsetUnity;
-                float camDist = Vector3.Dot(clipNormal, pos) - planeW;
-                // Unity RecursivePortalCamera.ConfigurePortalCamera (:1078-1081)
-                if (camDist > -ClipCameraClearanceUnity)
-                    planeW += camDist + ClipCameraClearanceUnity;
-                layer.View.ClipPlane = new(clipNormal, -planeW);
+                layer.View.ClipPlane = PortalCameraMath.ComputeExitClipPlane(passage.Exit.Frame, pos);
                 bool childRendered = layer.Depth + 1 < poses.Count;
                 layer.EntrySurfaceClone.Material.BaseTexture = childRendered
                     ? RtTarget(slot, layer.Depth + 1)
@@ -220,11 +214,10 @@ internal sealed class UnityGunPortalRenderer
                 if (!childRendered)
                     layer.View.SnapshotTarget = FallbackTarget(slot);
                 ApplySurfaceTransform(layer.EntrySurfaceClone, passage.Entry.Id, passage.Entry.Frame);
-                CameraState sourceCam = layer.Depth == 0
-                    ? mainCamera
-                    : CameraAt(poses[layer.Depth - 1].Pos, poses[layer.Depth - 1].Rot, mainCamera);
-                layer.View.Enabled = forceRefresh || PortalViews.FrustumVisible(
-                    passage.Entry.Frame, sourceCam, layer.Depth, frustumAspect, passage.Entry.Id);
+                // Unity RecursivePortalCamera: every pose in the built chain renders each
+                // frame (deepest-first). Per-layer frustum gating here left child RTs stale
+                // and produced a single nested frame plus brown fallback smear.
+                layer.View.Enabled = true;
             }
 
             if (TryMainSurface(slot, out var mainSurface))
@@ -364,9 +357,13 @@ internal sealed class UnityGunPortalRenderer
 
     // Unity RecursivePortalCamera.RenderPortalView (:943-960): each RT camera is the
     // source pose mapped through entry→exit, then the chain continues from that virtual pose.
-    private List<(Vector3 Pos, Quaternion Rot)> BuildCameraChain(PortalPassage passage, CameraState main, float aspect)
+    private List<(Vector3 Pos, Quaternion Rot)> BuildCameraChain(
+        PortalPassage passage, CameraState main, float aspect, bool rootVisible)
     {
         var list = new List<(Vector3, Quaternion)>(recursionDepth);
+        if (!rootVisible) return list;
+        // Unity RecursivePortalCamera.RenderPortalView (:944-960): after each mapped pose,
+        // ConfigurePortalCamera (oblique at exit) then ShouldUpdatePortalView(entry, portalCam, depth+1).
         Vector3 currentPosition = main.Position;
         Quaternion currentRotation = main.Rotation;
         var link = passage.Link;
@@ -376,9 +373,11 @@ internal sealed class UnityGunPortalRenderer
             Quaternion virtualRotation = link.MapRotation(currentRotation);
             list.Add((virtualPosition, virtualRotation));
             if (depth + 1 >= recursionDepth) break;
-            var probe = CameraAt(virtualPosition, virtualRotation, main);
-            if (!PortalViews.FrustumVisible(
-                    passage.Entry.Frame, probe, depth + 1, aspect, passage.Entry.Id)) break;
+            var portalCam = CameraAt(virtualPosition, virtualRotation, main);
+            Vector4 exitClip = PortalCameraMath.ComputeExitClipPlane(passage.Exit.Frame, virtualPosition);
+            if (!PortalViews.FrustumVisible(passage.Entry.Frame, portalCam, depth + 1, aspect,
+                    passage.Entry.Id, exitClip))
+                break;
             currentPosition = virtualPosition;
             currentRotation = virtualRotation;
         }
@@ -485,7 +484,8 @@ internal sealed class UnityGunPortalRenderer
         surface.Scale = PortalViews.PortalMeshScale(frame, 1f, portalId);
     }
 
-    private SceneObject MakeSurface(PortalSide side, string? texture, uint id, int slot)
+    private SceneObject MakeSurface(PortalSide side, string? texture, uint id, int slot,
+        bool includeCompositeBatch = true)
     {
         var frame = side.Frame;
         var surface = new SceneObject
@@ -503,11 +503,17 @@ internal sealed class UnityGunPortalRenderer
                 Smoothness = texture != null ? .15f : .35f
             }
         };
-        if (texture != null) surface.Properties["baseTextureProjection"] = "screen";
-        surface.Properties["portalSlot"] = slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (texture != null)
+        {
+            surface.Properties["baseTextureProjection"] = "screen";
+            if (!includeCompositeBatch)
+                surface.Properties["portalRecursiveMask"] = "1";
+        }
+        surface.Properties["portalSlot"] = slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (texture != null && includeCompositeBatch)
             surface.Properties["portalCompositeBatch"] = CompositeBatchId().ToString(System.Globalization.CultureInfo.InvariantCulture);
-        compositeSurfaces.Add(surface);
+        if (includeCompositeBatch)
+            compositeSurfaces.Add(surface);
         return surface;
     }
 

@@ -15,6 +15,7 @@ public static class UnityBindingOverrides
     private sealed record Definition(ShortcutAction Action, string Name, Guid Id);
     private static readonly Definition[] Definitions =
     [
+        new(ShortcutAction.FreeView, "FirstRoom/NoClip", new("aa92388e-6676-45aa-81d7-0b671b5f1085")),
         new(ShortcutAction.Gravity, "FirstRoom/GravityShift", new("ecfbc81b-af2a-45cb-9fc9-901276fe020b")),
         new(ShortcutAction.Interact, "FirstRoom/Interact", new("fee586a0-eaa8-4548-91c1-b51f74a192ca")),
         new(ShortcutAction.Paint, "FirstRoom/PaintHold", new("c509bbf5-f835-47f0-9517-f4dc63850671"))

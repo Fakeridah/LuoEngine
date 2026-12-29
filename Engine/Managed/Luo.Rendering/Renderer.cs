@@ -582,6 +582,7 @@ public sealed partial class Renderer : IDisposable
         var m = obj.Material ?? throw new InvalidDataException("Missing material: " + obj.Name);
         bool screenTexture = obj.Properties.TryGetValue("baseTextureProjection", out string? projection) &&
             string.Equals(projection, "screen", StringComparison.OrdinalIgnoreCase);
+        bool portalRecursiveMask = obj.Properties.ContainsKey("portalRecursiveMask");
         bool preserveSpecular = false;
         if (obj.Properties.TryGetValue("transparentBlend", out string? blend))
         {
@@ -619,7 +620,8 @@ public sealed partial class Renderer : IDisposable
             (preserveSpecular ? 64u : 0u) | (portalFringeRenderAfterPartner ? 128u : 0u) |
             (portalFringeRenderBeforePartner ? 512u : 0u) |
             (portalSlot1 ? 256u : 0u) |
-            (portalFringe ? 1024u : 0u) | (portalGunStencil ? 2048u : 0u) | portalBatchFlags;
+            (portalFringe ? 1024u : 0u) | (portalGunStencil ? 2048u : 0u) | portalBatchFlags |
+            (portalRecursiveMask ? 65536u : 0u);
         // Unity Noise4.psd importer: sRGB off — sample as linear data.
         bool fringeNoise = portalFringe && !string.IsNullOrEmpty(m.BaseTexture);
         return new DrawData
@@ -647,27 +649,8 @@ public sealed partial class Renderer : IDisposable
     }
     // Unity RecursivePortalCamera.ConfigurePortalCamera: camera-space plane then CalculateObliqueMatrix.
     // Engine projection is D3D [0,1] row-vector, so the Lengyel scale is 1 rather than Unity's OpenGL 2.
-    private static Matrix4x4 ApplyObliqueNearPlane(CameraState camera, Matrix4x4 view, Matrix4x4 projection, Vector4 clipPlane)
-    {
-        Vector3 worldNormal = new(clipPlane.X, clipPlane.Y, clipPlane.Z);
-        Vector3 cameraNormal = Vector3.TransformNormal(worldNormal, view);
-        float cameraD = clipPlane.W + Vector3.Dot(worldNormal, camera.Position);
-        Vector4 cameraPlane = new(cameraNormal, cameraD);
-        if (cameraPlane.LengthSquared() < 1e-12f) return projection;
-        Vector4 q = new(
-            (MathF.Sign(cameraPlane.X) + projection.M13) / projection.M11,
-            (MathF.Sign(cameraPlane.Y) + projection.M23) / projection.M22,
-            -1f,
-            (1f + projection.M33) / projection.M43);
-        float denom = Vector4.Dot(cameraPlane, q);
-        if (MathF.Abs(denom) < 1e-8f) return projection;
-        Vector4 c = cameraPlane * (1f / denom);
-        projection.M13 = c.X;
-        projection.M23 = c.Y;
-        projection.M33 = c.Z;
-        projection.M43 = c.W;
-        return projection;
-    }
+    private static Matrix4x4 ApplyObliqueNearPlane(CameraState camera, Matrix4x4 view, Matrix4x4 projection, Vector4 clipPlane) =>
+        PortalObliqueClip.Apply(view, projection, clipPlane);
     private static FrameData Frame(LevelData level, CameraState camera, int width, int height, uint target,
         float? projectionAspect = null, float? orthographicSize = null, Vector4 clipPlane = default,
         bool disableOcclusionCulling = false, float timeSeconds = 0)

@@ -8,9 +8,10 @@ public enum ShortcutAction
 
 public static class ShortcutBindings
 {
-    private static readonly string[] Defaults = ["N", "Q", "K", "L", "F5", "F9", "F", "P", "F1"];
+    // Unity LuoPlayerActions: <Keyboard>/c -> FirstRoom/NoClip
+    private static readonly string[] Defaults = ["C", "Q", "K", "L", "F5", "F9", "F", "P", "F1"];
     private static readonly string[] Keys = Enumerable.Range('A', 26).Select(n => ((char)n).ToString())
-        .Where(k => !new[] { "W", "A", "S", "D", "C" }.Contains(k, StringComparer.Ordinal))
+        .Where(k => !new[] { "W", "A", "S", "D" }.Contains(k, StringComparer.Ordinal))
         .Concat(["F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F11", "F12"])
         .Concat(Enumerable.Range(0, 10).Select(n => "D" + n)).ToArray();
     public static IReadOnlyList<string> AvailableKeys { get; } = Array.AsReadOnly(Keys);

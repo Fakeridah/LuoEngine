@@ -102,6 +102,20 @@ public sealed class SourcePlayer
     private float yaw, pitch, viewRoll;
     private float GravityRoll => gravitySign < 0 ? -MathF.PI : 0f;
     private bool noclip;
+    // RidahSimpleCameraController.CameraState — world position + Unity euler degrees (PlayerAiming / cam eulerAngles).
+    private Vector3 noclipCameraWorld;
+    private float noclipPitchDeg;
+    private float noclipYawDeg;
+    private float noclipRollDeg;
+    private float noclipBoost = 3.5f;
+    // Unity disables PlayerAiming/SurfCharacter in noclip; body view stays frozen until exit.
+    private float noclipSavedYaw;
+    private float noclipSavedPitch;
+    private float noclipSavedViewRoll;
+    private Vector3 noclipSavedPortalEyeOffset;
+    public Vector3 NoclipCameraWorld => noclipCameraWorld;
+    public Quaternion NoclipCameraRotation =>
+        FromUnityEulerDegrees(noclipPitchDeg, noclipYawDeg, noclipRollDeg);
     private readonly Dictionary<uint, SceneObject> waterVolumes;
     private readonly HashSet<uint> ladders;
     private readonly Dictionary<uint, SourceSurfaceData> surfaces;
@@ -348,15 +362,35 @@ public sealed class SourcePlayer
     {
         if (noclip == enabled) return;
         noclip = enabled;
-        // The free camera snaps to the active gravity orientation on entry.
-        if (enabled) viewRoll = GravityRoll;
-        OnLadder = false; waterJumpRemaining = 0; Water = WaterLevel.None;
-        jumpAwaitingLanding = false; LandedAfterJump = false;
-        Velocity = Vector3.Zero;
-        Grounded = false;
-        GroundBody = 0;
-        haveGroundPose = false;
-        groundStateInitialized = false;
+        if (enabled)
+        {
+            noclipSavedYaw = yaw;
+            noclipSavedPitch = pitch;
+            noclipSavedViewRoll = viewRoll;
+            noclipSavedPortalEyeOffset = portalEyeOffsetWorld;
+            // Unity: enter noclip captures free-camera state from cam; PlayerAiming view is untouched.
+            noclipCameraWorld = RenderEyePosition;
+            ToUnityEulerDegrees(CameraRotation, out noclipPitchDeg, out noclipYawDeg, out _);
+            noclipRollDeg = gravitySign < 0 ? -180f : 0f;
+            noclipBoost = 3.5f;
+            OnLadder = false;
+            waterJumpRemaining = 0;
+            Water = WaterLevel.None;
+            jumpAwaitingLanding = false;
+            LandedAfterJump = false;
+            Velocity = Vector3.Zero;
+            Grounded = false;
+            GroundBody = 0;
+            haveGroundPose = false;
+            groundStateInitialized = false;
+            return;
+        }
+        // Unity: leave noclip resets the fly rig; collision pose + PlayerAiming view from before noclip.
+        yaw = noclipSavedYaw;
+        pitch = noclipSavedPitch;
+        viewRoll = noclipSavedViewRoll;
+        portalEyeOffsetWorld = noclipSavedPortalEyeOffset;
+        ViewYawDeltaDegrees = 0;
     }
 
     public void SetVelocity(Vector3 velocity) => Velocity = velocity;
@@ -448,6 +482,45 @@ public sealed class SourcePlayer
         pitch = CameraSettings.ClampPitch(pitch - look.Y * verticalLookScale, gravitySign);
     }
 
+    public void ApplyNoclipViewLook(Vector2 look, float lookScale)
+    {
+        if (look.LengthSquared() < 1e-12f) return;
+        if (!float.IsFinite(lookScale) || lookScale <= 0) return;
+        if (CameraSettings.LockView) return;
+        const float rad2Deg = 180f / MathF.PI;
+        float horizontal = lookScale * CameraSettings.HorizontalSensitivity * rad2Deg;
+        float vertical = lookScale * CameraSettings.VerticalSensitivity * rad2Deg;
+        float gravityInputSign = gravitySign;
+        noclipYawDeg = MathF.IEEERemainder(
+            noclipYawDeg + look.X * horizontal * gravityInputSign, 360f);
+        // Do not write ViewYawDeltaDegrees from noclip — body yaw is frozen until exit (Unity PlayerAiming disabled).
+        // RidahSimpleCameraController: pitch += (MouseY * (invertY?1:-1)) * sensitivity * reverseGravity.
+        noclipPitchDeg += look.Y * vertical * gravityInputSign;
+        noclipPitchDeg = Math.Clamp(noclipPitchDeg, CameraSettings.MinYRotation, CameraSettings.MaxYRotation);
+    }
+
+    private static Quaternion FromUnityEulerDegrees(float eulerX, float eulerY, float eulerZ)
+    {
+        const float deg2Rad = MathF.PI / 180f;
+        return Quaternion.CreateFromYawPitchRoll(eulerY * deg2Rad, eulerX * deg2Rad, eulerZ * deg2Rad);
+    }
+
+    private static void ToUnityEulerDegrees(Quaternion q, out float eulerX, out float eulerY, out float eulerZ)
+    {
+        const float rad2Deg = 180f / MathF.PI;
+        float sinr_cosp = 2f * (q.W * q.Z + q.X * q.Y);
+        float cosr_cosp = 1f - 2f * (q.Y * q.Y + q.Z * q.Z);
+        eulerZ = MathF.Atan2(sinr_cosp, cosr_cosp) * rad2Deg;
+        float sinp = 2f * (q.W * q.X - q.Y * q.Z);
+        eulerX = MathF.Abs(sinp) >= 1f ? MathF.CopySign(90f, sinp) : MathF.Asin(sinp) * rad2Deg;
+        float siny_cosp = 2f * (q.W * q.Y + q.Z * q.X);
+        float cosy_cosp = 1f - 2f * (q.X * q.X + q.Y * q.Y);
+        eulerY = MathF.Atan2(siny_cosp, cosy_cosp) * rad2Deg;
+    }
+
+    private static Vector3 NoclipRotateLocalTranslation(Vector3 local, float pitchDeg, float yawDeg) =>
+        Vector3.Transform(local, FromUnityEulerDegrees(pitchDeg, yawDeg, 0f));
+
     public void Step(InputState input, float dt, float lookScale = 1f)
     {
         if (!float.IsFinite(dt) || dt <= 0 || dt > .05f)
@@ -463,8 +536,11 @@ public sealed class SourcePlayer
         LandedAfterJump = false;
         movementTime += dt;
         PerfectJump = false;
-        if (!noclip) viewRoll += (GravityRoll - viewRoll) * Math.Clamp(dt * 5f, 0f, 1f);
-        ApplyViewLook(input.Look, lookScale);
+        if (!noclip)
+        {
+            viewRoll += (GravityRoll - viewRoll) * Math.Clamp(dt * 5f, 0f, 1f);
+            ApplyViewLook(input.Look, lookScale);
+        }
         // SurfCharacter queues wheel-up as a jump press, without holding Jump.
         bool jumpDown = JumpEnabled && (input.JumpPressed || input.JumpHeld || input.Pressed.Contains("WheelUp"));
         if (jumpDown) lastJumpInput = Tick;
@@ -477,20 +553,23 @@ public sealed class SourcePlayer
 
         if (noclip)
         {
-            var viewForward = Vector3.Transform(Vector3.UnitZ, ViewRotation);
-            var viewRight = Vector3.Transform(Vector3.UnitX, ViewRotation);
-            var direction = viewForward * move.Y + viewRight * move.X +
-                Up * ((input.JumpHeld ? 1f : 0f) - (input.Crouch ? 1f : 0f));
-            if (direction.LengthSquared() > 1) direction = Vector3.Normalize(direction);
-            Velocity = direction * (input.Sprint ? 12f : 6f);
-            Feet += Velocity * dt;
+            ApplyNoclipViewLook(input.Look, lookScale);
+            // RidahSimpleCameraController: NewInputTranslationDirection + Movement + CameraState.Translate.
+            float gravityInputSign = gravitySign;
+            bool keyHeld(string key) => input.Held?.Contains(key) == true;
+            float localVertical = (keyHeld("E") ? 1f : 0f) - (keyHeld("Q") ? 1f : 0f);
+            Vector3 translation = new(move.X, localVertical, move.Y);
+            translation.X *= gravityInputSign;
+            translation.Y *= gravityInputSign;
+            translation *= dt;
+            if (input.Sprint) translation *= 5f;
+            noclipBoost += input.WheelScrollDelta * 0.2f;
+            translation *= MathF.Pow(2f, noclipBoost);
+            noclipCameraWorld += NoclipRotateLocalTranslation(translation, noclipPitchDeg, noclipYawDeg);
             oldJump = input.JumpHeld;
             oldDuck = input.Crouch;
             oldGokzDuck = CrouchingEnabled && input.Crouch;
             oldGokzJump = jumpDown;
-            // Unity SurfCharacter.FixedUpdate advances the render-only portal
-            // eye offset after UpdateMovement, including non-portal movement.
-            AdvancePortalEyeOffset(dt);
             return;
         }
 

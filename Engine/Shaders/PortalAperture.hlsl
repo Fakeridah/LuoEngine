@@ -44,7 +44,18 @@ float4 PSComposite(FullscreenVertex input) : SV_Target
     return CompositeSample(input);
 }
 
+// EXE LuoNative (slot-1 stencil ref 8) compiles these entry points separately.
+float4 PSCompositeOrange(FullscreenVertex input) : SV_Target
+{
+    return CompositeSample(input);
+}
+
 float4 PSOverlap(FullscreenVertex input) : SV_Target
+{
+    return OverlapColor;
+}
+
+float4 PSOverlapOrange(FullscreenVertex input) : SV_Target
 {
     return OverlapColor;
 }
