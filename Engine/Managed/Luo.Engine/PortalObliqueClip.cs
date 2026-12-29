@@ -26,11 +26,19 @@ public static class PortalObliqueClip
     {
         if (cameraPlane.LengthSquared() < 1e-12f)
             return projection;
-        Vector4 q = new(
-            (MathF.Sign(cameraPlane.X) + projection.M13) / projection.M11,
-            (MathF.Sign(cameraPlane.Y) + projection.M23) / projection.M22,
-            -1f,
-            (1f + projection.M33) / projection.M43);
+        // D3D11 uses a [0, 1] clip-depth range. Pick the far clip-space
+        // corner and map it back through this projection, so the replacement
+        // near plane still meets the original far plane. Using the OpenGL
+        // z=-1 corner here reverses the aligned near plane and drops straight-
+        // on recursive portal views.
+        if (!Matrix4x4.Invert(projection, out Matrix4x4 inverseProjection))
+            return projection;
+        Vector4 farCorner = new(
+            cameraPlane.X < 0f ? -1f : 1f,
+            cameraPlane.Y < 0f ? -1f : 1f,
+            1f,
+            1f);
+        Vector4 q = Vector4.Transform(farCorner, inverseProjection);
         float denom = Vector4.Dot(cameraPlane, q);
         if (MathF.Abs(denom) < 1e-8f)
             return projection;
