@@ -110,6 +110,12 @@ typedef struct {
     float normalBendingFactor; uint32_t receiveShadows;
     float sizeScale; uint32_t subpixelAA, lineScaleWithParticleSize, lineCentered;
 } LuoGpuParticleDraw;
+#ifdef __cplusplus
+static_assert(sizeof(LuoParticle) == 64, "LuoParticle ABI must remain 64 bytes.");
+static_assert(sizeof(LuoGpuParticleEmitRequest) == 96, "GPU particle emit request ABI mismatch.");
+static_assert(sizeof(LuoGpuParticleEmitterDefinition) == 2048, "GPU particle emitter definition ABI mismatch.");
+static_assert(sizeof(LuoGpuParticleDraw) == 400, "GPU particle draw ABI mismatch.");
+#endif
 /* Queue within Begin/End. The array is copied during the call. right/up are
    orthonormal world-space camera axes. Texture 0 is white. */
 LUO_API int32_t LUO_CALL LuoRendererDrawParticles(void* renderer, const LuoParticle* particles,
