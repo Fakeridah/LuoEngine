@@ -1,7 +1,7 @@
 {
   "id": "luo.first-level",
   "name": "第一关",
-  "portalRecursionDepth": 8,
+  "portalRecursionDepth": 6,
   "portalRaycastMask": 4523,
   "spawnPosition": {
     "x": -4.23061,

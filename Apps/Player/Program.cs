@@ -108,7 +108,8 @@ internal static class Program
                          args[i] == "--walk-portal" || args[i] == "--portal-overlap-no-fringe-sort" ||
                          args[i] == "--portal-overlap-force-latest-fringe-visible" ||
                          args[i] == "--portal-overlap-hide-fringes" ||
-                         args[i] == "--portal-overlap-render-mapped-camera") { }
+                         args[i] == "--portal-overlap-render-mapped-camera" ||
+                         args[i] == "--portal-unity-pose") { }
                 else if (args[i] == "--dump-proc") { if (++i >= args.Length) throw new ArgumentException("--dump-proc requires level id"); }
                 else if (args[i].EndsWith(".luoproject", StringComparison.OrdinalIgnoreCase)) project = args[i];
                 else throw new ArgumentException("Unknown argument: " + args[i]);
@@ -145,7 +146,8 @@ internal static class Program
                     portalWalkCaptureStartFrame: portalWalkCaptureStartFrame,
                     portalWalkCaptureEndFrame: portalWalkCaptureEndFrame,
                     shootLaser: args.Contains("--shoot-laser"),
-                    portalNearCap: args.Contains("--portal-near-cap"));
+                    portalNearCap: args.Contains("--portal-near-cap"),
+                    portalUnityPose: args.Contains("--portal-unity-pose"));
                 return 0;
             }
             if (verify)

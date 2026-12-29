@@ -43,7 +43,7 @@ internal static class RenderCheck
         Console.WriteLine("Render check passed: " + game.Context.Level.Id);
     }
 
-    public static void Capture(ProjectFile project, string? level, ISaveStore saves, string outputPng, bool weaponRing, bool shootPortals = false, bool walkPortal = false, string? portalOverlapCase = null, bool portalOverlapNoFringeSort = false, bool portalOverlapForceLatestFringeVisible = false, bool portalOverlapHideFringes = false, bool portalOverlapRenderMappedCamera = false, int? portalWalkStartFrame = null, int? portalWalkCaptureStartFrame = null, int? portalWalkCaptureEndFrame = null, bool shootLaser = false, bool portalNearCap = false)
+    public static void Capture(ProjectFile project, string? level, ISaveStore saves, string outputPng, bool weaponRing, bool shootPortals = false, bool walkPortal = false, string? portalOverlapCase = null, bool portalOverlapNoFringeSort = false, bool portalOverlapForceLatestFringeVisible = false, bool portalOverlapHideFringes = false, bool portalOverlapRenderMappedCamera = false, int? portalWalkStartFrame = null, int? portalWalkCaptureStartFrame = null, int? portalWalkCaptureEndFrame = null, bool shootLaser = false, bool portalNearCap = false, bool portalUnityPose = false)
     {
         if (portalOverlapCase is not null)
             Environment.SetEnvironmentVariable("LUO_PORTAL_OVERLAP_DIAGNOSTICS", "1");
@@ -103,6 +103,12 @@ internal static class RenderCheck
             if (portalOverlapCase is not null)
                 ResetPortalOverlapCapturePose(game);
             game.FixedUpdate(frameInput, dt);
+            if (portalUnityPose)
+            {
+                ResetUnityFacingCapturePose(game);
+                if (i == 0)
+                    PlaceUnityFacingPortalFixture(game);
+            }
             if (portalOverlapCase is not null && (i == 10 || i == 40))
                 PlacePortalOverlapFixture(game, i == 10 ? firstSlot : secondSlot, partialOverlap, fringeOnlyOverlap,
                     i == 10 ? 0 : 1);
@@ -114,6 +120,14 @@ internal static class RenderCheck
             if (weaponRing && game.Context.WeaponRingMenuOpen)
                 presentation.PointerMove?.Invoke(new Vector2(.52f, .26f));
             game.Update(dt);
+            if (portalUnityPose)
+            {
+                game.Context.Camera.VerticalFov = 73.73979f;
+                game.Context.Camera.Near = 0.19f;
+                game.Context.Camera.Far = 1000f;
+            }
+            if (portalUnityPose && i == 255)
+                LogUnityFacingCapturePose(game);
             if (portalNearCap && i == 255)
             {
                 string latestName = secondSlot == 0 ? "portalWhite 90001" : "portalBlack 90002";
@@ -273,6 +287,109 @@ internal static class RenderCheck
         Quaternion view = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -90f * (MathF.PI / 180f));
         player.Reset(feet, view);
     }
+
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields, typeof(LUO.Game.LuoGameModule))]
+    private static void ResetUnityFacingCapturePose(GameSession game)
+    {
+        object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
+            ?? throw new InvalidOperationException("RenderCheck cannot find the active game module.");
+        var player = (LUO.Game.Movement.SourcePlayer)(typeof(LUO.Game.LuoGameModule)
+            .GetField("player", PrivateInstance)?.GetValue(module)
+            ?? throw new InvalidOperationException("RenderCheck cannot find the active player."));
+        // Captured from the live Unity Main Camera / Player in luo.first-level.
+        player.Reset(new Vector3(-31.2290688f, 0.5015189f, 16.4735928f),
+            new Quaternion(0.07547909f, 0.49809736f, -0.0435778759f, 0.86273f));
+        game.Context.Camera.VerticalFov = 73.73979f;
+        game.Context.Camera.Near = 0.19f;
+        game.Context.Camera.Far = 1000f;
+    }
+
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.NonPublicMethods,
+        typeof(LUO.Game.LuoGameModule))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicMethods,
+        typeof(LUO.Game.Weapons.PlayerPortalPlacement))]
+    private static void PlaceUnityFacingPortalFixture(GameSession game)
+    {
+        var placement = GetPortalPlacement(game);
+        var world = game.Context.WorldQuery ?? game.Context.Physics;
+        void Place(int slot, string hostName, Vector3 position, Vector3 outward, Quaternion portalRotation)
+        {
+            var host = game.Context.Level.Objects.FirstOrDefault(obj => obj.Name == hostName)
+                ?? throw new InvalidOperationException($"Unity-facing portal capture cannot find {hostName}.");
+            Vector3 hitPoint = position - outward * 0.001f;
+            var hit = new PhysicsHit(0, host.Id, 0f, 0f, outward, hitPoint);
+            placement.ResetVfxScale(slot);
+            if (!placement.TryPlace(world, slot, hit, portalRotation, game.Context.Level.Objects, out string? error))
+                throw new InvalidOperationException($"Unity-facing portal placement failed for slot {slot}: {error}");
+            placement.SetPortalPlaced(slot, true);
+        }
+
+        // Unity's current recursive reference has one portal on each facing wall.
+        Place(0, "Cube (8)", new Vector3(-34.859f, 1.5668f, 16.3364582f), Vector3.UnitX,
+            new Quaternion(3.7695602e-7f, -0.7071068f, -3.7695602e-7f, 0.7071068f));
+        Place(1, "Cube (6)", new Vector3(-28.951f, 1.5668f, 16.2947369f), -Vector3.UnitX,
+            new Quaternion(-3.778456e-7f, 0.7071068f, -3.778456e-7f, 0.7071068f));
+
+        object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
+            ?? throw new InvalidOperationException("RenderCheck cannot find the active game module.");
+        MethodInfo sync = typeof(LUO.Game.LuoGameModule).GetMethod("SyncGunPortalsAfterPlace", PrivateInstance)
+            ?? throw new InvalidOperationException("RenderCheck cannot find SyncGunPortalsAfterPlace.");
+        sync.Invoke(module, [game.Context]);
+        Console.WriteLine("Unity-facing recursive fixture placed from live Unity positions: Portal 1/Cube (8), Portal 2/Cube (6).");
+    }
+
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicMethods,
+        "LUO.Game.Gameplay.PortalCameraMath", "LUO.Game")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "The opt-in portal capture keeps PortalCameraMath through DynamicDependency.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075",
+        Justification = "The opt-in portal capture keeps PortalCameraMath through DynamicDependency.")]
+    private static void LogUnityFacingCapturePose(GameSession game)
+    {
+        var placement = GetPortalPlacement(game);
+        string frames = string.Join(" | ", placement.BuildPassages().Select(passage =>
+            $"{passage.Entry.Id}->{passage.Exit.Id} pos={Format(passage.Entry.Frame.Position)} rot={Format(passage.Entry.Frame.Rotation)} normal={Format(passage.Entry.Frame.Normal)} half={Format(passage.Entry.Frame.HalfSize)}"));
+        Type mathType = typeof(LUO.Game.LuoGameModule).Assembly.GetType("LUO.Game.Gameplay.PortalCameraMath")
+            ?? throw new InvalidOperationException("RenderCheck cannot find portal camera math.");
+        MethodInfo buildViewProjection = mathType.GetMethod("BuildViewProjection", BindingFlags.Static | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("RenderCheck cannot find portal view-projection builder.");
+        float aspect = game.Context.Presentation is { Width: > 0, Height: > 0 } presentation
+            ? presentation.Width / (float)presentation.Height
+            : 16f / 9f;
+        string views = string.Join(" | ", game.Context.Rendering.Views
+            .Where(static view => view.Enabled && view.Target.StartsWith("luo.portal.gun.", StringComparison.Ordinal))
+            .Select(view =>
+            {
+                var viewProjection = (Matrix4x4)(buildViewProjection.Invoke(null,
+                    [view.Camera, aspect, view.ClipPlane])
+                    ?? throw new InvalidOperationException("RenderCheck got no portal view-projection matrix."));
+                Matrix4x4 viewMatrix = Matrix4x4.CreateTranslation(-view.Camera.Position) *
+                    Matrix4x4.CreateFromQuaternion(Quaternion.Conjugate(Quaternion.Normalize(view.Camera.Rotation)));
+                Matrix4x4.Invert(viewMatrix, out Matrix4x4 inverseView);
+                Matrix4x4 projection = inverseView * viewProjection;
+                Vector4 cameraClipPlane = PortalObliqueClip.WorldPlaneToCamera(viewMatrix, view.ClipPlane);
+                Vector3[] probes =
+                [
+                    new(-28.951f, 1.5668f, 16.2947369f),
+                    new(-28.951f, 2.0668f, 16.2947369f),
+                    new(-28.951f, 1.5668f, 16.5447369f),
+                    new(-28.951f, 1.0668f, 16.2947369f)
+                ];
+                string projected = string.Join(";", probes.Select(point =>
+                {
+                    Vector4 clip = Vector4.Transform(new Vector4(point, 1f), viewProjection);
+                    return $"{Format(point)}=>({clip.X / clip.W:R},{clip.Y / clip.W:R},{clip.Z / clip.W:R})";
+                }));
+                return $"{view.Target} pos={Format(view.Camera.Position)} rot={Format(view.Camera.Rotation)} clip={Format(view.ClipPlane)} cameraClip={Format(cameraClipPlane)} projection={FormatMatrix(projection)} vp={FormatMatrix(viewProjection)} probes=[{projected}]";
+            }));
+        Console.WriteLine($"Unity-facing capture camera pos={Format(game.Context.Camera.Position)} rot={Format(game.Context.Camera.Rotation)} fov={game.Context.Camera.VerticalFov:R} near={game.Context.Camera.Near:R} far={game.Context.Camera.Far:R} frames=[{frames}] views=[{views}]");
+    }
+
+    private static string FormatMatrix(Matrix4x4 m) =>
+        $"[{m.M11:R},{m.M12:R},{m.M13:R},{m.M14:R};{m.M21:R},{m.M22:R},{m.M23:R},{m.M24:R};{m.M31:R},{m.M32:R},{m.M33:R},{m.M34:R};{m.M41:R},{m.M42:R},{m.M43:R},{m.M44:R}]";
+
+    private static string Format(Vector2 value) => string.Create(CultureInfo.InvariantCulture,
+        $"<{value.X:R},{value.Y:R}>");
 
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields, typeof(LUO.Game.LuoGameModule))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicMethods,
