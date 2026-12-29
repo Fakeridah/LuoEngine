@@ -27,7 +27,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <array>
-#include <chrono>
 #include <cmath>
 #include <cfloat>
 #include <climits>
@@ -57,6 +56,7 @@ constexpr uint32_t ScreenTexture = 32;
 constexpr uint32_t PortalSlot1 = 256;
 // Unity Portal.SetPortalEffectRenderOrder: later placed VFX renders after its partner.
 constexpr uint32_t PortalFringeRenderAfterPartner = 128;
+constexpr uint32_t PortalFringeRenderBeforePartner = 512;
 // Managed flag: Portals/Outline mesh on the main view (stencil ref 0).
 // portalWhite / portalBlack noise fringe (alpha clip), drawn after portal composite.
 constexpr uint32_t PortalFringe = 1024;
@@ -143,7 +143,7 @@ bool Mirrored(const LuoMat4& m) {
 bool ValidFrame(const LuoFrame& f) {
     return Finite(f.viewProjection) && Finite(f.cameraPosition) && Finite(f.lightDirection) &&
         Finite(f.lightColor) && Finite(f.ambient) && Finite(f.clearColor) && Finite(f.portalOverlapColor) &&
-        Finite(f.lightIntensity);
+        Finite(f.lightIntensity) && Finite(f.timeSeconds);
 }
 bool ValidDraw(const LuoDraw& d) {
     const auto& m = d.material;
@@ -152,7 +152,7 @@ bool ValidDraw(const LuoDraw& d) {
         Finite(m.normalStrength) && Finite(m.occlusionStrength) &&
         (!(m.flags & ScreenTexture) || m.baseTexture != 0) &&
         (!(m.flags & LuoPreserveTransparentSpecular) || ((m.flags & Transparent) && !(m.flags & (AlphaClip | LUO_RENDER_UNLIT | ScreenTexture)))) &&
-        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalFringeRenderAfterPartner | PortalSlot1 | PortalFringe | PortalGunStencil | PortalBatchBit0 | PortalBatchBit1 | PortalBatchBit2 | PortalBatchBit3));
+        !(m.flags & ~(Transparent | AlphaClip | DoubleSided | LUO_RENDER_UNLIT | LUO_RENDER_NO_SHADOW | ScreenTexture | LuoPreserveTransparentSpecular | PortalFringeRenderAfterPartner | PortalFringeRenderBeforePartner | PortalSlot1 | PortalFringe | PortalGunStencil | PortalBatchBit0 | PortalBatchBit1 | PortalBatchBit2 | PortalBatchBit3));
 }
 template<class T, class F> T Safe(T fallback, F&& f) noexcept {
     try { LuoSetError(""); return f(); }
@@ -365,9 +365,6 @@ struct Renderer {
     ComPtr<ID3D11ShaderResourceView> smaaArea, smaaSearch;
     ComPtr<ID3D11SamplerState> pointClampSampler;
     ComPtr<ID3D11PixelShader> ps, shadowPs, downsamplePs, extractPs, blurHPs, blurVPs, compositePs, decalPs, spritePs, particlePs, portalCompositePs, portalDepthPs, portalNearCapPs, portalOverlapPs, portalDepthFixPs, portalFringePs;
-    float portalFringePhase = 0.f;
-    std::chrono::steady_clock::time_point portalFringeEpoch{};
-    bool portalFringeEpochSet = false;
     ComPtr<ID3D11Buffer> portalCapBuffer;
     ComPtr<ID3D11PixelShader> urpPrefilterPs, urpHorizontalPs, urpVerticalPs, urpUpsamplePs, fxaaPs, upscalePs, easuPs, rcasPs;
     ComPtr<ID3D11PixelShader> normalsPs, aoPs, aoBlurPs, depthResolvePs, skyPs, diffuseEnvPs, specularEnvPs, surfacePs;
@@ -1447,7 +1444,7 @@ struct Renderer {
         g.materialFlags = m.flags;
         g.textureFlags = (m.baseTexture ? 1u : 0u) | (m.normalTexture ? 2u : 0u) |
             (m.metalSmoothTexture ? 4u : 0u) | (m.occlusionTexture ? 8u : 0u) | (m.emissionTexture ? 16u : 0u);
-        if (m.flags & PortalFringe) g.pad[0] = portalFringePhase;
+        if (m.flags & PortalFringe) g.pad[0] = frame.timeSeconds;
         if (lightmap && lightmap->colorTexture) {
             g.lightmapScaleOffset = lightmap->scaleOffset; g.lightmapEnabled = 1;
             g.directionalLightmap = lightmap->directionTexture ? 1 : 0;
@@ -1759,6 +1756,7 @@ struct Renderer {
     }
     void BuildVisibility(uint32_t targetId, UINT width, UINT height) {
         drawVisible.assign(draws.size(), 0);
+        const bool useOcclusion = (frame.flags & LUO_FRAME_DISABLE_OCCLUSION_CULLING) == 0;
         std::vector<size_t> opaque, transparent;
         std::vector<OcclusionItem> opaqueItems, transparentItems;
         for (size_t i = 0; i < draws.size(); ++i) {
@@ -1766,11 +1764,30 @@ struct Renderer {
             if (d.material.flags & ScreenTexture) { drawVisible[i] = 1; continue; }
             LuoVec3 lo{}, hi{}; WorldBounds(d, lo, hi);
             if (!FrustumVisible(lo, hi)) continue;
+            if (d.material.flags & PortalFringe) {
+                // These live aperture child renderers sit only millimeters in front of their host wall.
+                // Unity keeps them visible; the coarse main-view Hi-Z test otherwise hides both layers.
+                drawVisible[i] = 1;
+                continue;
+            }
             OcclusionItem item{ lo, 0, hi, 0 };
             if (OpaqueOccluder(d)) { opaque.push_back(i); opaqueItems.push_back(item); }
             else { transparent.push_back(i); transparentItems.push_back(item); }
         }
         auto& history = EnsureOcclusion(targetId, width, height);
+        if (!useOcclusion) {
+            // Unity portal cameras disable occlusion culling. Keep the depth prepass
+            // for depth-tested particles, but submit every frustum-visible scene draw.
+            DepthPrepass(history, opaque, true);
+            for (size_t i : opaque) drawVisible[i] = 1;
+            for (size_t i : transparent) drawVisible[i] = 1;
+            std::vector<QueuedParticle> kept; kept.reserve(particles.size());
+            for (const auto& particle : particles)
+                if (ParticleInView(particle.particle)) kept.push_back(particle);
+            particles.swap(kept);
+            history.valid = false;
+            return;
+        }
         float dx = frame.cameraPosition.x - history.camera.x, dy = frame.cameraPosition.y - history.camera.y, dz = frame.cameraPosition.z - history.camera.z;
         if (history.valid && dx * dx + dy * dy + dz * dz > 4.f) history.valid = false;
         std::vector<size_t> early = opaque, late;
@@ -1971,47 +1988,27 @@ struct Renderer {
         return static_cast<int>(((f & PortalBatchBit0) ? 1 : 0) | ((f & PortalBatchBit1) ? 2 : 0) |
             ((f & PortalBatchBit2) ? 4 : 0) | ((f & PortalBatchBit3) ? 8 : 0));
     }
-    void SyncPortalFringeTime() {
-        auto now = std::chrono::steady_clock::now();
-        if (!portalFringeEpochSet) { portalFringeEpoch = now; portalFringeEpochSet = true; }
-        // Unity Ridah.hlsl: iTime = _Time.y (seconds).
-        portalFringePhase = std::chrono::duration<float>(now - portalFringeEpoch).count();
-    }
-    void DrawPortalFringes(ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light, bool depthTest) {
+    void DrawPortalFringe(const RenderDraw& d, ID3D11RenderTargetView* color,
+        ID3D11DepthStencilView* depth, const LuoMat4& light, bool shadows) {
+        // Unity PortalWrite / PortalBlack are transparent renderers. Keep each
+        // fringe in the same back-to-front queue as the world's transparents;
+        // the previous portal-only pass incorrectly forced every fringe ahead
+        // of all glass, particles and other transparent scene renderers.
         context->OMSetRenderTargets(1, &color, depth);
         SetFrame(frame, light, shadows, clipPlane, aoReady);
-        // Unity PortalWhite.shadergraph / PortalBlack.shadergraph + PortalWrite.mat / PortalBlack.mat:
-        // Transparent + AlphaClip (0.01), ZTest LEqual, no stencil participation.
-        // PortalWrite: Premultiply, ZWrite Off. PortalBlack (_ZWrite: 1): Alpha blend, ZWrite On.
-        auto drawFringe = [&](const LuoDraw& d, ID3D11DepthStencilState* depthState, UINT stencilRef) {
-            const bool white = d.material.emission.x > 1e-4f || d.material.emission.y > 1e-4f || d.material.emission.z > 1e-4f;
-            context->OMSetBlendState(white ? premultipliedBlend.Get() : alphaBlend.Get(), nullptr, 0xffffffff);
-            context->OMSetDepthStencilState(depthState, stencilRef);
-            BindMesh(d, false, nullptr);
-            context->RSSetState(raster[0][1][0].Get());
-            context->VSSetShader(vs.Get(), nullptr, 0);
-            context->PSSetShader(portalFringePs.Get(), nullptr, 0);
-            BindMaterial(d.material, false, nullptr);
-            context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
-        };
-        std::vector<size_t> fringeDraws;
-        fringeDraws.reserve(draws.size());
-        for (size_t i = 0; i < draws.size(); ++i)
-            if (DrawIsVisible(i) && (draws[i].material.flags & PortalFringe))
-                fringeDraws.push_back(i);
-        // Managed code carries Unity's relative sortingOrder as an explicit
-        // draw flag. This makes the actual D3D11 submissions honor the later
-        // portal even if the surrounding scene object list is reordered.
-        std::stable_sort(fringeDraws.begin(), fringeDraws.end(), [&](size_t a, size_t b) {
-            const bool afterA = (draws[a].material.flags & PortalFringeRenderAfterPartner) != 0;
-            const bool afterB = (draws[b].material.flags & PortalFringeRenderAfterPartner) != 0;
-            return !afterA && afterB;
-        });
-        for (size_t i : fringeDraws) {
-            const auto& d = draws[i];
-            const bool white = d.material.emission.x > 1e-4f || d.material.emission.y > 1e-4f || d.material.emission.z > 1e-4f;
-            drawFringe(d, depthTest ? (white ? depthRead.Get() : depthWrite.Get()) : noDepth.Get(), 0);
-        }
+        const bool white = d.material.emission.x > 1e-4f || d.material.emission.y > 1e-4f || d.material.emission.z > 1e-4f;
+        context->OMSetBlendState(white ? premultipliedBlend.Get() : alphaBlend.Get(), nullptr, 0xffffffff);
+        // PortalWhite.shadergraph and PortalBlack.shadergraph are both
+        // transparent with ZWrite Control=Auto, so neither fringe writes
+        // scene depth. Let their Unity-matched sortingOrder decide which
+        // alpha layer wins where the aperture meshes overlap.
+        context->OMSetDepthStencilState(depthRead.Get(), 0);
+        BindMesh(d, false, nullptr);
+        context->RSSetState(raster[0][1][0].Get());
+        context->VSSetShader(vs.Get(), nullptr, 0);
+        context->PSSetShader(portalFringePs.Get(), nullptr, 0);
+        BindMaterial(d.material, false, nullptr);
+        context->DrawIndexed(MeshFor(d.mesh).indexCount, 0, 0);
         context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
         context->OMSetDepthStencilState(depthRead.Get(), 0);
     }
@@ -2103,7 +2100,6 @@ struct Renderer {
             context->OMSetDepthStencilState(portalStencilClear.Get(), 0);
             context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
             context->Draw(3, 0);
-            DrawPortalFringes(color, depth, shadows, light, true);
             return;
         }
         auto runPairComposite = [&](std::vector<size_t>& portalIndices, int batchId) {
@@ -2175,7 +2171,6 @@ struct Renderer {
                 context->OMSetBlendState(noColor.Get(), nullptr, 0xffffffff);
                 context->Draw(3, 0);
                 CompositePortalDraw(portalIndices[0], true, false, 0, color, depth, shadows, light, true);
-                DrawPortalFringes(color, depth, shadows, light, true);
                 return;
             }
             // PortalViews.GetFrontPortalIndex evaluates the live portal roots
@@ -2258,6 +2253,32 @@ struct Renderer {
                                 std::fprintf(stderr, "%s(%u,%u)=0x%02X:%02X%02X%02X",
                                     i ? "/" : "", xs[i], y, pixel[3], pixel[0], pixel[1], pixel[2]);
                             }
+                            for (size_t index : portalIndices) {
+                                const auto& portalDraw = draws[index];
+                                XMVECTOR worldCenter = XMVectorSet(portalDraw.world.m[12] + 1.0f,
+                                    portalDraw.world.m[13], portalDraw.world.m[14], 1.0f);
+                                XMFLOAT4 clip{};
+                                XMStoreFloat4(&clip, XMVector4Transform(worldCenter, Matrix(frame.viewProjection)));
+                                if (clip.w > 1e-6f) {
+                                    UINT sx = static_cast<UINT>(std::clamp((clip.x / clip.w * .5f + .5f) * depthDesc.Width,
+                                        0.f, float(depthDesc.Width - 1)));
+                                    UINT sy = static_cast<UINT>(std::clamp((.5f - clip.y / clip.w * .5f) * depthDesc.Height,
+                                        0.f, float(depthDesc.Height - 1)));
+                                    const auto* pixel = bytes + static_cast<size_t>(sy) * mapped.RowPitch + static_cast<size_t>(sx) * 4u;
+                                    uint32_t rawDepth = uint32_t(pixel[0]) | (uint32_t(pixel[1]) << 8) | (uint32_t(pixel[2]) << 16);
+                                    std::fprintf(stderr, " PortalMaskDepth slot%d screen=(%u,%u) z=%.8f scene=%.8f stencil=0x%02X",
+                                        PortalSlot(portalDraw), sx, sy, clip.z / clip.w,
+                                        float(rawDepth) / 16777215.f, pixel[3]);
+                                }
+                            }
+                            size_t stencilCounts[16]{};
+                            for (UINT row = 0; row < depthDesc.Height; ++row) {
+                                const auto* rowBytes = bytes + static_cast<size_t>(row) * mapped.RowPitch;
+                                for (UINT column = 0; column < depthDesc.Width; ++column)
+                                    ++stencilCounts[rowBytes[static_cast<size_t>(column) * 4u + 3u] & 0x0fu];
+                            }
+                            std::fprintf(stderr, " stencilCounts(0/4/8/12)=%zu/%zu/%zu/%zu",
+                                stencilCounts[0], stencilCounts[4], stencilCounts[8], stencilCounts[12]);
                             std::fprintf(stderr, "\n");
                             context->Unmap(staging.Get(), 0);
                         } else std::fprintf(stderr, "PortalStencilProbe mapHr=0x%08X\n", static_cast<unsigned>(mapHr));
@@ -2397,7 +2418,6 @@ struct Renderer {
                 LogPortalColorProbe(color, label);
             }
         }
-        DrawPortalFringes(color, depth, shadows, light, true);
         LogPortalColorProbe(color, "afterPortalPass");
     }
     void Fullscreen(ID3D11VertexShader* vertex, ID3D11PixelShader* pixel) {
@@ -2893,7 +2913,6 @@ struct Renderer {
         Unbind();
     }
     void Execute() {
-        SyncPortalFringeTime();
         Target& output = TargetFor(frame.target);
         bool scaled = frame.target == 0 && renderPercent < 100;
         if (scaled) {
@@ -2931,6 +2950,33 @@ struct Renderer {
         }
         aoReady = false;
         BuildVisibility(frame.target, target.width, target.height);
+        if (frame.target == 0 && (frame.portalOverlapFlags & 0x80000000u) &&
+            std::getenv("LUO_PORTAL_OVERLAP_DIAGNOSTICS") != nullptr) {
+            size_t fringeCandidates = 0;
+            for (size_t i = 0; i < draws.size(); ++i) {
+                const auto& d = draws[i];
+                if (!(d.material.flags & PortalFringe)) continue;
+                std::fprintf(stderr,
+                    "PortalFringeVisibility index=%zu mesh=%u flags=0x%08X visible=%d pos=(%.5f,%.5f,%.5f)\n",
+                    i, d.mesh, d.material.flags, DrawIsVisible(i) ? 1 : 0,
+                    d.world.m[12], d.world.m[13], d.world.m[14]);
+                ++fringeCandidates;
+            }
+            std::fprintf(stderr, "PortalFringeVisibility totalDraws=%zu candidates=%zu\n", draws.size(), fringeCandidates);
+            size_t nearOpaqueDraws = 0;
+            for (size_t i = 0; i < draws.size(); ++i) {
+                const auto& d = draws[i];
+                if (d.material.flags & (PortalFringe | ScreenTexture | Transparent)) continue;
+                const float dx = d.world.m[12] - frame.cameraPosition.x;
+                const float dy = d.world.m[13] - frame.cameraPosition.y;
+                const float dz = d.world.m[14] - frame.cameraPosition.z;
+                if (dx * dx + dy * dy + dz * dz > 16.f) continue;
+                std::fprintf(stderr, "PortalNearOpaqueDraw index=%zu mesh=%u flags=0x%08X visible=%d pos=(%.5f,%.5f,%.5f)\n",
+                    i, d.mesh, d.material.flags, DrawIsVisible(i) ? 1 : 0, d.world.m[12], d.world.m[13], d.world.m[14]);
+                ++nearOpaqueDraws;
+            }
+            std::fprintf(stderr, "PortalNearOpaqueDraw total=%zu\n", nearOpaqueDraws);
+        }
         bool shadows; LuoMat4 light = ShadowMatrix(shadows);
         if (shadows) ShadowPass(light);
         AmbientPass(target,light);
@@ -2981,13 +3027,17 @@ struct Renderer {
         context->OMSetRenderTargets(temporal ? 5 : multisample ? 4 : 3,outputs,depth);
         context->OMSetDepthStencilState(depthWrite.Get(),0); context->OMSetBlendState(nullptr,nullptr,0xffffffff);
         SetFrame(frame,light,shadows,clipPlane,aoReady);
-        struct TransparentItem { const RenderDraw* mesh; const QueuedParticle* particle; const LuoGpuParticleDraw* gpu; float depth; };
+        struct TransparentItem { const RenderDraw* mesh; const QueuedParticle* particle; const LuoGpuParticleDraw* gpu; float depth; int sortingOrder = 0; };
         std::vector<TransparentItem> transparent;
         transparent.reserve(draws.size()+particles.size()+gpuParticleDrawCount);
         for (size_t i = 0; i < draws.size(); ++i) {
             if (!DrawIsVisible(i)) continue;
             const auto& d = draws[i];
-            if (d.material.flags & PortalFringe) continue;
+            if (d.material.flags & PortalFringe) {
+                const int sortingOrder = (d.material.flags & PortalFringeRenderBeforePartner) ? -1 : 0;
+                transparent.push_back({&d,nullptr,nullptr,Distance(d),sortingOrder});
+                continue;
+            }
             // Main and recursive portal masks are submitted after the opaque pass.
             if (d.material.flags & ScreenTexture) continue;
             if ((d.material.flags & Transparent) && !(d.material.flags & AlphaClip)) transparent.push_back({&d,nullptr,nullptr,Distance(d)});
@@ -3017,7 +3067,6 @@ struct Renderer {
                 if (!DrawIsVisible(i) || !(draws[i].material.flags & ScreenTexture)) continue;
                 DrawMesh(draws[i], false, false, &draws[i].lightmap);
             }
-            DrawPortalFringes(color, depth, shadows, light, true);
         }
         for (const auto& p : particles) transparent.push_back({nullptr,&p,nullptr,p.depth});
         for (UINT i=0;i<gpuParticleDrawCount;++i)
@@ -3026,8 +3075,21 @@ struct Renderer {
             bool opaqueA=a.gpu && a.gpu->blend==LUO_PARTICLE_OPAQUE;
             bool opaqueB=b.gpu && b.gpu->blend==LUO_PARTICLE_OPAQUE;
             if(opaqueA!=opaqueB) return opaqueA;
+            if(a.sortingOrder!=b.sortingOrder) return a.sortingOrder<b.sortingOrder;
             return a.depth>b.depth;
         });
+        if (frame.target == 0 && (frame.portalOverlapFlags & 0x80000000u)) {
+            std::fprintf(stderr, "PortalTransparentOrder target=0 items=%zu fringes=", transparent.size());
+            bool firstFringe = true;
+            for (size_t i = 0; i < transparent.size(); ++i) {
+                const auto& item = transparent[i];
+                if (!item.mesh || !(item.mesh->material.flags & PortalFringe)) continue;
+                std::fprintf(stderr, "%s%zu:slot%d:sort%d:depth%.6f",
+                    firstFringe ? "" : ",", i, PortalSlot(*item.mesh), item.sortingOrder, item.depth);
+                firstFringe = false;
+            }
+            std::fprintf(stderr, "\n");
+        }
         context->OMSetDepthStencilState(depthRead.Get(),0);
         std::vector<const QueuedParticle*> group;
         auto flushParticles=[&] { if (!group.empty()) { ParticlePass(group); group.clear(); } };
@@ -3101,8 +3163,11 @@ struct Renderer {
             } else {
                 flushParticles();
                 const auto* d=item.mesh;
-                context->OMSetBlendState((d->material.flags & LuoPreserveTransparentSpecular) ? premultipliedBlend.Get() : alphaBlend.Get(),nullptr,0xffffffff);
-                DrawMesh(*d,false,false,&d->lightmap,d->surface.kind ? &d->surface : nullptr);
+                if (d->material.flags & PortalFringe) DrawPortalFringe(*d,color,depth,light,shadows);
+                else {
+                    context->OMSetBlendState((d->material.flags & LuoPreserveTransparentSpecular) ? premultipliedBlend.Get() : alphaBlend.Get(),nullptr,0xffffffff);
+                    DrawMesh(*d,false,false,&d->lightmap,d->surface.kind ? &d->surface : nullptr);
+                }
             }
             if(!item.gpu) ++itemIndex;
         }
@@ -3125,7 +3190,8 @@ struct Renderer {
                     group.push_back(&p);
                 } else if(item.gpu) {
                     flushReactive(); itemIndex=drawGpuGroup(itemIndex,true); continue;
-                } else { flushReactive(); DrawReactive(*item.mesh); }
+                } else if(item.mesh->material.flags & PortalFringe) { flushReactive(); }
+                else { flushReactive(); DrawReactive(*item.mesh); }
                 ++itemIndex;
             }
             flushReactive();

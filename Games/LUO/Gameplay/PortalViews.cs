@@ -42,7 +42,7 @@ public sealed class PortalViews : IDisposable
         target.StartsWith("luo.portal.gun.", StringComparison.Ordinal) ||
         target.StartsWith("luo.portal.level.", StringComparison.Ordinal);
 
-    public PortalViews(GameContext context, PortalNetwork network, int depth = 7,
+    public PortalViews(GameContext context, PortalNetwork network, int depth = 2,
         int width = 0, int height = 0, int maxViews = 56,
         IReadOnlyList<PortalSide>? unpairedSides = null, int lastPlacedPortalIndex = -1,
         IReadOnlyDictionary<uint, float>? vfxScales = null)
@@ -755,13 +755,13 @@ public sealed class PortalViews : IDisposable
                 // Unity Portal.SetPortalEffectRenderOrder sets sortingOrder on
                 // the two VFX renderers. Carry that order to the native fringe
                 // pass explicitly instead of depending on Level.Objects order.
-                SetFringeRenderAfterPartner(earlierFringe, renderAfterPartner: false);
-                SetFringeRenderAfterPartner(laterFringe, renderAfterPartner: true);
+                SetFringeRenderOrder(earlierFringe, beforePartner: true, afterPartner: false);
+                SetFringeRenderOrder(laterFringe, beforePartner: false, afterPartner: true);
             }
             else
             {
-                SetFringeRenderAfterPartner(gunFringeA, renderAfterPartner: false);
-                SetFringeRenderAfterPartner(gunFringeB, renderAfterPartner: false);
+                SetFringeRenderOrder(gunFringeA, beforePartner: false, afterPartner: false);
+                SetFringeRenderOrder(gunFringeB, beforePartner: false, afterPartner: false);
                 float blueDistance = (VisualPortalFrame(PortalNetwork.WeaponBlueId, blueFrame).Position -
                     camera.Position).LengthSquared();
                 float orangeDistance = (VisualPortalFrame(PortalNetwork.WeaponOrangeId, orangeFrame).Position -
@@ -900,13 +900,18 @@ public sealed class PortalViews : IDisposable
         }
     }
 
-    private static void SetFringeRenderAfterPartner(SceneObject fringe, bool renderAfterPartner)
+    private static void SetFringeRenderOrder(SceneObject fringe, bool beforePartner, bool afterPartner)
     {
-        const string sortOrderProperty = "portalFringeRenderAfterPartner";
-        if (renderAfterPartner)
-            fringe.Properties[sortOrderProperty] = "1";
+        const string beforeProperty = "portalFringeRenderBeforePartner";
+        const string afterProperty = "portalFringeRenderAfterPartner";
+        if (beforePartner)
+            fringe.Properties[beforeProperty] = "1";
         else
-            fringe.Properties.Remove(sortOrderProperty);
+            fringe.Properties.Remove(beforeProperty);
+        if (afterPartner)
+            fringe.Properties[afterProperty] = "1";
+        else
+            fringe.Properties.Remove(afterProperty);
     }
 
     internal static bool AreAperturesCoincident(PortalFrame a, PortalFrame b)

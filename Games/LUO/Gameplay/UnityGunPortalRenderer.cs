@@ -131,6 +131,7 @@ internal sealed class UnityGunPortalRenderer
             Camera = new CameraState(),
             MatchMainViewportAspect = true
         };
+        view.Features.DisableOcclusionCulling = true;
         SceneLighting.Apply(worldObjects, view.Features);
         var objects = new List<SceneObject>(worldObjects.Length);
         foreach (var obj in worldObjects)
