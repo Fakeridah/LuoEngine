@@ -120,7 +120,12 @@ public sealed partial class LuoGameModule
             var row = settingsMenu.Rows.FirstOrDefault(r => r.Action == action && r.Enabled && r.Adjustable);
             if (row == null) return false;
             if (row.Slider is float fraction)
-                return SetSecondaryMenuSlider(context, action, fraction + Math.Sign(direction) * .02f);
+            {
+                float step = action == SecondaryMenuAction.SettingsPortalRecursionDepth
+                    ? 1f / (PortalRecursionSettings.MaximumDepth - PortalRecursionSettings.MinimumDepth)
+                    : .02f;
+                return SetSecondaryMenuSlider(context, action, fraction + Math.Sign(direction) * step);
+            }
             PlayCue(context, "Audio/ui.wav", AudioBus.Ui);
             ApplySettingsMenuChange(context, action, direction);
             return true;

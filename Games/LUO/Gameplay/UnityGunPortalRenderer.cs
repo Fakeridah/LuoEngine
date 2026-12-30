@@ -37,6 +37,7 @@ internal sealed class UnityGunPortalRenderer
     public uint CompositeBatchIdValue => compositeBatchId;
     private int width, height;
     private readonly int recursionDepth;
+    private readonly float textureScale;
     private uint nextRtSurfaceId;
 
     public UnityGunPortalRenderer(
@@ -58,7 +59,8 @@ internal sealed class UnityGunPortalRenderer
         uint entryIdSlot0 = PortalNetwork.WeaponBlueId,
         uint entryIdSlot1 = PortalNetwork.WeaponOrangeId,
         uint rtSurfaceIdBase = 0xA000_0000u,
-        uint? compositeBatchId = null)
+        uint? compositeBatchId = null,
+        float textureScale = PortalRecursionSettings.DefaultTextureScale)
     {
         this.context = context;
         this.network = network;
@@ -74,6 +76,7 @@ internal sealed class UnityGunPortalRenderer
         this.width = width;
         this.height = height;
         this.recursionDepth = recursionDepth;
+        this.textureScale = PortalRecursionSettings.NormalizeTextureScale(textureScale);
         this.rtNamespace = rtNamespace;
         this.entryIdSlot0 = entryIdSlot0;
         this.entryIdSlot1 = entryIdSlot1;
@@ -106,9 +109,11 @@ internal sealed class UnityGunPortalRenderer
 
         for (int slot = 0; slot < PortalCount; slot++)
         {
-            AddTarget(FallbackTarget(slot), recursionDepth - 1);
             for (int d = 0; d < recursionDepth; d++)
+            {
+                AddTarget(FallbackTarget(slot, d), d);
                 AddTarget(RtTarget(slot, d), d);
+            }
         }
 
         for (int slot = 0; slot < PortalCount; slot++)
@@ -124,7 +129,7 @@ internal sealed class UnityGunPortalRenderer
     private void BuildRtLayer(int slot, int depth, PortalPassage passage)
     {
         string target = RtTarget(slot, depth);
-        string childTex = depth + 1 < recursionDepth ? RtTarget(slot, depth + 1) : FallbackTarget(slot);
+        string childTex = depth + 1 < recursionDepth ? RtTarget(slot, depth + 1) : FallbackTarget(slot, depth);
         var view = new SceneRenderView
         {
             Target = target,
@@ -208,11 +213,11 @@ internal sealed class UnityGunPortalRenderer
                 bool childRendered = layer.Depth + 1 < poses.Count;
                 layer.EntrySurfaceClone.Material.BaseTexture = childRendered
                     ? RtTarget(slot, layer.Depth + 1)
-                    : FallbackTarget(slot);
+                    : FallbackTarget(slot, layer.Depth);
                 // Unity snapshots the last valid recursion RT, which may be
                 // shallower than recursionDepth when the portal leaves view.
                 if (!childRendered)
-                    layer.View.SnapshotTarget = FallbackTarget(slot);
+                    layer.View.SnapshotTarget = FallbackTarget(slot, layer.Depth);
                 ApplySurfaceTransform(layer.EntrySurfaceClone, passage.Entry.Id, passage.Entry.Frame);
                 // Unity RecursivePortalCamera: every pose in the built chain renders each
                 // frame (deepest-first). Per-layer frustum gating here left child RTs stale
@@ -336,7 +341,7 @@ internal sealed class UnityGunPortalRenderer
             if (targetNames.Contains(t.Name))
             {
                 var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height,
-                    PortalViews.TargetDepth(t.Name, recursionDepth));
+                    PortalViews.TargetDepth(t.Name, recursionDepth), textureScale);
                 context.Rendering.Targets[i] = new(t.Name, targetWidth, targetHeight);
             }
         }
@@ -350,7 +355,8 @@ internal sealed class UnityGunPortalRenderer
             context.Rendering.Targets.RemoveAll(t => t.Name == view.Target);
         }
         for (int slot = 0; slot < PortalCount; slot++)
-            context.Rendering.Targets.RemoveAll(t => t.Name == FallbackTarget(slot));
+            for (int depth = 0; depth < recursionDepth; depth++)
+                context.Rendering.Targets.RemoveAll(t => t.Name == FallbackTarget(slot, depth));
         layers.Clear();
         views.Clear();
     }
@@ -443,7 +449,8 @@ internal sealed class UnityGunPortalRenderer
     private string RtTarget(int slot, int depth) =>
         $"luo.portal.{rtNamespace}.{slot}.d{depth.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 
-    private string FallbackTarget(int slot) => $"luo.portal.{rtNamespace}.{slot}.fallback";
+    private string FallbackTarget(int slot, int depth) =>
+        $"luo.portal.{rtNamespace}.{slot}.fallback.d{depth.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 
     // Native portal compositing supports four independent reciprocal-pair batches.
     private static uint DefaultCompositeBatchId(string rtNamespace)
@@ -461,7 +468,7 @@ internal sealed class UnityGunPortalRenderer
     private void AddTarget(string name, int depth)
     {
         targetNames.Add(name);
-        var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, depth);
+        var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, depth, textureScale);
         context.Rendering.Targets.Add(new(name, targetWidth, targetHeight));
     }
 

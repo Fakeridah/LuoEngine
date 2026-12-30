@@ -140,6 +140,8 @@ public sealed class GameSettings
     // Null follows the project quality preset. Values 0, 1, 2 select low, medium, high.
     public int? ShadowQuality { get; set; }
     public int RenderScalePercent { get; set; } = 100;
+    public int PortalRecursionDepth { get; set; } = PortalRecursionSettings.DefaultDepth;
+    public float PortalTextureScale { get; set; } = PortalRecursionSettings.DefaultTextureScale;
     // 0 selects linear, 1 selects FSR1, 2 selects the engine temporal upscaler.
     public int UpscalingMode { get; set; } = 1;
     public bool AnisotropicFiltering { get; set; } = true;

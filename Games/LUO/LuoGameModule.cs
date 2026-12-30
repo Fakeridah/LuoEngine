@@ -112,6 +112,8 @@ public sealed partial class LuoGameModule : IGameModule
         if (settings.AntialiasingMode is { } aa && !Enum.IsDefined(aa)) settings.AntialiasingMode = null;
         if (settings.ShadowQuality is < 0 or > 2) settings.ShadowQuality = null;
         settings.RenderScalePercent = Math.Clamp(settings.RenderScalePercent, 50, 100);
+        settings.PortalRecursionDepth = PortalRecursionSettings.NormalizeDepth(settings.PortalRecursionDepth);
+        settings.PortalTextureScale = PortalRecursionSettings.NormalizeTextureScale(settings.PortalTextureScale);
         settings.UpscalingMode = SceneGraphicsSettings.NormalizeUpscalingMode(settings.UpscalingMode);
         settings.Sensitivity = LookSensitivity.Normalize(settings.Sensitivity);
         settings.SpeedFontSize = SpeedFontPolicy.Normalize(settings.SpeedFontSize);
@@ -247,7 +249,8 @@ public sealed partial class LuoGameModule : IGameModule
         if (playerFeatures.RecordOnStart) StartManualRecording(context, notify: false);
         if (portalViews == null && player.Portals.Any)
             portalViews = new PortalViews(context, player.Portals,
-                depth: context.Level.PortalRecursionDepth);
+                depth: settings.PortalRecursionDepth,
+                textureScale: settings.PortalTextureScale);
         UpdateHud(context);
         if (saveRecovery.Warnings.Count > 0) Notify(context, "存档需要检查，详情见日志。");
         Emit("level-start", context.Level.Id);
@@ -335,20 +338,20 @@ public sealed partial class LuoGameModule : IGameModule
 
         if (portalViews == null)
         {
-            portalViews = new PortalViews(context, net, depth: context.Level.PortalRecursionDepth,
+            portalViews = new PortalViews(context, net, depth: settings.PortalRecursionDepth,
                 unpairedSides: unpaired,
                 lastPlacedPortalIndex: weaponLoadout!.PortalPlacement.LastPlacedPortalIndex,
-                vfxScales: BuildVfxScales());
+                vfxScales: BuildVfxScales(), textureScale: settings.PortalTextureScale);
             return;
         }
 
         if (topologyChanged)
         {
             portalViews.Dispose();
-            portalViews = new PortalViews(context, net, depth: context.Level.PortalRecursionDepth,
+            portalViews = new PortalViews(context, net, depth: settings.PortalRecursionDepth,
                 unpairedSides: unpaired,
                 lastPlacedPortalIndex: weaponLoadout!.PortalPlacement.LastPlacedPortalIndex,
-                vfxScales: BuildVfxScales());
+                vfxScales: BuildVfxScales(), textureScale: settings.PortalTextureScale);
             return;
         }
 

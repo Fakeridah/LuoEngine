@@ -28,7 +28,7 @@ public sealed class PortalViews : IDisposable
     private readonly List<(List<SceneObject> List, (int Index, SceneObject Obj)[] Slots)> fringeOrderBaselines = [];
 
     private readonly List<string> targetNames = [];
-    private const float PortalTextureScale = 0.75f; // User: depth 0 full-size, each nested pass scales by 0.75.
+    private readonly float textureScale;
     private int width, height;
     private bool disposed;
     private long lastMainTemporalHistoryRevision;
@@ -42,17 +42,19 @@ public sealed class PortalViews : IDisposable
         target.StartsWith("luo.portal.gun.", StringComparison.Ordinal) ||
         target.StartsWith("luo.portal.level.", StringComparison.Ordinal);
 
-    public PortalViews(GameContext context, PortalNetwork network, int depth = 2,
+    public PortalViews(GameContext context, PortalNetwork network, int depth = PortalRecursionSettings.DefaultDepth,
         int width = 0, int height = 0, int maxViews = 56,
         IReadOnlyList<PortalSide>? unpairedSides = null, int lastPlacedPortalIndex = -1,
-        IReadOnlyDictionary<uint, float>? vfxScales = null)
+        IReadOnlyDictionary<uint, float>? vfxScales = null,
+        float textureScale = PortalRecursionSettings.DefaultTextureScale)
     {
         if (width <= 0 || height <= 0)
             (width, height) = ComputeBaseResolution(context);
-        if (depth < 1 || depth > 10 || width < 1 || height < 1 || maxViews < 1)
+        if (depth < PortalRecursionSettings.MinimumDepth || depth > PortalRecursionSettings.MaximumDepth || width < 1 || height < 1 || maxViews < 1)
             throw new ArgumentOutOfRangeException(nameof(depth));
         this.context = context; this.network = network; this.lastPlacedPortalIndex = lastPlacedPortalIndex;
         recursionDepth = depth;
+        this.textureScale = PortalRecursionSettings.NormalizeTextureScale(textureScale);
         this.width = width; this.height = height;
         var passages = network.Passages;
         var unpaired = unpairedSides ?? Array.Empty<PortalSide>();
@@ -104,7 +106,8 @@ public sealed class PortalViews : IDisposable
         if (weaponGunPipeline)
         {
             unityGunRts = new UnityGunPortalRenderer(context, network, worldObjects, surfaceIds, fringeIds,
-                portalSlots, targetNames, mainSurfaces, mainFringes, mainFrames, mainFringeFrames, width, height, depth);
+                portalSlots, targetNames, mainSurfaces, mainFringes, mainFrames, mainFringeFrames, width, height, depth,
+                textureScale: this.textureScale);
             unityGunRts.Build(gunPassages);
         }
 
@@ -117,7 +120,8 @@ public sealed class PortalViews : IDisposable
                 rtNamespace: "level." + pi.ToString(CultureInfo.InvariantCulture),
                 entryIdSlot0: slot0.Entry.Id, entryIdSlot1: slot1.Entry.Id,
                 rtSurfaceIdBase: 0xB000_0000u + (uint)pi * 0x10_000u,
-                compositeBatchId: compositeBatch);
+                compositeBatchId: compositeBatch,
+                textureScale: this.textureScale);
             levelCam.Build([slot0, slot1]);
             levelReciprocalCameras.Add(levelCam);
         }
@@ -370,12 +374,11 @@ public sealed class PortalViews : IDisposable
         return (1280, 720);
     }
 
-    internal static (int Width, int Height) TargetResolution(int width, int height, int depth)
+    internal static (int Width, int Height) TargetResolution(int width, int height, int depth, float textureScale)
     {
-        // Unity RecursivePortalCamera.EnsureRenderTextures applies
-        // portalTextureScale once to the screen size, then allocates every
-        // recursion depth at that same resolution.
-        float scale = PortalTextureScale;
+        // Depth zero uses the main-camera resolution. Each nested image
+        // applies the configured scale once more.
+        float scale = MathF.Pow(PortalRecursionSettings.NormalizeTextureScale(textureScale), Math.Max(0, depth));
         return (Math.Max(1, (int)MathF.Round(width * scale)),
                 Math.Max(1, (int)MathF.Round(height * scale)));
     }

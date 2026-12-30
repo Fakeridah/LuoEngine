@@ -92,6 +92,18 @@ public sealed partial class LuoGameModule
                     unlocked, unlocked, dropdown: unlocked);
                 Add(SecondaryMenuAction.SettingsUpscaling, "升频", "Upscaling", UpscalingLabels[SceneGraphicsSettings.NormalizeUpscalingMode(s.UpscalingMode)],
                     "选择主场景升频方式。Temporal 使用历史帧重建。", "Choose the main scene upscaler. Temporal reconstructs from previous frames.", adjustable: true, dropdown: true);
+                int portalDepth = PortalRecursionSettings.NormalizeDepth(s.PortalRecursionDepth);
+                Slider(SecondaryMenuAction.SettingsPortalRecursionDepth, "递归深度", "Recursion Depth",
+                    (float)(portalDepth - PortalRecursionSettings.MinimumDepth) /
+                    (PortalRecursionSettings.MaximumDepth - PortalRecursionSettings.MinimumDepth),
+                    portalDepth.ToString(CultureInfo.InvariantCulture),
+                    "设置传送门递归层数，范围 1–10。", "Set portal recursion depth from 1 to 10.");
+                float portalScale = PortalRecursionSettings.NormalizeTextureScale(s.PortalTextureScale);
+                Slider(SecondaryMenuAction.SettingsPortalTextureScale, "传送门纹理缩放", "Portal Texture Scale",
+                    (portalScale - PortalRecursionSettings.MinimumTextureScale) /
+                    (PortalRecursionSettings.MaximumTextureScale - PortalRecursionSettings.MinimumTextureScale),
+                    portalScale.ToString("0.00", CultureInfo.InvariantCulture),
+                    "第 0 层保持主相机分辨率，后续每深入一层乘以此倍率。", "Keep depth 0 at main-camera resolution and multiply each deeper level by this scale.");
                 break;
             case SettingsMenuTab.Audio:
                 Slider(SecondaryMenuAction.SettingsMaster, "主音量", "Master volume", s.MasterVolume, Percent(s.MasterVolume),
@@ -381,6 +393,16 @@ public sealed partial class LuoGameModule
         switch (action)
         {
             case SecondaryMenuAction.SettingsRenderScale: s.RenderScalePercent = (int)MathF.Round(50 + 50 * f); break;
+            case SecondaryMenuAction.SettingsPortalRecursionDepth:
+                s.PortalRecursionDepth = PortalRecursionSettings.NormalizeDepth(
+                    (int)MathF.Round(PortalRecursionSettings.MinimumDepth + f *
+                        (PortalRecursionSettings.MaximumDepth - PortalRecursionSettings.MinimumDepth), MidpointRounding.AwayFromZero));
+                break;
+            case SecondaryMenuAction.SettingsPortalTextureScale:
+                s.PortalTextureScale = PortalRecursionSettings.NormalizeTextureScale(
+                    PortalRecursionSettings.MinimumTextureScale + f *
+                        (PortalRecursionSettings.MaximumTextureScale - PortalRecursionSettings.MinimumTextureScale));
+                break;
             case SecondaryMenuAction.SettingsMaster: s.MasterVolume = f; break;
             case SecondaryMenuAction.SettingsMusic: s.MusicVolume = f; break;
             case SecondaryMenuAction.SettingsUi: s.UiVolume = f; break;

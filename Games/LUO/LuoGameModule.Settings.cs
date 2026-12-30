@@ -149,6 +149,14 @@ public sealed partial class LuoGameModule
         characterVisuals?.SetPlayersVisible(settings.ShowPlayers);
         context.Rendering.Samples = MsaaPolicy.RenderSamples(settings, current);
         SceneGraphicsSettings.Apply(context.Rendering, graphicsDefaults, settings);
+        if (portalViews != null && player != null && weaponLoadout != null &&
+            (settings.PortalRecursionDepth != previous.PortalRecursionDepth ||
+             settings.PortalTextureScale != previous.PortalTextureScale))
+        {
+            var unpaired = weaponLoadout.PortalPlacement.GetUnpairedSides();
+            RefreshPortalPresentation(context, player.Portals, unpaired,
+                player.Portals.Any || unpaired.Count > 0, topologyChanged: true);
+        }
         if (settings.Mode != previous.Mode) player?.SetMode(settings.Mode);
         if (settings.DiagnosticsEnabled != previous.DiagnosticsEnabled)
             Diagnostics.Reset(player?.Feet ?? Vector3.Zero, false);

@@ -21,7 +21,7 @@ public enum SecondaryMenuAction
     SettingsFxaa, SettingsAmbientOcclusion, SettingsBloom,
     SettingsKeyboardLayout, SettingsAutoBhop, SettingsWheelJump,
     SettingsBindForward, SettingsBindBack, SettingsBindLeft, SettingsBindRight, SettingsBindJump,
-    SettingsBindCrouch, SettingsBindInteract, SettingsBindChoose, SettingsResetBindings, SettingsAnisotropicFiltering, SettingsShadowQuality, SettingsRenderScale, SettingsUpscaling, SettingsQualityPreset, RetryLoad, SettingsShowPlayers
+    SettingsBindCrouch, SettingsBindInteract, SettingsBindChoose, SettingsResetBindings, SettingsAnisotropicFiltering, SettingsShadowQuality, SettingsRenderScale, SettingsUpscaling, SettingsQualityPreset, SettingsPortalRecursionDepth, SettingsPortalTextureScale, RetryLoad, SettingsShowPlayers
 }
 public readonly record struct SecondaryMenuFocus(SecondaryMenuRegion Region, int Index);
 public sealed record SecondaryMenuItem(SecondaryMenuAction Action, string Label, bool Enabled = true,
