@@ -92,7 +92,8 @@ public sealed partial class LuoGameModule
                     unlocked, unlocked, dropdown: unlocked);
                 Add(SecondaryMenuAction.SettingsUpscaling, "升频", "Upscaling", UpscalingLabels[SceneGraphicsSettings.NormalizeUpscalingMode(s.UpscalingMode)],
                     "选择主场景升频方式。Temporal 使用历史帧重建。", "Choose the main scene upscaler. Temporal reconstructs from previous frames.", adjustable: true, dropdown: true);
-                int portalDepth = PortalRecursionSettings.NormalizeDepth(s.PortalRecursionDepth);
+                int portalDepth = PortalRecursionSettings.ResolveDepth(s.PortalRecursionDepthOverride,
+                    scenePortalRecursionDepth);
                 Slider(SecondaryMenuAction.SettingsPortalRecursionDepth, "递归深度", "Recursion Depth",
                     (float)(portalDepth - PortalRecursionSettings.MinimumDepth) /
                     (PortalRecursionSettings.MaximumDepth - PortalRecursionSettings.MinimumDepth),
@@ -394,7 +395,7 @@ public sealed partial class LuoGameModule
         {
             case SecondaryMenuAction.SettingsRenderScale: s.RenderScalePercent = (int)MathF.Round(50 + 50 * f); break;
             case SecondaryMenuAction.SettingsPortalRecursionDepth:
-                s.PortalRecursionDepth = PortalRecursionSettings.NormalizeDepth(
+                s.PortalRecursionDepthOverride = PortalRecursionSettings.NormalizeDepth(
                     (int)MathF.Round(PortalRecursionSettings.MinimumDepth + f *
                         (PortalRecursionSettings.MaximumDepth - PortalRecursionSettings.MinimumDepth), MidpointRounding.AwayFromZero));
                 break;

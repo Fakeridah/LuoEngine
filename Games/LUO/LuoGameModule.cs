@@ -23,6 +23,7 @@ public sealed partial class LuoGameModule : IGameModule
     private LevelSessionOptions activeSession = new("start");
     private CatalogEntry? entrySettingsTarget;
     private GameSettings settings = new();
+    private int scenePortalRecursionDepth = PortalRecursionSettings.DefaultDepth;
     private SceneGraphicsDefaults graphicsDefaults;
     private GameProgress progress = new();
     private SourcePlayer? player;
@@ -93,6 +94,7 @@ public sealed partial class LuoGameModule : IGameModule
 
     public void Initialize(GameContext context)
     {
+        scenePortalRecursionDepth = PortalRecursionSettings.NormalizeDepth(context.Level.PortalRecursionDepth);
         weaponLoadout?.Dispose(); weaponLoadout = null;
         audioVoices.Clear(); pausedAudioVoices.Clear(); pendingAudioPauses.Clear(); audioPauseWarnings.Clear();
         Browser = new(context.AvailableLevelIds.Contains(PortalLabLevel), context.AvailableLevelIds.Contains(FirstLevel));
@@ -112,7 +114,8 @@ public sealed partial class LuoGameModule : IGameModule
         if (settings.AntialiasingMode is { } aa && !Enum.IsDefined(aa)) settings.AntialiasingMode = null;
         if (settings.ShadowQuality is < 0 or > 2) settings.ShadowQuality = null;
         settings.RenderScalePercent = Math.Clamp(settings.RenderScalePercent, 50, 100);
-        settings.PortalRecursionDepth = PortalRecursionSettings.NormalizeDepth(settings.PortalRecursionDepth);
+        if (settings.PortalRecursionDepthOverride is { } portalRecursionDepth)
+            settings.PortalRecursionDepthOverride = PortalRecursionSettings.NormalizeDepth(portalRecursionDepth);
         settings.PortalTextureScale = PortalRecursionSettings.NormalizeTextureScale(settings.PortalTextureScale);
         settings.UpscalingMode = SceneGraphicsSettings.NormalizeUpscalingMode(settings.UpscalingMode);
         settings.Sensitivity = LookSensitivity.Normalize(settings.Sensitivity);
@@ -249,7 +252,8 @@ public sealed partial class LuoGameModule : IGameModule
         if (playerFeatures.RecordOnStart) StartManualRecording(context, notify: false);
         if (portalViews == null && player.Portals.Any)
             portalViews = new PortalViews(context, player.Portals,
-                depth: settings.PortalRecursionDepth,
+                depth: PortalRecursionSettings.ResolveDepth(settings.PortalRecursionDepthOverride,
+                    context.Level.PortalRecursionDepth),
                 textureScale: settings.PortalTextureScale);
         UpdateHud(context);
         if (saveRecovery.Warnings.Count > 0) Notify(context, "存档需要检查，详情见日志。");
@@ -338,7 +342,9 @@ public sealed partial class LuoGameModule : IGameModule
 
         if (portalViews == null)
         {
-            portalViews = new PortalViews(context, net, depth: settings.PortalRecursionDepth,
+            portalViews = new PortalViews(context, net,
+                depth: PortalRecursionSettings.ResolveDepth(settings.PortalRecursionDepthOverride,
+                    context.Level.PortalRecursionDepth),
                 unpairedSides: unpaired,
                 lastPlacedPortalIndex: weaponLoadout!.PortalPlacement.LastPlacedPortalIndex,
                 vfxScales: BuildVfxScales(), textureScale: settings.PortalTextureScale);
@@ -348,7 +354,9 @@ public sealed partial class LuoGameModule : IGameModule
         if (topologyChanged)
         {
             portalViews.Dispose();
-            portalViews = new PortalViews(context, net, depth: settings.PortalRecursionDepth,
+            portalViews = new PortalViews(context, net,
+                depth: PortalRecursionSettings.ResolveDepth(settings.PortalRecursionDepthOverride,
+                    context.Level.PortalRecursionDepth),
                 unpairedSides: unpaired,
                 lastPlacedPortalIndex: weaponLoadout!.PortalPlacement.LastPlacedPortalIndex,
                 vfxScales: BuildVfxScales(), textureScale: settings.PortalTextureScale);

@@ -150,7 +150,7 @@ public sealed partial class LuoGameModule
         context.Rendering.Samples = MsaaPolicy.RenderSamples(settings, current);
         SceneGraphicsSettings.Apply(context.Rendering, graphicsDefaults, settings);
         if (portalViews != null && player != null && weaponLoadout != null &&
-            (settings.PortalRecursionDepth != previous.PortalRecursionDepth ||
+            (settings.PortalRecursionDepthOverride != previous.PortalRecursionDepthOverride ||
              settings.PortalTextureScale != previous.PortalTextureScale))
         {
             var unpaired = weaponLoadout.PortalPlacement.GetUnpairedSides();

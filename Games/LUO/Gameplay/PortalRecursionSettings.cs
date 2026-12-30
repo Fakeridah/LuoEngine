@@ -11,6 +11,9 @@ public static class PortalRecursionSettings
 
     public static int NormalizeDepth(int value) => Math.Clamp(value, MinimumDepth, MaximumDepth);
 
+    public static int ResolveDepth(int? overrideDepth, int sceneDepth) =>
+        NormalizeDepth(overrideDepth ?? sceneDepth);
+
     public static float NormalizeTextureScale(float value) => float.IsFinite(value)
         ? Math.Clamp(value, MinimumTextureScale, MaximumTextureScale)
         : DefaultTextureScale;
