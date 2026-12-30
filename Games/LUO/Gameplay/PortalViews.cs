@@ -753,10 +753,11 @@ public sealed class PortalViews : IDisposable
                 var laterFringe = laterEffect == 0 ? gunFringeA : gunFringeB;
                 var earlierFringe = laterEffect == 0 ? gunFringeB : gunFringeA;
                 // Unity Portal.SetPortalEffectRenderOrder sets sortingOrder on
-                // the two VFX renderers. Carry that order to the native fringe
-                // pass explicitly instead of depending on Level.Objects order.
+                // the earlier renderer only (original sortingOrder - 1). The
+                // later renderer keeps its authored sortingOrder, usually 0.
+                // Carry that exact order into the native fringe queue.
                 SetFringeRenderOrder(earlierFringe, beforePartner: true, afterPartner: false);
-                SetFringeRenderOrder(laterFringe, beforePartner: false, afterPartner: true);
+                SetFringeRenderOrder(laterFringe, beforePartner: false, afterPartner: false);
             }
             else
             {

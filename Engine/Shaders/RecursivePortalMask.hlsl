@@ -67,7 +67,8 @@ PixelInput VSMain(VertexInput input)
 float4 PSMain(PixelInput input) : SV_Target
 {
     float2 uv = input.screenPos.xy / max(input.screenPos.w, 1e-6);
-    // ComputeScreenPos already maps D3D11 NDC to the top-left texture origin.
-    // TextureFlags bit 0 only means that BaseMap exists; it is not an RT flip flag.
+    // ComputeScreenPos already converts D3D11 NDC to the top-left texture
+    // origin used by Luo's render targets. Unity's conditional RenderTexture
+    // flip is not needed for these native D3D11 targets.
     return BaseMap.Sample(MaterialSampler, uv);
 }

@@ -34,8 +34,8 @@ FullscreenVertex VSFull(uint id : SV_VertexID)
 // GetMostRecentlyPlacedPortalColor(); fallback is (0, 0.58431375, 1, 1).
 float4 CompositeSample(FullscreenVertex input) : SV_Target
 {
-    // Unity PortalApertureRendererFeature samples _MainTex directly; an
-    // invalid/out-of-range sample is not replaced with the overlap color.
+    // VSFull already maps the top of the D3D11 viewport to texture V=0.
+    // Unity's conditional RenderTexture flip is not needed for native targets.
     return PortalView.SampleLevel(LinearClamp, input.uv, 0);
 }
 

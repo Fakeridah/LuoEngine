@@ -2136,12 +2136,29 @@ struct Renderer {
     }
     void PortalPass(ID3D11RenderTargetView* color, ID3D11DepthStencilView* depth, bool shadows, const LuoMat4& light) {
         std::unordered_map<int, std::vector<size_t>> batches;
+        const bool diagnosticPortalPass = frame.target == 0 &&
+            (frame.portalOverlapFlags & 0x80000000u) != 0 &&
+            std::getenv("LUO_PORTAL_OVERLAP_DIAGNOSTICS") != nullptr;
+        size_t diagnosticScreenCandidates = 0;
+        size_t diagnosticScreenVisible = 0;
         for (size_t i = 0; i < draws.size(); ++i) {
-            if (!DrawIsVisible(i) || !(draws[i].material.flags & ScreenTexture)) continue;
+            if (!(draws[i].material.flags & ScreenTexture)) continue;
+            ++diagnosticScreenCandidates;
+            if (!DrawIsVisible(i)) continue;
+            ++diagnosticScreenVisible;
+            if (diagnosticPortalPass) {
+                const uint32_t texture = draws[i].material.baseTexture;
+                std::fprintf(stderr, "PortalPassSurface index=%zu slot=%d flags=0x%08X texture=%u source=%s\n",
+                    i, PortalSlot(draws[i]), draws[i].material.flags, texture,
+                    targets.contains(texture) ? "target" : images.contains(texture) ? "image" : "missing");
+            }
             int batch = PortalCompositeBatch(draws[i]);
             if (batch < 0) continue;
             batches[batch].push_back(i);
         }
+        if (diagnosticPortalPass)
+            std::fprintf(stderr, "PortalPassEntry target=0 draws=%zu screenCandidates=%zu screenVisible=%zu batches=%zu\n",
+                draws.size(), diagnosticScreenCandidates, diagnosticScreenVisible, batches.size());
         // Unity Portal.vfx stays enabled when the aperture Renderer is off (solo portal / vfx <= 1.2).
         if (batches.empty()) {
             context->OMSetRenderTargets(1, &color, depth);
@@ -2160,7 +2177,7 @@ struct Renderer {
             static bool loggedPortalMainPair = false;
             const bool diagnosticFrame = (frame.portalOverlapFlags & 0x80000000u) != 0;
             const bool logPortalMainPair = !loggedPortalMainPair && frame.target == 0 &&
-                portalIndices.size() >= 2 && diagnosticFrame &&
+                !portalIndices.empty() && diagnosticFrame &&
                 std::getenv("LUO_PORTAL_OVERLAP_DIAGNOSTICS") != nullptr;
             if (logPortalMainPair) {
                 const uint32_t diagnosticPortalFlags = frame.portalOverlapFlags & 0x7fffffffu;
@@ -3083,7 +3100,8 @@ struct Renderer {
             if (!DrawIsVisible(i)) continue;
             const auto& d = draws[i];
             if (d.material.flags & PortalFringe) {
-                const int sortingOrder = (d.material.flags & PortalFringeRenderBeforePartner) ? -1 : 0;
+                const int sortingOrder = (d.material.flags & PortalFringeRenderBeforePartner) ? -1 :
+                    (d.material.flags & PortalFringeRenderAfterPartner) ? 1 : 0;
                 transparent.push_back({&d,nullptr,nullptr,Distance(d),sortingOrder});
                 continue;
             }

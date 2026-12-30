@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Diagnostics.CodeAnalysis;
 using Luo.Engine;
 using Luo.Runtime;
+using LUO.Game.Gameplay;
 
 namespace LuoPlayer;
 
@@ -43,7 +44,7 @@ internal static class RenderCheck
         Console.WriteLine("Render check passed: " + game.Context.Level.Id);
     }
 
-    public static void Capture(ProjectFile project, string? level, ISaveStore saves, string outputPng, bool weaponRing, bool shootPortals = false, bool walkPortal = false, string? portalOverlapCase = null, bool portalOverlapNoFringeSort = false, bool portalOverlapForceLatestFringeVisible = false, bool portalOverlapHideFringes = false, bool portalOverlapRenderMappedCamera = false, int? portalWalkStartFrame = null, int? portalWalkCaptureStartFrame = null, int? portalWalkCaptureEndFrame = null, bool shootLaser = false, bool portalNearCap = false, bool portalUnityPose = false)
+    public static void Capture(ProjectFile project, string? level, ISaveStore saves, string outputPng, bool weaponRing, bool shootPortals = false, bool walkPortal = false, string? portalOverlapCase = null, bool portalOverlapNoFringeSort = false, bool portalOverlapForceLatestFringeVisible = false, bool portalOverlapHideFringes = false, bool portalOverlapRenderMappedCamera = false, int? portalWalkStartFrame = null, int? portalWalkCaptureStartFrame = null, int? portalWalkCaptureEndFrame = null, bool shootLaser = false, bool portalNearCap = false, bool portalUnityPose = false, bool portalFaceToFacePose = false, int? portalMappedSlot = null)
     {
         if (portalOverlapCase is not null)
             Environment.SetEnvironmentVariable("LUO_PORTAL_OVERLAP_DIAGNOSTICS", "1");
@@ -71,7 +72,8 @@ internal static class RenderCheck
             MeasureTextSize = (text, size, file, family, bold) => renderer.MeasureTextSize(text, size, file, family, bold, project.Root)
         };
         float dt = 1f / project.Data.TickRate;
-        for (int i = 0; i < 256; i++)
+        int frameCount = walkPortal ? 256 : portalOverlapCase is not null || portalUnityPose || portalFaceToFacePose ? 128 : 256;
+        for (int i = 0; i < frameCount; i++)
         {
             var pressed = new HashSet<string>(StringComparer.Ordinal);
             if (portalOverlapCase is not null && i == 0) pressed.Add("F3");
@@ -103,11 +105,16 @@ internal static class RenderCheck
             if (portalOverlapCase is not null)
                 ResetPortalOverlapCapturePose(game);
             game.FixedUpdate(frameInput, dt);
-            if (portalUnityPose)
+            if (portalUnityPose || portalFaceToFacePose)
             {
                 ResetUnityFacingCapturePose(game);
                 if (i == 0)
-                    PlaceUnityFacingPortalFixture(game);
+                {
+                    if (portalFaceToFacePose)
+                        PlaceUnityFaceToFacePortalFixture(game);
+                    else
+                        PlaceUnityLivePortalFixture(game);
+                }
             }
             if (portalOverlapCase is not null && (i == 10 || i == 40))
                 PlacePortalOverlapFixture(game, i == 10 ? firstSlot : secondSlot, partialOverlap, fringeOnlyOverlap,
@@ -120,15 +127,25 @@ internal static class RenderCheck
             if (weaponRing && game.Context.WeaponRingMenuOpen)
                 presentation.PointerMove?.Invoke(new Vector2(.52f, .26f));
             game.Update(dt);
-            if (portalUnityPose)
+            if (portalUnityPose || portalFaceToFacePose)
             {
                 game.Context.Camera.VerticalFov = 73.73979f;
                 game.Context.Camera.Near = 0.19f;
                 game.Context.Camera.Far = 1000f;
             }
-            if (portalUnityPose && i == 255)
+            if (portalUnityPose || portalFaceToFacePose)
+                ApplyPortalCaptureCameraPose(game, portalFaceToFacePose);
+            else if (portalOverlapCase is not null)
+                ApplyUnityOverlapCaptureCameraPose(game);
+            if ((portalUnityPose || portalFaceToFacePose) && i == frameCount - 1)
+            {
+                // Reuse the native portal-pass diagnostics for the exact
+                // Unity-facing pose capture. The high bit is diagnostic-only.
+                game.Context.Level.PortalOverlapFlags |= PortalOverlapDiagnosticFrameMarker;
                 LogUnityFacingCapturePose(game);
-            if (portalNearCap && i == 255)
+                LogPortalOverlapDiagnostics(game);
+            }
+            if (portalNearCap && i == frameCount - 1)
             {
                 string latestName = secondSlot == 0 ? "portalWhite 90001" : "portalBlack 90002";
                 var portal = game.Context.Level.Objects.FirstOrDefault(obj => obj.Name == latestName)
@@ -206,7 +223,7 @@ internal static class RenderCheck
                 });
                 Console.WriteLine($"PortalWalkFrame frame={i} camera={Format(game.Context.Camera.Position)} path={framePath}");
             }
-            if (portalOverlapCase is not null && i == 255)
+            if (portalOverlapCase is not null && i == frameCount - 1)
             {
                 LogPortalOverlapDiagnostics(game);
                 // High bit is ignored by native portal pair flags; this marks only the final capture frame for native diagnostics.
@@ -216,7 +233,7 @@ internal static class RenderCheck
         }
         if (portalOverlapRenderMappedCamera)
         {
-            int mappedSlot = secondSlot >= 0 ? secondSlot : 0;
+            int mappedSlot = portalMappedSlot ?? (portalFaceToFacePose ? 1 : secondSlot >= 0 ? secondSlot : 0);
             var mappedView = game.Context.Rendering.Views.First(view => view.Target == $"luo.portal.gun.{mappedSlot}.d0");
             var originalObjects = game.Context.Level.Objects;
             game.Context.Level.Objects = mappedView.Level?.Objects ?? throw new InvalidOperationException("Mapped portal view has no level.");
@@ -257,8 +274,38 @@ internal static class RenderCheck
     private static readonly BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
     private static readonly BindingFlags StaticMethods = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
+    // Captured from the currently running Unity hierarchy. The main camera
+    // returns to its zero local pose after portal rendering; use its sampled
+    // world pose directly so the capture never rebuilds it from stale angles.
+    private static readonly Vector3 UnityCurrentPlayerParentPosition =
+        new(-4.23061f, 0f, 0.48611f);
+    private static readonly Quaternion UnityCurrentPlayerParentRotation = Quaternion.Identity;
+    private static readonly Vector3 UnityCurrentPlayerLocalPosition =
+        new(-26.9984f, 0.501519f, 15.98748f);
+    private static readonly Quaternion UnityCurrentPlayerLocalRotation =
+        new(0f, 0.97830534f, 0f, 0.207168236f);
+    private static readonly Vector3 UnityCurrentPlayerFeet = UnityCurrentPlayerParentPosition +
+        Vector3.Transform(UnityCurrentPlayerLocalPosition, UnityCurrentPlayerParentRotation);
+    private static readonly Quaternion UnityCurrentPlayerRotation = Quaternion.Normalize(
+        UnityCurrentPlayerParentRotation * UnityCurrentPlayerLocalRotation);
+    private static readonly Vector3 UnityCurrentCameraPosition =
+        new(-31.22907f, 1.720719f, 16.47359f);
+    private static readonly Quaternion UnityCurrentCameraRotation =
+        new(-0.010002f, 0.977165f, 0.047231f, 0.206927f);
+    private static readonly Vector3 UnityOverlapCameraPosition =
+        new(-33.359f, 3.422768f, 16.02578f);
+    private static readonly Quaternion UnityOverlapViewRotation =
+        Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI * 0.5f);
+    // The face-to-face fixture is on opposing X-facing walls. Put the capture
+    // camera between them, on Portal 1's visible side, looking directly at it.
+    private static readonly Vector3 UnityFaceToFaceCameraPosition =
+        new(-32.5f, 1.5668f, 16.3364582f);
+    private static readonly Quaternion UnityFaceToFaceCameraRotation =
+        Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI * 0.5f);
+
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields, typeof(LUO.Game.LuoGameModule))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicMethods, typeof(LUO.Game.Weapons.PlayerPortalPlacement))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.PublicProperties |
+        DynamicallyAccessedMemberTypes.PublicMethods, typeof(LUO.Game.Weapons.PlayerPortalPlacement))]
     private static LUO.Game.Weapons.PlayerPortalPlacement GetPortalPlacement(GameSession game)
     {
         object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
@@ -271,6 +318,9 @@ internal static class RenderCheck
     private static long PlacementSequence(LUO.Game.Weapons.PlayerPortalPlacement placement, int slot) =>
         placement.GetPlacementSequence(slot);
 
+    private static (Vector3 Position, Quaternion Rotation) UnityCurrentMainCameraPose()
+        => (UnityCurrentCameraPosition, UnityCurrentCameraRotation);
+
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.NonPublicMethods,
         typeof(LUO.Game.LuoGameModule))]
     private static void ResetPortalOverlapCapturePose(GameSession game)
@@ -280,12 +330,12 @@ internal static class RenderCheck
         var player = (LUO.Game.Movement.SourcePlayer)(typeof(LUO.Game.LuoGameModule)
             .GetField("player", PrivateInstance)?.GetValue(module)
             ?? throw new InvalidOperationException("RenderCheck cannot find the active player."));
-        // Match the user's horizontal, front-on overlap reference: both portal
-        // centers share one wall height, with the camera centered and level.
-        // Camera eye height in this level is 1.21828m above the reset feet.
-        Vector3 feet = new(-33.359f, 2.20449f, 16.02578f);
-        Quaternion view = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -90f * (MathF.PI / 180f));
-        player.Reset(feet, view);
+        // Match the user-supplied head-on overlap captures: the camera is
+        // 1.218278 m above the reset feet and looks toward the +X wall face.
+        player.Reset(new Vector3(-33.359f, 2.20449f, 16.02578f), UnityOverlapViewRotation);
+        game.Context.Camera.VerticalFov = 73.73979f;
+        game.Context.Camera.Near = 0.19f;
+        game.Context.Camera.Far = 1000f;
     }
 
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields, typeof(LUO.Game.LuoGameModule))]
@@ -296,46 +346,164 @@ internal static class RenderCheck
         var player = (LUO.Game.Movement.SourcePlayer)(typeof(LUO.Game.LuoGameModule)
             .GetField("player", PrivateInstance)?.GetValue(module)
             ?? throw new InvalidOperationException("RenderCheck cannot find the active player."));
-        // Captured from the live Unity Main Camera / Player in luo.first-level.
-        player.Reset(new Vector3(-31.2290688f, 0.5015189f, 16.4735928f),
-            new Quaternion(0.07547909f, 0.49809736f, -0.0435778759f, 0.86273f));
+        // Reconstructed from the live Unity player transform and camera rig.
+        player.Reset(UnityCurrentPlayerFeet, UnityCurrentPlayerRotation);
         game.Context.Camera.VerticalFov = 73.73979f;
         game.Context.Camera.Near = 0.19f;
         game.Context.Camera.Far = 1000f;
     }
 
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields, typeof(LUO.Game.LuoGameModule))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(LUO.Game.Gameplay.PortalViews))]
+    private static void ApplyPortalCaptureCameraPose(GameSession game, bool faceToFace)
+    {
+        (game.Context.Camera.Position, game.Context.Camera.Rotation) = faceToFace
+            ? (UnityFaceToFaceCameraPosition, UnityFaceToFaceCameraRotation)
+            : UnityCurrentMainCameraPose();
+        game.Context.Camera.VerticalFov = 73.73979f;
+        game.Context.Camera.Near = 0.19f;
+        game.Context.Camera.Far = 1000f;
+
+        object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
+            ?? throw new InvalidOperationException("RenderCheck cannot find the active game module.");
+        var placement = GetPortalPlacement(game);
+        var views = typeof(LUO.Game.LuoGameModule).GetField("portalViews", PrivateInstance)?.GetValue(module)
+            as LUO.Game.Gameplay.PortalViews;
+        views?.Update(game.Context.Camera, placement.ArePortalRenderersReady, null,
+            placement.GetPlacementSequence(0), placement.GetPlacementSequence(1), 0);
+    }
+
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields, typeof(LUO.Game.LuoGameModule))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(LUO.Game.Gameplay.PortalViews))]
+    private static void ApplyUnityOverlapCaptureCameraPose(GameSession game)
+    {
+        game.Context.Camera.Position = UnityOverlapCameraPosition;
+        game.Context.Camera.Rotation = UnityOverlapViewRotation;
+        game.Context.Camera.VerticalFov = 73.73979f;
+        game.Context.Camera.Near = 0.19f;
+        game.Context.Camera.Far = 1000f;
+
+        object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
+            ?? throw new InvalidOperationException("RenderCheck cannot find the active game module.");
+        var placement = GetPortalPlacement(game);
+        var views = typeof(LUO.Game.LuoGameModule).GetField("portalViews", PrivateInstance)?.GetValue(module)
+            as LUO.Game.Gameplay.PortalViews;
+        views?.Update(game.Context.Camera, placement.ArePortalRenderersReady, null,
+            placement.GetPlacementSequence(0), placement.GetPlacementSequence(1), 0);
+    }
+
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.NonPublicMethods,
         typeof(LUO.Game.LuoGameModule))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicMethods,
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicFields, "LUO.Game.Weapons.PortalDimensions", "LUO.Game")]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.PublicProperties |
+        DynamicallyAccessedMemberTypes.PublicMethods,
         typeof(LUO.Game.Weapons.PlayerPortalPlacement))]
-    private static void PlaceUnityFacingPortalFixture(GameSession game)
+    private static void PlaceUnityLivePortalFixture(GameSession game)
     {
         var placement = GetPortalPlacement(game);
-        var world = game.Context.WorldQuery ?? game.Context.Physics;
-        void Place(int slot, string hostName, Vector3 position, Vector3 outward, Quaternion portalRotation)
+        SceneObject Host(string name) => game.Context.Level.Objects.FirstOrDefault(obj => obj.Name == name)
+            ?? throw new InvalidOperationException($"Unity live portal capture cannot find {name}.");
+        void SetField(string fieldName, object? value)
         {
-            var host = game.Context.Level.Objects.FirstOrDefault(obj => obj.Name == hostName)
-                ?? throw new InvalidOperationException($"Unity-facing portal capture cannot find {hostName}.");
-            Vector3 hitPoint = position - outward * 0.001f;
-            var hit = new PhysicsHit(0, host.Id, 0f, 0f, outward, hitPoint);
-            placement.ResetVfxScale(slot);
-            if (!placement.TryPlace(world, slot, hit, portalRotation, game.Context.Level.Objects, out string? error))
-                throw new InvalidOperationException($"Unity-facing portal placement failed for slot {slot}: {error}");
-            placement.SetPortalPlaced(slot, true);
+            FieldInfo field = typeof(LUO.Game.Weapons.PlayerPortalPlacement).GetField(fieldName, PrivateInstance)
+                ?? throw new InvalidOperationException($"RenderCheck cannot find portal placement field {fieldName}.");
+            field.SetValue(placement, value);
         }
+        static Quaternion FrameRotationFromUnityTransform(Quaternion transformRotation) =>
+            Quaternion.Normalize(transformRotation * Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI));
+        Type dimensionsType = typeof(LUO.Game.Weapons.PlayerPortalPlacement).Assembly
+            .GetType("LUO.Game.Weapons.PortalDimensions")
+            ?? throw new InvalidOperationException("RenderCheck cannot find portal dimensions.");
+        Vector2 halfSize = (Vector2)(dimensionsType.GetField("HalfSize", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            ?.GetValue(null) ?? throw new InvalidOperationException("RenderCheck cannot read portal dimensions."));
 
-        // Unity's current recursive reference has one portal on each facing wall.
-        Place(0, "Cube (8)", new Vector3(-34.859f, 1.5668f, 16.3364582f), Vector3.UnitX,
-            new Quaternion(3.7695602e-7f, -0.7071068f, -3.7695602e-7f, 0.7071068f));
-        Place(1, "Cube (6)", new Vector3(-28.951f, 1.5668f, 16.2947369f), -Vector3.UnitX,
-            new Quaternion(-3.778456e-7f, 0.7071068f, -3.778456e-7f, 0.7071068f));
+        SceneObject floor = Host("Cube");
+        SceneObject wall = Host("Cube (6)");
+        var white = new PortalFrame(
+            new Vector3(-26.15035f, 0.501f, -0.387397766f),
+            FrameRotationFromUnityTransform(new Quaternion(0.103069715f, 0.6995547f, -0.699554563f, 0.103069723f)),
+            halfSize);
+        var black = new PortalFrame(
+            new Vector3(-28.951f, 1.5668f, 16.29474f),
+            FrameRotationFromUnityTransform(new Quaternion(0f, 0.7071068f, 0f, 0.7071068f)),
+            halfSize);
+
+        // Current Unity runtime arrangement: Portal1 is the rolled floor
+        // aperture on Cube; Portal2 is the upright wall aperture on Cube (6).
+        SetField("blue", (PortalFrame?)white);
+        SetField("orange", (PortalFrame?)black);
+        SetField("blueSurface", floor.Id);
+        SetField("orangeSurface", wall.Id);
+        SetField("blueVfxScale", 1.25f);
+        SetField("orangeVfxScale", 1.25f);
+        SetField("nextPlacementSequence", 81L);
+        SetField("bluePlacementSequence", 80L);
+        SetField("orangePlacementSequence", 50L);
+        SetField("bluePlaceEnabled", true);
+        SetField("orangePlaceEnabled", true);
+
+        void SetAttachment(string prefix, PortalFrame frame, SceneObject host)
+        {
+            Quaternion inverseHost = Quaternion.Conjugate(Quaternion.Normalize(host.Rotation));
+            Vector3 unrotated = Vector3.Transform(frame.Position - host.Position, inverseHost);
+            Vector3 localPosition = new(
+                MathF.Abs(host.Scale.X) > 1e-8f ? unrotated.X / host.Scale.X : 0f,
+                MathF.Abs(host.Scale.Y) > 1e-8f ? unrotated.Y / host.Scale.Y : 0f,
+                MathF.Abs(host.Scale.Z) > 1e-8f ? unrotated.Z / host.Scale.Z : 0f);
+            SetField(prefix + "AttachmentLocalPosition", localPosition);
+            SetField(prefix + "AttachmentLocalRotation", Quaternion.Normalize(inverseHost * frame.Rotation));
+        }
+        SetAttachment("blue", white, floor);
+        SetAttachment("orange", black, wall);
 
         object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
             ?? throw new InvalidOperationException("RenderCheck cannot find the active game module.");
         MethodInfo sync = typeof(LUO.Game.LuoGameModule).GetMethod("SyncGunPortalsAfterPlace", PrivateInstance)
             ?? throw new InvalidOperationException("RenderCheck cannot find SyncGunPortalsAfterPlace.");
         sync.Invoke(module, [game.Context]);
-        Console.WriteLine("Unity-facing recursive fixture placed from live Unity positions: Portal 1/Cube (8), Portal 2/Cube (6).");
+        string frames = string.Join(" | ", placement.BuildPassages().Select(passage =>
+            $"{passage.Entry.Id}->{passage.Exit.Id} pos={Format(passage.Entry.Frame.Position)} rot={Format(passage.Entry.Frame.Rotation)} normal={Format(passage.Entry.Frame.Normal)}"));
+        var camera = UnityCurrentMainCameraPose();
+        Console.WriteLine($"Unity live portal layout: player={Format(UnityCurrentPlayerFeet)} camera={Format(camera.Position)} view={Format(camera.Rotation)} frames=[{frames}]");
+    }
+
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.NonPublicMethods,
+        typeof(LUO.Game.LuoGameModule))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicMethods,
+        typeof(LUO.Game.Weapons.PlayerPortalPlacement))]
+    private static void PlaceUnityFaceToFacePortalFixture(GameSession game)
+    {
+        var placement = GetPortalPlacement(game);
+        var world = game.Context.WorldQuery ?? game.Context.Physics;
+        void Place(int slot, string hostName, Vector3 position, Vector3 outward, Quaternion placementViewRotation)
+        {
+            var host = game.Context.Level.Objects.FirstOrDefault(obj => obj.Name == hostName)
+                ?? throw new InvalidOperationException($"Unity face-to-face capture cannot find {hostName}.");
+            Vector3 hitPoint = position - outward * 0.001f;
+            var hit = new PhysicsHit(0, host.Id, 0f, 0f, outward, hitPoint);
+            placement.ResetVfxScale(slot);
+            if (!placement.TryPlace(world, slot, hit, placementViewRotation, game.Context.Level.Objects, out string? error))
+                throw new InvalidOperationException($"Unity face-to-face portal placement failed for slot {slot}: {error}");
+            placement.SetPortalPlaced(slot, true);
+        }
+
+        // Unity facing-pair transforms are upright: slot 0 is Y=-90° on +X,
+        // slot 1 is Y=+90° on -X. Feed the equivalent placement view axes so
+        // PortalFrameMath reproduces those stored transforms instead of using
+        // the player's current view direction at capture time.
+        Place(0, "Cube (8)", new Vector3(-34.859f, 1.5668f, 16.3364582f), Vector3.UnitX,
+            Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI * 0.5f));
+        Place(1, "Cube (6)", new Vector3(-28.951f, 1.5668f, 16.2947369f), -Vector3.UnitX,
+            Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI * 0.5f));
+
+        object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
+            ?? throw new InvalidOperationException("RenderCheck cannot find the active game module.");
+        MethodInfo sync = typeof(LUO.Game.LuoGameModule).GetMethod("SyncGunPortalsAfterPlace", PrivateInstance)
+            ?? throw new InvalidOperationException("RenderCheck cannot find SyncGunPortalsAfterPlace.");
+        sync.Invoke(module, [game.Context]);
+        string frames = string.Join(" | ", placement.BuildPassages().Select(passage =>
+            $"{passage.Entry.Id}->{passage.Exit.Id} pos={Format(passage.Entry.Frame.Position)} rot={Format(passage.Entry.Frame.Rotation)} normal={Format(passage.Entry.Frame.Normal)}"));
+        Console.WriteLine($"Face-to-face portal fixture placed on Cube (8)/Cube (6): camera={Format(UnityFaceToFaceCameraPosition)} view={Format(UnityFaceToFaceCameraRotation)} frames=[{frames}]");
     }
 
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicMethods,
@@ -347,7 +515,8 @@ internal static class RenderCheck
     private static void LogUnityFacingCapturePose(GameSession game)
     {
         var placement = GetPortalPlacement(game);
-        string frames = string.Join(" | ", placement.BuildPassages().Select(passage =>
+        var passages = placement.BuildPassages();
+        string frames = string.Join(" | ", passages.Select(passage =>
             $"{passage.Entry.Id}->{passage.Exit.Id} pos={Format(passage.Entry.Frame.Position)} rot={Format(passage.Entry.Frame.Rotation)} normal={Format(passage.Entry.Frame.Normal)} half={Format(passage.Entry.Frame.HalfSize)}"));
         Type mathType = typeof(LUO.Game.LuoGameModule).Assembly.GetType("LUO.Game.Gameplay.PortalCameraMath")
             ?? throw new InvalidOperationException("RenderCheck cannot find portal camera math.");
@@ -382,7 +551,23 @@ internal static class RenderCheck
                 }));
                 return $"{view.Target} pos={Format(view.Camera.Position)} rot={Format(view.Camera.Rotation)} clip={Format(view.ClipPlane)} cameraClip={Format(cameraClipPlane)} projection={FormatMatrix(projection)} vp={FormatMatrix(viewProjection)} probes=[{projected}]";
             }));
-        Console.WriteLine($"Unity-facing capture camera pos={Format(game.Context.Camera.Position)} rot={Format(game.Context.Camera.Rotation)} fov={game.Context.Camera.VerticalFov:R} near={game.Context.Camera.Near:R} far={game.Context.Camera.Far:R} frames=[{frames}] views=[{views}]");
+        string mappedPoseChecks = string.Join(" | ", passages.Select(passage =>
+        {
+            Quaternion halfTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI);
+            Quaternion unityEntryToExit = Quaternion.Normalize(passage.Exit.Frame.UnityMappingRotation * halfTurn *
+                Quaternion.Conjugate(passage.Entry.Frame.UnityMappingRotation));
+            Vector3 expectedPosition = passage.Exit.Frame.Position +
+                Vector3.Transform(game.Context.Camera.Position - passage.Entry.Frame.Position, unityEntryToExit);
+            Quaternion expectedRotation = Quaternion.Normalize(unityEntryToExit * game.Context.Camera.Rotation);
+            int slot = passage.Entry.Id == PortalNetwork.WeaponOrangeId ? 1 : 0;
+            var actual = game.Context.Rendering.Views.FirstOrDefault(view =>
+                view.Enabled && view.Target == $"luo.portal.gun.{slot}.d0");
+            return $"{passage.Entry.Id}->{passage.Exit.Id} unityMapped=({Format(expectedPosition)},{Format(expectedRotation)}) engineRT=({(actual is null ? "missing" : Format(actual.Camera.Position) + "," + Format(actual.Camera.Rotation))})";
+        }));
+        string surfaces = string.Join(" | ", game.Context.Level.Objects
+            .Where(static obj => obj.Name.StartsWith("Portal surface ", StringComparison.Ordinal))
+            .Select(obj => $"{obj.Name} id={obj.Id} texture='{obj.Material.BaseTexture}' screen={obj.Properties.GetValueOrDefault("baseTextureProjection", "")} batch={obj.Properties.GetValueOrDefault("portalCompositeBatch", "")} hidden={game.Context.Rendering.Main.HiddenObjects.Contains(obj.Id)}"));
+        Console.WriteLine($"Unity live capture camera pos={Format(game.Context.Camera.Position)} rot={Format(game.Context.Camera.Rotation)} fov={game.Context.Camera.VerticalFov:R} near={game.Context.Camera.Near:R} far={game.Context.Camera.Far:R} frames=[{frames}] mappedPoseChecks=[{mappedPoseChecks}] surfaces=[{surfaces}] views=[{views}]");
     }
 
     private static string FormatMatrix(Matrix4x4 m) =>
@@ -399,16 +584,22 @@ internal static class RenderCheck
         var wall = game.Context.Level.Objects.FirstOrDefault(static obj => obj.Name == "Cube (8)")
             ?? throw new InvalidOperationException("Portal overlap capture requires Unity's Cube (8) wall in luo.first-level.");
         var placement = GetPortalPlacement(game);
-        Vector3 unityWhitePortalCenter = new(-34.859f, 3.422768f, 15.62578f);
-        Vector3 unityBlackPortalCenter = new(-34.859f, 3.422768f,
+        // Match the user's supplied head-on overlap captures on Cube (8)'s +X face.
+        // Slot/order changes swap which color occupies each of these positions.
+        Vector3 firstPortalCenter = new(-34.859f, 3.422768f, 15.62578f);
+        Vector3 secondPortalCenter = new(-34.859f, 3.422768f,
             partialOverlap && !fringeOnlyOverlap ? 16.42578f : 16.79041f);
-        Vector3 unityPortalCenter = partialOverlap
-            ? slot == 0 ? unityWhitePortalCenter : unityBlackPortalCenter
-            : unityWhitePortalCenter;
-        Vector3 wallLocalCenter = Vector3.Transform(unityPortalCenter - wall.Position, Quaternion.Inverse(wall.Rotation));
-        wallLocalCenter.X = wall.Scale.X * 0.5f;
-        Vector3 hitPoint = wall.Position + Vector3.Transform(wallLocalCenter, wall.Rotation);
-        Vector3 normal = Vector3.Normalize(Vector3.Transform(Vector3.UnitX, wall.Rotation));
+        Vector3 unityPortalCenter = !partialOverlap
+            ? firstPortalCenter
+            : placementOrder == 0 ? firstPortalCenter : secondPortalCenter;
+        Vector3 wallAxis = Vector3.Normalize(Vector3.Transform(Vector3.UnitX, wall.Rotation));
+        Vector3 normal = Vector3.Dot(game.Context.Camera.Position - unityPortalCenter, wallAxis) >= 0f
+            ? wallAxis
+            : -wallAxis;
+        // Unity PortalPlacement uses -hit.normal for transform.forward. This
+        // hit normal points toward the camera, and the 1 mm placement offset
+        // lands the aperture at the supplied Unity world position.
+        Vector3 hitPoint = unityPortalCenter - normal * 0.001f;
         var hit = new PhysicsHit(0, wall.Id, 0f, 0f, normal, hitPoint);
         Quaternion view = game.Context.Camera.Rotation;
 
