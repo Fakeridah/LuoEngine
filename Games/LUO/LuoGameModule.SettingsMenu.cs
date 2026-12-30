@@ -103,7 +103,7 @@ public sealed partial class LuoGameModule
                     (portalScale - PortalRecursionSettings.MinimumTextureScale) /
                     (PortalRecursionSettings.MaximumTextureScale - PortalRecursionSettings.MinimumTextureScale),
                     portalScale.ToString("0.00", CultureInfo.InvariantCulture),
-                    "第 0 层保持主相机分辨率，后续每深入一层乘以此倍率。", "Keep depth 0 at main-camera resolution and multiply each deeper level by this scale.");
+                    "以此倍率分配所有递归深度的纹理。", "Use this scale for render textures at every recursion depth.");
                 break;
             case SettingsMenuTab.Audio:
                 Slider(SecondaryMenuAction.SettingsMaster, "主音量", "Master volume", s.MasterVolume, Percent(s.MasterVolume),

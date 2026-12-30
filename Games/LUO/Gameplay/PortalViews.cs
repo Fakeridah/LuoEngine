@@ -374,22 +374,13 @@ public sealed class PortalViews : IDisposable
         return (1280, 720);
     }
 
-    internal static (int Width, int Height) TargetResolution(int width, int height, int depth, float textureScale)
+    internal static (int Width, int Height) TargetResolution(int width, int height, float textureScale)
     {
-        // Depth zero uses the main-camera resolution. Each nested image
-        // applies the configured scale once more.
-        float scale = MathF.Pow(PortalRecursionSettings.NormalizeTextureScale(textureScale), Math.Max(0, depth));
+        // Unity RecursivePortalCamera.EnsureRenderTextures scales the main
+        // camera once, then allocates every recursion depth at that size.
+        float scale = PortalRecursionSettings.NormalizeTextureScale(textureScale);
         return (Math.Max(1, (int)MathF.Round(width * scale)),
                 Math.Max(1, (int)MathF.Round(height * scale)));
-    }
-
-    internal static int TargetDepth(string target, int depthCount)
-    {
-        int marker = target.LastIndexOf(".d", StringComparison.Ordinal);
-        if (marker >= 0 && int.TryParse(target.AsSpan(marker + 2), NumberStyles.None,
-                CultureInfo.InvariantCulture, out int depth))
-            return Math.Clamp(depth, 0, depthCount - 1);
-        return depthCount - 1;
     }
 
     private void SyncTargetResolution()

@@ -109,11 +109,9 @@ internal sealed class UnityGunPortalRenderer
 
         for (int slot = 0; slot < PortalCount; slot++)
         {
+            AddTarget(FallbackTarget(slot));
             for (int d = 0; d < recursionDepth; d++)
-            {
-                AddTarget(FallbackTarget(slot, d), d);
-                AddTarget(RtTarget(slot, d), d);
-            }
+                AddTarget(RtTarget(slot, d));
         }
 
         for (int slot = 0; slot < PortalCount; slot++)
@@ -129,7 +127,7 @@ internal sealed class UnityGunPortalRenderer
     private void BuildRtLayer(int slot, int depth, PortalPassage passage)
     {
         string target = RtTarget(slot, depth);
-        string childTex = depth + 1 < recursionDepth ? RtTarget(slot, depth + 1) : FallbackTarget(slot, depth);
+        string childTex = depth + 1 < recursionDepth ? RtTarget(slot, depth + 1) : FallbackTarget(slot);
         var view = new SceneRenderView
         {
             Target = target,
@@ -213,11 +211,11 @@ internal sealed class UnityGunPortalRenderer
                 bool childRendered = layer.Depth + 1 < poses.Count;
                 layer.EntrySurfaceClone.Material.BaseTexture = childRendered
                     ? RtTarget(slot, layer.Depth + 1)
-                    : FallbackTarget(slot, layer.Depth);
+                    : FallbackTarget(slot);
                 // Unity snapshots the last valid recursion RT, which may be
                 // shallower than recursionDepth when the portal leaves view.
                 if (!childRendered)
-                    layer.View.SnapshotTarget = FallbackTarget(slot, layer.Depth);
+                    layer.View.SnapshotTarget = FallbackTarget(slot);
                 ApplySurfaceTransform(layer.EntrySurfaceClone, passage.Entry.Id, passage.Entry.Frame);
                 // Unity RecursivePortalCamera: every pose in the built chain renders each
                 // frame (deepest-first). Per-layer frustum gating here left child RTs stale
@@ -340,8 +338,7 @@ internal sealed class UnityGunPortalRenderer
             var t = context.Rendering.Targets[i];
             if (targetNames.Contains(t.Name))
             {
-                var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height,
-                    PortalViews.TargetDepth(t.Name, recursionDepth), textureScale);
+                var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, textureScale);
                 context.Rendering.Targets[i] = new(t.Name, targetWidth, targetHeight);
             }
         }
@@ -355,8 +352,7 @@ internal sealed class UnityGunPortalRenderer
             context.Rendering.Targets.RemoveAll(t => t.Name == view.Target);
         }
         for (int slot = 0; slot < PortalCount; slot++)
-            for (int depth = 0; depth < recursionDepth; depth++)
-                context.Rendering.Targets.RemoveAll(t => t.Name == FallbackTarget(slot, depth));
+            context.Rendering.Targets.RemoveAll(t => t.Name == FallbackTarget(slot));
         layers.Clear();
         views.Clear();
     }
@@ -449,8 +445,7 @@ internal sealed class UnityGunPortalRenderer
     private string RtTarget(int slot, int depth) =>
         $"luo.portal.{rtNamespace}.{slot}.d{depth.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 
-    private string FallbackTarget(int slot, int depth) =>
-        $"luo.portal.{rtNamespace}.{slot}.fallback.d{depth.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+    private string FallbackTarget(int slot) => $"luo.portal.{rtNamespace}.{slot}.fallback";
 
     // Native portal compositing supports four independent reciprocal-pair batches.
     private static uint DefaultCompositeBatchId(string rtNamespace)
@@ -465,10 +460,10 @@ internal sealed class UnityGunPortalRenderer
 
     private uint CompositeBatchId() => compositeBatchId;
 
-    private void AddTarget(string name, int depth)
+    private void AddTarget(string name)
     {
         targetNames.Add(name);
-        var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, depth, textureScale);
+        var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, textureScale);
         context.Rendering.Targets.Add(new(name, targetWidth, targetHeight));
     }
 
