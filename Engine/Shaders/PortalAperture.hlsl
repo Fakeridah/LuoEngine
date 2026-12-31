@@ -68,6 +68,7 @@ float PSClearDepth(FullscreenVertex input) : SV_Depth
 // Unity RecursivePortalCamera.cs:23 NearCapClipOverlapUnity / :32 NearCapViewportMargin.
 static const float NearCapClipOverlapUnity = 0.005715;
 static const float NearCapViewportMargin = 0.005;
+static const float NearCapProjectionOffsetUnity = 0.0001905;
 
 float3 UnprojectNdc(float2 ndc, float z)
 {
@@ -75,10 +76,10 @@ float3 UnprojectNdc(float2 ndc, float z)
     return worldH.xyz / max(abs(worldH.w), 1e-6);
 }
 
-// Unity ViewportToWorldPoint(depth=near+0.005715) offsets every point along
+// Unity ViewportToWorldPoint(depth=near+offset) offsets every point along
 // camera forward, not along each perspective ray. Derive camera forward from
 // the center ray so off-axis portal cap edges land on the same plane.
-float3 NearCapSamplePoint(float2 uv)
+float3 NearCapPoint(float2 uv, float cameraDepthOffset)
 {
     float2 ndc = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     float3 nearWorld = UnprojectNdc(ndc, 0.0);
@@ -86,7 +87,17 @@ float3 NearCapSamplePoint(float2 uv)
     float3 centerAhead = UnprojectNdc(float2(0.0, 0.0), 0.01);
     float3 centerDir = centerAhead - centerNear;
     float len = length(centerDir);
-    return len > 1e-6 ? nearWorld + centerDir * (NearCapClipOverlapUnity / len) : nearWorld;
+    return len > 1e-6 ? nearWorld + centerDir * (cameraDepthOffset / len) : nearWorld;
+}
+
+float3 NearCapSamplePoint(float2 uv)
+{
+    return NearCapPoint(uv, NearCapClipOverlapUnity);
+}
+
+float3 NearCapDepthPoint(float2 uv)
+{
+    return NearCapPoint(uv, NearCapProjectionOffsetUnity);
 }
 
 bool NearCapCoversPoint(float3 sampleWorld)
@@ -133,15 +144,22 @@ bool NearCapCovers(FullscreenVertex input, float3 nearWorld)
     // bounds incorrectly rejects every pixel when the portal is far away.
     float2 ndc = float2(input.uv.x * 2.0 - 1.0, 1.0 - input.uv.y * 2.0);
     float3 farWorld = UnprojectNdc(ndc, 1.0);
+    // Continue the pixel ray through the near plane in both directions. A
+    // portal inside camera.Near is in front of nearWorld, so its valid plane
+    // intersection has t < 0; rejecting that case drops the whole portal as
+    // soon as the camera approaches closer than its near clip distance.
     float3 ray = farWorld - nearWorld;
     float denom = dot(ray, PortalNormal.xyz);
     if (abs(denom) <= 1e-6)
         return false;
     float3 planePoint = PortalCenter.xyz + PortalNormal.xyz * PortalCenter.w;
     float t = dot(planePoint - nearWorld, PortalNormal.xyz) / denom;
-    if (t < 0.0)
-        return false;
     float3 hit = nearWorld + ray * t;
+    // A visible front-facing portal has a normal opposing the pixel ray. This
+    // rejects intersections behind the camera while allowing t < 0 for a
+    // portal that lies in front of the near plane.
+    if (denom >= -1e-6)
+        return false;
     float3 rel = hit - PortalCenter.xyz;
     return abs(dot(rel, PortalRight.xyz)) <= PortalRight.w &&
         abs(dot(rel, PortalUp.xyz)) <= PortalUp.w;
@@ -149,16 +167,13 @@ bool NearCapCovers(FullscreenVertex input, float3 nearWorld)
 
 float PSDepthFixCap(FullscreenVertex input) : SV_Depth
 {
-    float2 ndc = float2(input.uv.x * 2.0 - 1.0, 1.0 - input.uv.y * 2.0);
     float3 nearWorld = NearCapSamplePoint(input.uv);
-    float3 farWorld = UnprojectNdc(ndc, 1.0);
     if (!NearCapCovers(input, nearWorld))
         discard;
-    float3 dir = farWorld - nearWorld;
-    float denom = dot(dir, PortalNormal.xyz);
-    float3 planePoint = PortalCenter.xyz + PortalNormal.xyz * PortalCenter.w;
-    float t = abs(denom) > 1e-6 ? dot(planePoint - nearWorld, PortalNormal.xyz) / denom : 0;
-    float3 hit = nearWorld + dir * t;
-    float4 clip = mul(float4(hit, 1), ViewProjection);
+    // Unity's separate depth-fix cap mesh is projected to near + 0.0001905;
+    // writing the real portal-plane hit puts it outside the clip range when
+    // the portal is closer than the camera near plane.
+    float3 capPoint = NearCapDepthPoint(input.uv);
+    float4 clip = mul(float4(capPoint, 1), ViewProjection);
     return clip.z / max(abs(clip.w), 1e-6);
 }
