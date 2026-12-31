@@ -320,7 +320,7 @@ public sealed class PortalViews : IDisposable
         return surface;
     }
 
-    private static SceneObject MakePortalFringe(PortalSide side, uint id, int slot)
+    private SceneObject MakePortalFringe(PortalSide side, uint id, int slot)
     {
         var frame = side.Frame;
         bool white = IsWhitePortalFringe(side.Id);
@@ -343,7 +343,7 @@ public sealed class PortalViews : IDisposable
                 AlphaClip = true,
                 AlphaCutoff = .01f, // ShaderGraph AlphaClipThreshold (mats still carry _Cutoff 0.5 unused)
                 Smoothness = 1f, // _Scale
-                Metallic = black ? 1.6f : 0f, // PortalBlack.graph alpha Power exponent (via fringe shader)
+                Metallic = black ? 1.6f : 0f,
                 Transparent = true,
                 DoubleSided = true
             }
@@ -374,11 +374,13 @@ public sealed class PortalViews : IDisposable
         return (1280, 720);
     }
 
-    internal static (int Width, int Height) TargetResolution(int width, int height, float textureScale)
+    internal static (int Width, int Height) TargetResolution(int width, int height, float textureScale, int depth = 0)
     {
-        // Unity RecursivePortalCamera.EnsureRenderTextures scales the main
-        // camera once, then allocates every recursion depth at that size.
-        float scale = PortalRecursionSettings.NormalizeTextureScale(textureScale);
+        if (depth < 0)
+            throw new ArgumentOutOfRangeException(nameof(depth));
+        // Keep the first layer full-size; use the configured scale uniformly for every later layer.
+        float layerScale = PortalRecursionSettings.NormalizeTextureScale(textureScale);
+        float scale = depth == 0 ? 1f : layerScale;
         return (Math.Max(1, (int)MathF.Round(width * scale)),
                 Math.Max(1, (int)MathF.Round(height * scale)));
     }
@@ -1009,15 +1011,27 @@ public sealed class PortalViews : IDisposable
     internal static bool FrustumVisible(PortalFrame portal, CameraState viewCamera,
         int recursionLevel, float aspect, uint portalId = 0, Vector4 exitClipPlane = default) =>
         ShouldUpdatePortalViewCore(VisualPortalFrame(portalId, portal), viewCamera, recursionLevel, aspect,
-            exitClipPlane);
+            0, 0, float.NegativeInfinity, exitClipPlane, out _);
+
+    internal static bool ProjectedAreaVisible(PortalFrame portal, CameraState viewCamera,
+        int recursionLevel, float aspect, int pixelWidth, int pixelHeight, float minimumAreaPixels,
+        uint portalId = 0, Vector4 exitClipPlane = default) =>
+        ShouldUpdatePortalViewCore(VisualPortalFrame(portalId, portal), viewCamera, recursionLevel, aspect,
+            pixelWidth, pixelHeight, minimumAreaPixels, exitClipPlane, out _);
 
     private static bool ShouldUpdatePortalViewCore(PortalFrame portal, CameraState viewCamera, int recursionLevel,
-        float aspect, Vector4 exitClipPlane = default)
+        float aspect, int pixelWidth, int pixelHeight, float minimumAreaPixels,
+        Vector4 exitClipPlane, out float projectedAreaPixels)
     {
+        projectedAreaPixels = 0f;
         float halfHeight = portal.HalfSize.Y;
         if (recursionLevel == 0 &&
             (portal.Position - viewCamera.Position).LengthSquared() < halfHeight * halfHeight)
+        {
+            projectedAreaPixels = pixelWidth > 0 && pixelHeight > 0
+                ? pixelWidth * (float)pixelHeight : float.PositiveInfinity;
             return true;
+        }
         // Unity RecursivePortalCamera.ShouldUpdatePortalView (:1401-1406) — visible face only at root.
         if (recursionLevel == 0 &&
             Vector3.Dot(portal.Normal, viewCamera.Position - portal.Position) <= 0f)
@@ -1043,7 +1057,72 @@ public sealed class PortalViews : IDisposable
                 return false;
             (polygon, scratch) = (scratch, polygon);
         }
-        return polygon.Count >= 3;
+        if (polygon.Count < 3)
+            return false;
+        projectedAreaPixels = ProjectedAreaPixels(polygon, viewCamera, aspect, pixelWidth, pixelHeight);
+        return projectedAreaPixels >= minimumAreaPixels;
+    }
+
+    private static float ProjectedAreaPixels(List<Vector3> polygon, CameraState camera,
+        float aspect, int pixelWidth, int pixelHeight)
+    {
+        if (pixelWidth <= 0 || pixelHeight <= 0)
+            return float.PositiveInfinity;
+        float viewportArea = pixelWidth * (float)pixelHeight;
+        if (!float.IsFinite(aspect) || aspect <= 0f)
+            return viewportArea;
+
+        Quaternion inverseRotation = Quaternion.Conjugate(Quaternion.Normalize(camera.Rotation));
+        float halfHeight = camera.OrthographicSize ?? 0f;
+        float tanHalfFov = halfHeight > 0f
+            ? 0f
+            : MathF.Tan(camera.VerticalFov * (MathF.PI / 360f));
+        if (halfHeight <= 0f && (!float.IsFinite(tanHalfFov) || tanHalfFov <= 0f))
+            return viewportArea;
+
+        double twiceArea = 0d;
+        float previousX = 0f, previousY = 0f;
+        for (int i = 0; i <= polygon.Count; i++)
+        {
+            float screenX, screenY;
+            if (i == 0)
+            {
+                Vector3 first = Vector3.Transform(polygon[0] - camera.Position, inverseRotation);
+                if (!float.IsFinite(first.Z) || first.Z <= MathF.Max(camera.Near * 0.5f, 1e-4f))
+                    return viewportArea;
+                float ndcX = halfHeight > 0f
+                    ? first.X / (halfHeight * aspect)
+                    : first.X / (first.Z * tanHalfFov * aspect);
+                float ndcY = halfHeight > 0f
+                    ? first.Y / halfHeight
+                    : first.Y / (first.Z * tanHalfFov);
+                if (!float.IsFinite(ndcX) || !float.IsFinite(ndcY)) return viewportArea;
+                previousX = Math.Clamp((ndcX * 0.5f + 0.5f) * pixelWidth, 0f, pixelWidth);
+                previousY = Math.Clamp((0.5f - ndcY * 0.5f) * pixelHeight, 0f, pixelHeight);
+                screenX = previousX;
+                screenY = previousY;
+            }
+            else
+            {
+                int index = i % polygon.Count;
+                Vector3 point = Vector3.Transform(polygon[index] - camera.Position, inverseRotation);
+                if (!float.IsFinite(point.Z) || point.Z <= MathF.Max(camera.Near * 0.5f, 1e-4f))
+                    return viewportArea;
+                float ndcX = halfHeight > 0f
+                    ? point.X / (halfHeight * aspect)
+                    : point.X / (point.Z * tanHalfFov * aspect);
+                float ndcY = halfHeight > 0f
+                    ? point.Y / halfHeight
+                    : point.Y / (point.Z * tanHalfFov);
+                if (!float.IsFinite(ndcX) || !float.IsFinite(ndcY)) return viewportArea;
+                screenX = Math.Clamp((ndcX * 0.5f + 0.5f) * pixelWidth, 0f, pixelWidth);
+                screenY = Math.Clamp((0.5f - ndcY * 0.5f) * pixelHeight, 0f, pixelHeight);
+                twiceArea += (double)previousX * screenY - (double)screenX * previousY;
+                previousX = screenX;
+                previousY = screenY;
+            }
+        }
+        return Math.Clamp((float)(Math.Abs(twiceArea) * 0.5d), 0f, viewportArea);
     }
 
     private float FrustumAspect()

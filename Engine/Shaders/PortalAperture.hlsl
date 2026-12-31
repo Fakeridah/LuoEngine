@@ -146,14 +146,16 @@ bool NearCapCovers(FullscreenVertex input, float3 nearWorld)
     float3 farWorld = UnprojectNdc(ndc, 1.0);
     // Continue the pixel ray through the near plane in both directions. A
     // portal inside camera.Near is in front of nearWorld, so its valid plane
-    // intersection has t < 0; rejecting that case drops the whole portal as
-    // soon as the camera approaches closer than its near clip distance.
+    // intersection has t < 0. Only that clipped portion belongs to the cap;
+    // the part beyond the near plane is already covered by the portal mesh.
     float3 ray = farWorld - nearWorld;
     float denom = dot(ray, PortalNormal.xyz);
     if (abs(denom) <= 1e-6)
         return false;
     float3 planePoint = PortalCenter.xyz + PortalNormal.xyz * PortalCenter.w;
     float t = dot(planePoint - nearWorld, PortalNormal.xyz) / denom;
+    if (t > 0.0)
+        return false;
     float3 hit = nearWorld + ray * t;
     // A visible front-facing portal has a normal opposing the pixel ray. This
     // rejects intersections behind the camera while allowing t < 0 for a

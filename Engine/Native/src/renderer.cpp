@@ -1421,9 +1421,22 @@ struct Renderer {
     void CopyTarget(uint32_t source, uint32_t destination) {
         Idle();
         auto& src = TargetFor(source); auto& dst = TargetFor(destination);
-        if (src.width != dst.width || src.height != dst.height) Fail("Target copy size mismatch");
         Unbind();
-        context->CopyResource(dst.color.texture.Get(), src.color.texture.Get());
+        if (src.width == dst.width && src.height == dst.height) {
+            context->CopyResource(dst.color.texture.Get(), src.color.texture.Get());
+            return;
+        }
+        // A shallower area-cull terminal view can be larger than the deepest fallback target.
+        context->OMSetRenderTargets(1, dst.color.rtv.GetAddressOf(), nullptr);
+        Viewport(dst.width, dst.height);
+        Fullscreen(postVs.Get(), upscalePs.Get());
+        context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+        ID3D11ShaderResourceView* image = src.color.srv.Get();
+        ID3D11SamplerState* sampler = clampSampler.Get();
+        context->PSSetShaderResources(0, 1, &image);
+        context->PSSetSamplers(0, 1, &sampler);
+        context->Draw(3, 0);
+        Unbind();
     }
     void Viewport(UINT w, UINT h) {
         D3D11_VIEWPORT v{}; v.Width = float(w); v.Height = float(h); v.MinDepth = 0; v.MaxDepth = 1;
@@ -1958,19 +1971,10 @@ struct Renderer {
         XMVECTOR camWorld = Vector(frame.cameraPosition);
         XMVECTOR camLocal = XMVector3TransformCoord(camWorld, inv);
         XMVECTOR clamped = XMVectorClamp(camLocal, Vector(m.min), Vector(m.max));
-        XMVECTOR closestWorld = XMVector3TransformCoord(clamped, world);
         constexpr float hu = 52.493438f;
-        float camSideDistEarly = XMVectorGetX(XMVector3Dot(
-            XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world)),
-            camWorld - XMVector3TransformCoord((Vector(m.min) + Vector(m.max)) * 0.5f, world)));
-        float stencilOffsetEarly = depthFix
-            ? 0.275f / hu
-            : std::clamp(camSideDistEarly, 0.02f / hu, 0.251f / hu) + (0.04f / hu);
-        closestWorld = XMVectorAdd(closestWorld, XMVectorScale(
-            XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world)), stencilOffsetEarly));
-        float dist = XMVectorGetX(XMVector3Length(camWorld - closestWorld));
-
-        XMVECTOR center = XMVector3TransformCoord((Vector(m.min) + Vector(m.max)) * 0.5f, world);
+        XMVECTOR localCenter = (Vector(m.min) + Vector(m.max)) * 0.5f;
+        XMVECTOR portalPosition = XMVector3TransformCoord(XMVectorSet(0.f, 0.f, 0.f, 1.f), world);
+        XMVECTOR center = XMVector3TransformCoord(localCenter, world);
         XMVECTOR rightVec = XMVector3TransformNormal(XMVectorSet(1, 0, 0, 0), world);
         XMVECTOR upVec = XMVector3TransformNormal(XMVectorSet(0, 1, 0, 0), world);
         XMVECTOR normalVec = XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world));
@@ -1981,16 +1985,25 @@ struct Renderer {
         rightVec = XMVector3Normalize(rightVec);
         upVec = XMVector3Normalize(upVec);
 
-        float camSideDist = XMVectorGetX(XMVector3Dot(normalVec, camWorld - center));
+        float camSideDist = XMVectorGetX(XMVector3Dot(normalVec, camWorld - portalPosition));
         // Unity TryBuildPortalNearPlaneCap: behind-plane and half-height gates only for depthFix.
         if (depthFix) {
             if (camSideDist < -0.01905f) return false;
-            float centerDist = XMVectorGetX(XMVector3Length(camWorld - center));
+            float centerDist = XMVectorGetX(XMVector3Length(camWorld - portalPosition));
             if (centerDist >= apertureHalfHeight) return false;
         }
+        // Unity builds the stencil cap and depth-fix cap independently from
+        // portal.transform.position, each using its own portalOffset to choose
+        // the close-eye branch. Measure against that exact offset aperture;
+        // reusing the stencil offset for depth-fix can select different masks.
         float offset = depthFix
             ? 0.275f / hu
             : std::clamp(camSideDist, 0.02f / hu, 0.251f / hu) + (0.04f / hu);
+        XMVECTOR closestLocal = XMVectorSet(
+            XMVectorGetX(clamped), XMVectorGetY(clamped), XMVectorGetZ(localCenter), 1.f);
+        XMVECTOR closestWorld = XMVector3TransformCoord(closestLocal, world);
+        closestWorld = XMVectorAdd(closestWorld, XMVectorScale(normalVec, offset));
+        float dist = XMVectorGetX(XMVector3Length(camWorld - closestWorld));
 
         XMVECTOR vpDet;
         XMMATRIX vp = Matrix(frame.viewProjection);
@@ -2022,7 +2035,7 @@ struct Renderer {
         out.invViewProjection = StoreMatrix(invVp);
         out.viewProjection = StoreMatrix(vp);
         XMFLOAT3 c{}, n{}, r{}, u{};
-        XMStoreFloat3(&c, center); XMStoreFloat3(&n, normalVec);
+        XMStoreFloat3(&c, portalPosition); XMStoreFloat3(&n, normalVec);
         XMStoreFloat3(&r, rightVec); XMStoreFloat3(&u, upVec);
         out.portalCenter = { c.x, c.y, c.z, offset };
         out.portalNormal = { n.x, n.y, n.z, dist < 0.00762f ? 0.f : 1.f };

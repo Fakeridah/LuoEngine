@@ -71,14 +71,14 @@ float Circle(float2 p)
     return height - pow(r - radius, 2.0) * width;
 }
 
-void CircleGlow4_float(float2 uv, float scale, out float4 fragColor)
+void CircleGlow4_float(float2 uv, float scale, float fbmMultiplier, out float4 fragColor)
 {
     uv -= 0.5;
     uv *= scale;
     float2 st = float2(atan2(uv.y, uv.x), length(uv) * 1.0 + FringeTime * 0.1);
     st.x += st.y * 1.1;
     st.x = RidahMod(st.x, 2.0 * Pi);
-    float n = Fbm(st) * 1.5 - 1.0;
+    float n = Fbm(st) * 1.5 * fbmMultiplier - 1.0;
     n = max(n, 0.1);
     float circleVal = max(1.0 - Circle(uv), 0.0);
     float colorVal = n / circleVal;
@@ -91,18 +91,20 @@ void CircleGlow4_float(float2 uv, float scale, out float4 fragColor)
 float4 PSMain(PixelInput input) : SV_Target
 {
     float scale = max(Smoothness, 0.01);
+    float intensity = max(max(Emission.x, Emission.y), Emission.z);
+    float fbmMultiplier = intensity > 1e-4 ? 0.8 : 0.9;
     float4 circleGlow;
     // MeshGeometry flips OBJ V. Unity portal 2 UVs keep V upward, so both portals spin clockwise.
-    CircleGlow4_float(float2(input.uv.x, 1.0 - input.uv.y), scale, circleGlow);
-    float intensity = max(max(Emission.x, Emission.y), Emission.z);
+    CircleGlow4_float(float2(input.uv.x, 1.0 - input.uv.y), scale, fbmMultiplier, circleGlow);
     float alpha;
     float3 rgb;
     if (intensity > 1e-4)
     {
-        // PortalWhite.shadergraph: Power(circleGlow, 2).x -> Alpha ; Clamp(Power(circleGlow, 2), 0, _Intensity).r -> BaseColor
-        float pow2 = pow(max(circleGlow.x, 0.0), 2.0);
-        alpha = saturate(pow2);
-        rgb = min(pow2, intensity).xxx;
+        // Fixed white portal tuning: Power1=1.5 (Alpha), Power2=1.0 (BaseColor), fbm multiplier=0.8; black uses 0.9.
+        float alphaShape = pow(max(circleGlow.x, 0.0), 1.5);
+        float colorShape = pow(max(circleGlow.x, 0.0), 1.0);
+        alpha = saturate(alphaShape);
+        rgb = min(colorShape, intensity).xxx;
         rgb *= alpha; // PortalWhite.shadergraph AlphaMode Premultiply
     }
     else

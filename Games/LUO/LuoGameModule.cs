@@ -1600,9 +1600,8 @@ public sealed partial class LuoGameModule : IGameModule
         context.Camera.Rotation = rot;
         var camera = player.CameraSettings;
         context.Camera.VerticalFov = camera.VerticalFov;
-        // Unity keeps the gameplay camera's prefab near clip (0.01 UU).
-        // RecursivePortalCamera alone raises its RT cameras to 0.01905 UU.
-        context.Camera.Near = camera.Near;
+        // Unity PlayerAiming switches the main camera near clip while a reciprocal portal pair is active.
+        context.Camera.Near = player.Portals.Any ? camera.PortalNear : camera.Near;
         context.Camera.Far = camera.Far;
         characterVisuals?.Update();
     }

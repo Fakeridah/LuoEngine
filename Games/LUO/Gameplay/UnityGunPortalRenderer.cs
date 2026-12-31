@@ -22,6 +22,7 @@ internal sealed class UnityGunPortalRenderer
     private readonly Dictionary<uint, uint> fringeIds;
     private readonly Dictionary<uint, int> portalSlots;
     private readonly List<string> targetNames;
+    private readonly Dictionary<string, int> targetDepths = new(StringComparer.Ordinal);
     private readonly List<SceneObject> mainSurfaces;
     private readonly List<SceneObject> mainFringes;
     private readonly List<SceneObject> compositeSurfaces = [];
@@ -39,6 +40,9 @@ internal sealed class UnityGunPortalRenderer
     private readonly int recursionDepth;
     private readonly float textureScale;
     private uint nextRtSurfaceId;
+    // Projected nested aperture area in the parent target's pixels; hysteresis prevents layer popping.
+    private const float PortalAreaCullEnterPixels = 64f;
+    private const float PortalAreaCullExitPixels = 32f;
 
     public UnityGunPortalRenderer(
         GameContext context,
@@ -109,9 +113,9 @@ internal sealed class UnityGunPortalRenderer
 
         for (int slot = 0; slot < PortalCount; slot++)
         {
-            AddTarget(FallbackTarget(slot));
+            AddTarget(FallbackTarget(slot), recursionDepth - 1);
             for (int d = 0; d < recursionDepth; d++)
-                AddTarget(RtTarget(slot, d));
+                AddTarget(RtTarget(slot, d), d);
         }
 
         for (int slot = 0; slot < PortalCount; slot++)
@@ -186,11 +190,19 @@ internal sealed class UnityGunPortalRenderer
 
         for (int slot = 0; slot < PortalCount; slot++)
         {
-            if (!TryPassage(slot, out var passage)) continue;
+            if (!TryPassage(slot, out var passage))
+            {
+                foreach (var layer in layers.Where(l => l.PortalSlot == slot))
+                {
+                    layer.View.Enabled = false;
+                    layer.View.SnapshotTarget = null;
+                }
+                continue;
+            }
             // Unity RenderPortalView (:924-930): skip the whole chain when the entry is not visible.
             bool rootVisible = forceRefresh || PortalViews.FrustumVisible(
                 passage.Entry.Frame, mainCamera, 0, frustumAspect, passage.Entry.Id);
-            var poses = BuildCameraChain(passage, mainCamera, frustumAspect, rootVisible);
+            var poses = BuildCameraChain(slot, passage, mainCamera, frustumAspect, rootVisible);
             foreach (var layer in layers.Where(l => l.PortalSlot == slot))
             {
                 layer.View.SnapshotTarget = null;
@@ -338,7 +350,8 @@ internal sealed class UnityGunPortalRenderer
             var t = context.Rendering.Targets[i];
             if (targetNames.Contains(t.Name))
             {
-                var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, textureScale);
+                int depth = targetDepths.TryGetValue(t.Name, out int targetDepth) ? targetDepth : 0;
+                var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, textureScale, depth);
                 context.Rendering.Targets[i] = new(t.Name, targetWidth, targetHeight);
             }
         }
@@ -360,12 +373,12 @@ internal sealed class UnityGunPortalRenderer
     // Unity RecursivePortalCamera.RenderPortalView (:943-960): each RT camera is the
     // source pose mapped through entry→exit, then the chain continues from that virtual pose.
     private List<(Vector3 Pos, Quaternion Rot)> BuildCameraChain(
-        PortalPassage passage, CameraState main, float aspect, bool rootVisible)
+        int slot, PortalPassage passage, CameraState main, float aspect, bool rootVisible)
     {
         var list = new List<(Vector3, Quaternion)>(recursionDepth);
         if (!rootVisible) return list;
-        // Unity RecursivePortalCamera.RenderPortalView (:944-960): after each mapped pose,
-        // ConfigurePortalCamera (oblique at exit) then ShouldUpdatePortalView(entry, portalCam, depth+1).
+        // After each mapped pose, keep deeper views only while the nested aperture
+        // survives frustum clipping and occupies enough pixels in the parent target.
         Vector3 currentPosition = main.Position;
         Quaternion currentRotation = main.Rotation;
         var link = passage.Link;
@@ -377,13 +390,24 @@ internal sealed class UnityGunPortalRenderer
             if (depth + 1 >= recursionDepth) break;
             var portalCam = CameraAt(virtualPosition, virtualRotation, main);
             Vector4 exitClip = PortalCameraMath.ComputeExitClipPlane(passage.Exit.Frame, virtualPosition);
-            if (!PortalViews.FrustumVisible(passage.Entry.Frame, portalCam, depth + 1, aspect,
-                    passage.Entry.Id, exitClip))
+            var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, textureScale, depth);
+            float minimumArea = WasLayerEnabled(slot, depth + 1)
+                ? PortalAreaCullExitPixels : PortalAreaCullEnterPixels;
+            if (!PortalViews.ProjectedAreaVisible(passage.Entry.Frame, portalCam, depth + 1, aspect,
+                    targetWidth, targetHeight, minimumArea, passage.Entry.Id, exitClip))
                 break;
             currentPosition = virtualPosition;
             currentRotation = virtualRotation;
         }
         return list;
+    }
+
+    private bool WasLayerEnabled(int slot, int depth)
+    {
+        foreach (var layer in layers)
+            if (layer.PortalSlot == slot && layer.Depth == depth)
+                return layer.View.Enabled;
+        return false;
     }
 
     private static CameraState CameraAt(Vector3 pos, Quaternion rot, CameraState template)
@@ -460,10 +484,11 @@ internal sealed class UnityGunPortalRenderer
 
     private uint CompositeBatchId() => compositeBatchId;
 
-    private void AddTarget(string name)
+    private void AddTarget(string name, int depth)
     {
         targetNames.Add(name);
-        var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, textureScale);
+        targetDepths[name] = depth;
+        var (targetWidth, targetHeight) = PortalViews.TargetResolution(width, height, textureScale, depth);
         context.Rendering.Targets.Add(new(name, targetWidth, targetHeight));
     }
 
@@ -536,7 +561,8 @@ internal sealed class UnityGunPortalRenderer
                 BaseTexture = PortalFringeNoise,
                 Emission = white ? new(PortalWhiteIntensity) : Vector3.Zero,
                 AlphaClip = true, AlphaCutoff = .01f, Smoothness = 1f,
-                Metallic = white ? 0f : 1.6f, Transparent = true, DoubleSided = true
+                Metallic = white ? 0f : 1.6f,
+                Transparent = true, DoubleSided = true
             }
         };
         fringe.Properties["portalFringe"] = "1";
