@@ -90,6 +90,8 @@ void CircleGlow4_float(float2 uv, float scale, out float4 fragColor)
 
 float4 PSMain(PixelInput input) : SV_Target
 {
+    // The portal materials feed Unity ShaderGraph _Scale through this generic
+    // material slot; it is not the PBR _Smoothness value.
     float scale = max(Smoothness, 0.01);
     float4 circleGlow;
     // MeshGeometry flips OBJ V. Unity portal 2 UVs keep V upward, so both portals spin clockwise.

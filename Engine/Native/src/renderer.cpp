@@ -394,6 +394,7 @@ struct Renderer {
     ComPtr<ID3D11DepthStencilState> depthWrite, depthRead, noDepth, depthAlways;
     ComPtr<ID3D11DepthStencilState> portalMark[2], portalNearCap[2], portalDepthClear[2], portalTest[2], portalCompositeFull[2], portalDepthRestore[2], portalStencilClear, portalOverlap;
     ComPtr<ID3D11RasterizerState> portalMarkRaster;
+    std::array<ComPtr<ID3D11RasterizerState>, 2> portalRecursiveMaskRaster;
     ComPtr<ID3D11BlendState> alphaBlend, premultipliedBlend, additiveBlend, noColor;
     ComPtr<ID3D11SamplerState> materialSampler, materialPointSampler, materialBilinearSampler, clampSampler, shadowSampler, skySampler;
     std::array<ComPtr<ID3D11SamplerState>,17> anisotropicSamplers;
@@ -1070,6 +1071,13 @@ struct Renderer {
         markRast.DepthBias = -1;
         markRast.SlopeScaledDepthBias = -1.f;
         Check(device->CreateRasterizerState(&markRast, &portalMarkRaster), "Create portal mark rasterizer");
+        for (int winding = 0; winding < 2; ++winding) {
+            D3D11_RASTERIZER_DESC recursiveMaskRast = markRast;
+            recursiveMaskRast.FrontCounterClockwise = winding != 0;
+            recursiveMaskRast.MultisampleEnable = TRUE;
+            Check(device->CreateRasterizerState(&recursiveMaskRast, &portalRecursiveMaskRaster[winding]),
+                "Create recursive portal mask rasterizer");
+        }
         {
             D3D11_BUFFER_DESC cbd{};
             cbd.Usage = D3D11_USAGE_DEFAULT;
@@ -1191,7 +1199,7 @@ struct Renderer {
         Fail("Unknown texture or target handle");
     }
     void LogPortalColorProbe(ID3D11RenderTargetView* view, const char* label) {
-        if (!view || frame.target != 0 || !(frame.portalOverlapFlags & 0x80000000u) ||
+        if (!view || !(frame.portalOverlapFlags & 0x80000000u) ||
             std::getenv("LUO_PORTAL_OVERLAP_DIAGNOSTICS") == nullptr) return;
         ComPtr<ID3D11RenderTargetView> previousColor;
         ComPtr<ID3D11DepthStencilView> previousDepth;
@@ -1219,12 +1227,40 @@ struct Renderer {
                         UINT y = desc.Height / 2u - 60u;
                         UINT xs[] = {desc.Width / 2u - 40u, desc.Width / 2u + 40u};
                         const auto* bytes = static_cast<const uint8_t*>(mapped.pData);
-                        std::fprintf(stderr, "PortalColorProbe %s format=%u pixels=", label, static_cast<unsigned>(desc.Format));
+                        std::fprintf(stderr, "PortalColorProbe %s target=%u format=%u pixels=", label,
+                            frame.target, static_cast<unsigned>(desc.Format));
                         for (int i = 0; i < 2; ++i) {
                             const auto* pixel = bytes + static_cast<size_t>(y) * mapped.RowPitch + static_cast<size_t>(xs[i]) * bytesPerPixel;
                             std::fprintf(stderr, "%s(%u,%u)=", i ? "/" : "", xs[i], y);
                             for (UINT b = 0; b < bytesPerPixel; ++b) std::fprintf(stderr, "%02X", pixel[b]);
                         }
+                        const UINT sampleX = std::min(desc.Width - 1u, desc.Width * 5535u / 10000u);
+                        const UINT sampleY[] = {370u, 740u, 1110u, 1480u, 1850u, 2220u, 2590u, 6850u, 7400u, 7770u, 8140u};
+                        std::fprintf(stderr, " apertureX=%u values=", sampleX);
+                        for (size_t probe = 0; probe < std::size(sampleY); ++probe) {
+                            const UINT yProbe = std::min(desc.Height - 1u, desc.Height * sampleY[probe] / 10000u);
+                            const auto* pixel = bytes + static_cast<size_t>(yProbe) * mapped.RowPitch + static_cast<size_t>(sampleX) * bytesPerPixel;
+                            std::fprintf(stderr, "%s%u:", probe ? "," : "", yProbe);
+                            for (UINT b = 0; b < bytesPerPixel; ++b) std::fprintf(stderr, "%02X", pixel[b]);
+                        }
+                        const UINT endpointX = std::min(desc.Width - 1u, (desc.Width * 31u + 32u) / 64u);
+                        const UINT endpointY[] = {
+                            std::min(desc.Height - 1u, (desc.Height * 5u + 18u) / 36u),
+                            std::min(desc.Height - 1u, (desc.Height * 85u + 54u) / 108u)
+                        };
+                        std::fprintf(stderr, " endpointROI x=%u samples=", endpointX);
+                        for (size_t probe = 0; probe < std::size(endpointY); ++probe) {
+                            const auto* pixel = bytes + static_cast<size_t>(endpointY[probe]) * mapped.RowPitch +
+                                static_cast<size_t>(endpointX) * bytesPerPixel;
+                            std::fprintf(stderr, "%s%u:", probe ? "," : "", endpointY[probe]);
+                            for (UINT b = 0; b < bytesPerPixel; ++b) std::fprintf(stderr, "%02X", pixel[b]);
+                        }
+                        const UINT overlapProbeX = std::min(desc.Width - 1u, (desc.Width * 950u + 960u) / 1920u);
+                        const UINT overlapProbeY = std::min(desc.Height - 1u, (desc.Height * 514u + 540u) / 1080u);
+                        const auto* overlapPixel = bytes + static_cast<size_t>(overlapProbeY) * mapped.RowPitch +
+                            static_cast<size_t>(overlapProbeX) * bytesPerPixel;
+                        std::fprintf(stderr, " centralOverlapPixel(%u,%u)=", overlapProbeX, overlapProbeY);
+                        for (UINT b = 0; b < bytesPerPixel; ++b) std::fprintf(stderr, "%02X", overlapPixel[b]);
                         std::fprintf(stderr, "\n");
                         context->Unmap(staging.Get(), 0);
                     }
@@ -1480,7 +1516,11 @@ struct Renderer {
         if (mesh.boneCount) { ID3D11Buffer* bones = mesh.bones.Get(); context->VSSetConstantBuffers(4,1,&bones); }
         context->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
         context->IASetIndexBuffer(mesh.indices.Get(), DXGI_FORMAT_R32_UINT, 0);
-        context->RSSetState(raster[shadowPass ? 1 : 0][(d.material.flags & DoubleSided) ? 1 : 0][Mirrored(d.world) ? 1 : 0].Get());
+        // Render-target projection flips Y to match Unity's RT convention,
+        // which reverses screen-space triangle winding. Compensate only for
+        // the rasterizer's front-face selection; vertex normals stay intact.
+        const bool reverseWinding = Mirrored(d.world) != (frame.target != 0);
+        context->RSSetState(raster[shadowPass ? 1 : 0][(d.material.flags & DoubleSided) ? 1 : 0][reverseWinding ? 1 : 0].Get());
         SetObject(d,lightmap);
     }
     ID3D11SamplerState* MaterialSampler(uint32_t texture) {
@@ -1510,7 +1550,10 @@ struct Renderer {
             !shadowPass && lightmap ? ImageView(lightmap->directionTexture) : nullptr };
         context->PSSetShaderResources(9,2,baked);
         ID3D11SamplerState* bakedSampler = clampSampler.Get(); context->PSSetSamplers(3,1,&bakedSampler);
-        ID3D11SamplerState* samplers[] = { MaterialSampler(m.baseTexture), shadowSampler.Get() };
+        ID3D11SamplerState* samplers[] = {
+            MaterialSampler(m.baseTexture),
+            shadowSampler.Get()
+        };
         context->PSSetSamplers(0, 2, samplers);
         ID3D11SamplerState* detail[] = { MaterialSampler(m.normalTexture), MaterialSampler(m.metalSmoothTexture),
             MaterialSampler(m.occlusionTexture), MaterialSampler(m.emissionTexture) };
@@ -1625,6 +1668,11 @@ struct Renderer {
     }
     void DrawRecursivePortalMask(const RenderDraw& d) {
         BindMesh(d, false, &d.lightmap);
+        // RecursivePortalMask.mat used by the Unity portal prefabs resolves to
+        // Portals/PortalMask: Cull Back with Offset -1, -1. Match that mask's
+        // raster state while preserving the render-target Y-flip winding.
+        const bool reverseWinding = Mirrored(d.world) != (frame.target != 0);
+        context->RSSetState(portalRecursiveMaskRaster[reverseWinding ? 1 : 0].Get());
         context->VSSetShader(recursivePortalVs.Get(), nullptr, 0);
         context->PSSetShader(recursivePortalPs.Get(), nullptr, 0);
         BindMaterial(d.material, false, &d.lightmap);
@@ -2039,18 +2087,12 @@ struct Renderer {
     }
     void DrawPortalFringe(const RenderDraw& d, ID3D11RenderTargetView* color,
         ID3D11DepthStencilView* depth, const LuoMat4& light, bool shadows) {
-        // Unity PortalWrite / PortalBlack are transparent renderers. Keep each
-        // fringe in the same back-to-front queue as the world's transparents;
-        // the previous portal-only pass incorrectly forced every fringe ahead
-        // of all glass, particles and other transparent scene renderers.
+        // Portal effects use Unity's transparent render queue and are drawn
+        // after PortalApertureRendererFeature, in their portal-specific order.
         context->OMSetRenderTargets(1, &color, depth);
         SetFrame(frame, light, shadows, clipPlane, aoReady);
         const bool white = d.material.emission.x > 1e-4f || d.material.emission.y > 1e-4f || d.material.emission.z > 1e-4f;
         context->OMSetBlendState(white ? premultipliedBlend.Get() : alphaBlend.Get(), nullptr, 0xffffffff);
-        // PortalWhite.shadergraph and PortalBlack.shadergraph are both
-        // transparent with ZWrite Control=Auto, so neither fringe writes
-        // scene depth. Let their Unity-matched sortingOrder decide which
-        // alpha layer wins where the aperture meshes overlap.
         context->OMSetDepthStencilState(depthRead.Get(), 0);
         BindMesh(d, false, nullptr);
         context->RSSetState(raster[0][1][0].Get());
@@ -2223,6 +2265,18 @@ struct Renderer {
                                             sample ? "/" : "", pixel[0], pixel[1], pixel[2], pixel[3],
                                             pixel[4], pixel[5], pixel[6], pixel[7]);
                                     }
+                                    const UINT apertureProbeY[] = {40u, 80u, 120u, 160u, 200u, 240u, 280u, 740u, 800u, 840u, 880u};
+                                    const UINT apertureProbeX = std::min(source.width - 1u,
+                                        (source.width * 1062u + 960u) / 1920u);
+                                    std::fprintf(stderr, " apertureX=%u values=", apertureProbeX);
+                                    for (size_t probe = 0; probe < std::size(apertureProbeY); ++probe) {
+                                        const UINT probeY = std::min(source.height - 1u,
+                                            (source.height * apertureProbeY[probe] + 540u) / 1080u);
+                                        const auto* pixel = static_cast<const uint8_t*>(mapped.pData) +
+                                            static_cast<size_t>(probeY) * mapped.RowPitch + static_cast<size_t>(apertureProbeX) * bytesPerPixel;
+                                        std::fprintf(stderr, "%s%u:", probe ? "," : "", probeY);
+                                        for (UINT b = 0; b < bytesPerPixel; ++b) std::fprintf(stderr, "%02X", pixel[b]);
+                                    }
                                     context->Unmap(staging.Get(), 0);
                                 } else std::fprintf(stderr, " mapHr=0x%08X", static_cast<unsigned>(mapHr));
                             } else std::fprintf(stderr, " stagingHr=0x%08X", static_cast<unsigned>(createHr));
@@ -2319,6 +2373,45 @@ struct Renderer {
                                 std::fprintf(stderr, "%s(%u,%u)=0x%02X:%02X%02X%02X",
                                     i ? "/" : "", xs[i], y, pixel[3], pixel[0], pixel[1], pixel[2]);
                             }
+                            const UINT apertureProbeY[] = {40u, 80u, 120u, 160u, 200u, 240u, 280u, 740u, 800u, 840u, 880u};
+                            std::fprintf(stderr, " apertureX=%u stencil=", depthDesc.Width / 2u + 102u);
+                            for (size_t probe = 0; probe < std::size(apertureProbeY); ++probe) {
+                                const UINT probeX = std::min(depthDesc.Width - 1u, depthDesc.Width / 2u + 102u);
+                                const UINT probeY = std::min(depthDesc.Height - 1u, apertureProbeY[probe]);
+                                const auto* pixel = bytes + static_cast<size_t>(probeY) * mapped.RowPitch + static_cast<size_t>(probeX) * 4u;
+                                std::fprintf(stderr, "%s%u:0x%02X", probe ? "," : "", probeY, pixel[3]);
+                            }
+                            const UINT centerProbeX[] = {depthDesc.Width / 2u - 40u, depthDesc.Width / 2u + 40u};
+                            std::fprintf(stderr, " centerStencilX=%u/%u values=",
+                                centerProbeX[0], centerProbeX[1]);
+                            for (size_t probe = 0; probe < std::size(apertureProbeY); ++probe) {
+                                const UINT probeY = std::min(depthDesc.Height - 1u, apertureProbeY[probe]);
+                                std::fprintf(stderr, "%s%u:", probe ? "," : "", probeY);
+                                for (int column = 0; column < 2; ++column) {
+                                    const auto* pixel = bytes + static_cast<size_t>(probeY) * mapped.RowPitch +
+                                        static_cast<size_t>(centerProbeX[column]) * 4u;
+                                    std::fprintf(stderr, "%s0x%02X", column ? "/" : "", pixel[3]);
+                                }
+                            }
+                            const UINT endpointX = std::min(depthDesc.Width - 1u, (depthDesc.Width * 31u + 32u) / 64u);
+                            const UINT endpointY[] = {
+                                std::min(depthDesc.Height - 1u, (depthDesc.Height * 5u + 18u) / 36u),
+                                std::min(depthDesc.Height - 1u, (depthDesc.Height * 85u + 54u) / 108u)
+                            };
+                            std::fprintf(stderr, " endpointROI stencil x=%u samples=", endpointX);
+                            for (size_t probe = 0; probe < std::size(endpointY); ++probe) {
+                                const auto* pixel = bytes + static_cast<size_t>(endpointY[probe]) * mapped.RowPitch +
+                                    static_cast<size_t>(endpointX) * 4u;
+                                std::fprintf(stderr, "%s%u:0x%02X", probe ? "," : "", endpointY[probe], pixel[3]);
+                            }
+                            const UINT overlapProbeX = std::min(depthDesc.Width - 1u,
+                                (depthDesc.Width * 950u + 960u) / 1920u);
+                            const UINT overlapProbeY = std::min(depthDesc.Height - 1u,
+                                (depthDesc.Height * 514u + 540u) / 1080u);
+                            const auto* overlapPixel = bytes + static_cast<size_t>(overlapProbeY) * mapped.RowPitch +
+                                static_cast<size_t>(overlapProbeX) * 4u;
+                            std::fprintf(stderr, " centralOverlapStencil(%u,%u)=0x%02X",
+                                overlapProbeX, overlapProbeY, overlapPixel[3]);
                             for (size_t index : portalIndices) {
                                 const auto& portalDraw = draws[index];
                                 XMVECTOR worldCenter = XMVectorSet(portalDraw.world.m[12] + 1.0f,
@@ -2421,6 +2514,27 @@ struct Renderer {
                                 std::fprintf(stderr, "%s(%u,%u)=", i ? "/" : "", xs[i], y);
                                 for (UINT b = 0; b < bytesPerPixel; ++b) std::fprintf(stderr, "%02X", pixel[b]);
                             }
+                            const UINT apertureProbeY[] = {40u, 80u, 120u, 160u, 200u, 240u, 280u, 740u, 800u, 840u, 880u};
+                            const UINT apertureProbeX = std::min(colorDesc.Width - 1u, colorDesc.Width / 2u + 102u);
+                            std::fprintf(stderr, " apertureX=%u values=", apertureProbeX);
+                            for (size_t probe = 0; probe < std::size(apertureProbeY); ++probe) {
+                                const UINT probeY = std::min(colorDesc.Height - 1u, apertureProbeY[probe]);
+                                const auto* pixel = bytes + static_cast<size_t>(probeY) * mapped.RowPitch + static_cast<size_t>(apertureProbeX) * bytesPerPixel;
+                                std::fprintf(stderr, "%s%u:", probe ? "," : "", probeY);
+                                for (UINT b = 0; b < bytesPerPixel; ++b) std::fprintf(stderr, "%02X", pixel[b]);
+                            }
+                            const UINT endpointX = std::min(colorDesc.Width - 1u, (colorDesc.Width * 31u + 32u) / 64u);
+                            const UINT endpointY[] = {
+                                std::min(colorDesc.Height - 1u, (colorDesc.Height * 5u + 18u) / 36u),
+                                std::min(colorDesc.Height - 1u, (colorDesc.Height * 85u + 54u) / 108u)
+                            };
+                            std::fprintf(stderr, " endpointROI x=%u samples=", endpointX);
+                            for (size_t probe = 0; probe < std::size(endpointY); ++probe) {
+                                const auto* pixel = bytes + static_cast<size_t>(endpointY[probe]) * mapped.RowPitch +
+                                    static_cast<size_t>(endpointX) * bytesPerPixel;
+                                std::fprintf(stderr, "%s%u:", probe ? "," : "", endpointY[probe]);
+                                for (UINT b = 0; b < bytesPerPixel; ++b) std::fprintf(stderr, "%02X", pixel[b]);
+                            }
                             std::fprintf(stderr, "\n");
                             context->Unmap(staging.Get(), 0);
                         } else std::fprintf(stderr, "PortalColorProbe mapHr=0x%08X\n", static_cast<unsigned>(mapHr));
@@ -2438,6 +2552,10 @@ struct Renderer {
             }
             context->OMSetRenderTargets(1, &color, depth);
             SetFrame(frame, light, shadows, clipPlane, aoReady);
+            // portalIndices is ordered far-to-near: the non-front portal is
+            // first, followed by the camera-side front portal. Unity restores
+            // aperture depth in the same order, so the nearer plane remains
+            // in pixels where the two apertures overlap.
             for (size_t k = 0; k < portalIndices.size(); ++k) {
                 int slot = PortalSlot(draws[portalIndices[k]]);
                 // Unity PortalApertureRendererFeature.cs:327-344 skips depth
@@ -2909,7 +3027,8 @@ struct Renderer {
             !Finite(a) || a.x<0 || a.x>1 || a.y<0 || a.y>1 || a.z<0 || a.z>1 || a.w<0 || a.w>1)
             Fail("Invalid screen sprite");
         CheckFeedback(s.texture);
-        if (s.texture && !images.contains(s.texture)) Fail("Screen sprite requires an image texture");
+        if (s.texture && !images.contains(s.texture) && !targets.contains(s.texture))
+            Fail("Screen sprite requires an image texture or render target");
         if (clip && (!Finite(*clip) || clip->z<=0 || clip->w<=0 ||
             !Finite(clip->x+clip->z) || !Finite(clip->y+clip->w))) Fail("Invalid screen clip");
         sprites.push_back({s,a,clip ? *clip : LuoVec4{},clip!=nullptr,mipmapped});
@@ -2952,7 +3071,7 @@ struct Renderer {
             data.opacity=command.opacity;
             data.textured=sprite.texture ? (command.mipmapped ? 3u : 1u) : 0u;
             context->UpdateSubresource(spriteBuffer.Get(),0,nullptr,&data,0,0);
-            ID3D11ShaderResourceView* image=sprite.texture ? images.at(sprite.texture).srv.Get() : nullptr;
+            ID3D11ShaderResourceView* image=sprite.texture ? ImageView(sprite.texture) : nullptr;
             context->PSSetShaderResources(0,1,&image); context->Draw(6,0);
         }
         context->RSSetState(raster[0][1][0].Get());
@@ -3122,8 +3241,8 @@ struct Renderer {
             SetFrame(frame,light,shadows,clipPlane,aoReady);
         }
         // Unity PortalApertureRendererFeature only composites the main camera.
-        // Recursive RTs use an opaque screen-space aperture mesh, sampling the
-        // child RT and writing its actual portal-plane depth.
+        // Recursive RTs use the PortalMask material: it samples the child RT
+        // with LEqual depth testing and does not write depth.
         if (frame.target == 0) PortalPass(color, depth, shadows, light);
         else {
             context->OMSetRenderTargets(1, &color, depth);
@@ -3132,10 +3251,13 @@ struct Renderer {
             SetFrame(frame,light,shadows,clipPlane,aoReady);
             for (size_t i = 0; i < draws.size(); ++i) {
                 if (!DrawIsVisible(i) || !(draws[i].material.flags & ScreenTexture)) continue;
-                if (draws[i].material.flags & PortalRecursiveMask)
+                if (draws[i].material.flags & PortalRecursiveMask) {
+                    context->OMSetDepthStencilState(depthRead.Get(), 0);
                     DrawRecursivePortalMask(draws[i]);
-                else
+                } else {
+                    context->OMSetDepthStencilState(depthWrite.Get(), 0);
                     DrawMesh(draws[i], false, false, &draws[i].lightmap);
+                }
             }
         }
         for (const auto& p : particles) transparent.push_back({nullptr,&p,nullptr,p.depth});
@@ -3145,8 +3267,13 @@ struct Renderer {
             bool opaqueA=a.gpu && a.gpu->blend==LUO_PARTICLE_OPAQUE;
             bool opaqueB=b.gpu && b.gpu->blend==LUO_PARTICLE_OPAQUE;
             if(opaqueA!=opaqueB) return opaqueA;
+            // Unity CommonTransparent orders sorting layer/order before its
+            // back-to-front distance key. Portal.SetPortalEffectRenderOrder
+            // lowers the earlier portal's sortingOrder, so the later portal
+            // remains on top even if its plane is farther from the camera.
             if(a.sortingOrder!=b.sortingOrder) return a.sortingOrder<b.sortingOrder;
-            return a.depth>b.depth;
+            if(a.depth!=b.depth) return a.depth>b.depth;
+            return false;
         });
         if (frame.target == 0 && (frame.portalOverlapFlags & 0x80000000u)) {
             std::fprintf(stderr, "PortalTransparentOrder target=0 items=%zu fringes=", transparent.size());

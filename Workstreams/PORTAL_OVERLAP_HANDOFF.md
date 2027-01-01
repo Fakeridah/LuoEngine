@@ -23,7 +23,7 @@
 
 1. 按 Unity 真源逐实现对齐，底层允许不同（Source brush / Jolt / D3D11 / Win32 宿主），**不得自造常量、公式、排序规则**。
 2. 必须产出**确定性重叠抓图**（见 §5 步骤 1），修改前后像素哈希/图像对比，证明画面确实变化且朝 Unity 收敛。
-3. 必须编译托管 + 原生 `LuoNative.dll` + NativeAOT `LuoPlayer.exe`，同步到预览目录 `D:\Unity\LuoEngine\LuoEngine-LUO-Preview-20261224-win-x64\`，并跑两关 `--render-check`。
+3. 必须编译托管 + 原生 `LuoNative.dll` + NativeAOT `LuoPlayer.exe`，同步到安装目录 `D:\Unity\LuoEngine\EXE\`，并跑两关 `--render-check`。
 4. **禁止**：生成无谓备份、auto-review、写新文档、改粒子/武器/输入、只跑静态核对就汇报「已对齐」。
 5. **视觉基准（用户提供的四张实拍，必须直接打开看图）**，目录 `C:\Users\Administrator\WorkBuddy\2026-12-22-18-55-19\`：
    - `_zoom_img1_luo_black_on_white.png`：桌面「黑在白上」——中间交叠带为黑色羽状 fringe，白门左外圈白色、黑门右外圈黑色；
@@ -94,7 +94,7 @@
 4. **编译与发布**（已验证命令）：
    - 原生：`"D:/WeGameApps/VisualStudio/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe" --build "D:/Unity/LuoEngine/build-native" --config Release --target LuoNative -- -m`
    - 托管/NativeAOT：`cd D:/Unity/LuoEngine && LIB='D:\WeGameApps\VisualStudio\VC\Tools\MSVC\14.44.35207\lib\x64;C:\Program Files (x86)\Windows Kits\10\Lib\10.0.26100.0\um\x64;C:\Program Files (x86)\Windows Kits\10\Lib\10.0.26100.0\ucrt\x64' dotnet publish Apps/Player/LuoPlayer.csproj -c Release -r win-x64 --self-contained true -o Out/portal-publish`
-   - 同步 `LuoPlayer.exe` + `LuoNative.dll` 到 `D:\Unity\LuoEngine\LuoEngine-LUO-Preview-20261224-win-x64\`；两关 `--render-check`（`luo.first-level`、`luo.portal-lab`）+ 四条重叠 capture 全通过。
+   - 同步 `LuoPlayer.exe` + `LuoNative.dll` 到 `D:\Unity\LuoEngine\EXE\`；两关 `--render-check`（`luo.first-level`、`luo.portal-lab`）+ 四条重叠 capture 全通过。
 5. **汇报格式**：改动文件与行号；四条 capture 的基线 vs 修复后像素差异证据；与 Unity 对照结论；未解决项如实列出，不得写「已全部对齐」。
 
 ## 6. 额度窗口、目标与续跑

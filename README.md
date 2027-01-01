@@ -7,7 +7,7 @@ LuoEngine 是一个自研的游戏引擎 + 玩法工程，当前主要目标是�
 
 - 下载最新精简包：https://github.com/Fakeridah/LuoEngine/releases/tag/d33-preview-20261223
   附件 `LuoEngine-D33-Preview-20261223-01-win-x64.zip`（约 18 MB，解压后 23 MB）。
-- 或直接运行本机已有预览包：`Out\D33-Preview-20261223-01\LuoPlayer.exe`。
+- 或直接运行本机游戏安装包：`D:\Unity\LuoEngine\EXE\LuoPlayer.exe`。
 - 环境要求：Windows 10/11 x64、Direct3D 11、**.NET 8 Desktop Runtime (x64)**（framework-dependent 发布，不自带运行时）。
 - 双击 `LuoPlayer.exe` 会自动打开 LUO 工程；主菜单选“第一关”，或选“传送门实验场”体验固定门对。
 - 基本操作：WASD/方向键移动、鼠标视角、Space 跳、Ctrl 或 C 蹲、Shift 加速、Esc 暂停/返回、Tab 切换焦点。

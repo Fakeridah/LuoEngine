@@ -175,7 +175,7 @@ Luo.Engine (net8.0, 契约: SceneObject/ProcMeshSpec/ColliderSpec/SceneRenderPla
 - **V0 例外**：`W0` 环境探测任务允许执行只读命令（`dotnet --list-sdks`、`dotnet workload list`、`node -v`、`emcc -v` 等），不安装、不写代码。
 - 已知约束（不要试图跑）：本机没有 Unity 编辑器；旧 `Build.ps1`/`Publish.ps1`/`Tests/` 已删除。
 - **桌面预览打包（仅用户点名 V2 时做；精简包约 23 MB / 108 文件）**，按顺序执行（**最小包白名单与验收以 §14.4 / `Tools/VerifyGates.ps1` 为准，本节步骤与之冲突时以 §14.4 为准**）：
-  1. **托管播放器**：`dotnet publish Apps\Player\LuoPlayer.csproj -c Release -r win-x64 --self-contained false -p:DebugType=none -o <新目录>`（framework-dependent，需本机 .NET 8 Desktop Runtime x64）。
+  1. **托管播放器**：`dotnet publish Apps\Player\LuoPlayer.csproj -c Release -r win-x64 --self-contained false -p:DebugType=none -o D:\Unity\LuoEngine\EXE`（framework-dependent，需本机 .NET 8 Desktop Runtime x64）。
   2. **游戏程序集**：`dotnet build Games\LUO\LUO.Game.csproj -c Release`，复制 `Games\LUO\bin\Release\net8.0\LUO.Game.dll` 与 `LUO.Game.deps.json` 到输出目录。
   3. **原生库 `LuoNative.dll`**（源码在 `Engine/Native`、`Engine/ThirdParty/SMAA`、`ThirdParty/JoltPhysics-5.7.0`；仅在原生有改动时需要重建）：`"D:\WeGameApps\VisualStudio\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -S . -B Out/native -G "Visual Studio 17 2022" -A x64`，再 `cmake --build Out/native --config Release --target LuoNative`，取 `Out/native/Release/LuoNative.dll`（`Out/native` 是未入库缓存，可删）。
   4. **静态资源**：复制 `Engine/Shaders` → `Shaders`、仓库根目录 `ThirdPartyNotices/`、`Games/LUO/{LUO.luoproject,PortalLab.luoproject,Levels,Audio,Content}`；不要带 `Diagnostics` 和 `Test1.luoproject`。
@@ -340,7 +340,7 @@ Tools/PublishWeb.ps1
 3. （可选）开第三个窗口（对话三）→ lane 填 `webcore`，先把 `W0`/`W1` 做了，网页能更快跑起来。
 4. 以后要新功能：直接写进本文件 §9「需求池」（或对任意窗口说"加功能：…"让它代写），窗口开工自动认领，不用再对各对话重复说明；`P0` 可插队。
 5. 通用 GPU 粒子系统：开 Codex 新对话，粘贴 §13 末尾的 `particles` 开场白，逐条做 T-P0→T-P4（一条任务=一个对话）；逐条实现步骤在 §13，设计细节在 `Workstreams/PARTICLE_SYSTEM_PLAN.md`。
-5. 每个任务做完就开新对话做下一条（一条任务 = 一个对话，最省 token）。涉及你能玩到的变化时，自己双击 `Out\D33-Preview-20261223-01\LuoPlayer.exe` 或浏览器试一下，通过/不通过直接反馈。
+5. 每个任务做完就开新对话做下一条（一条任务 = 一个对话，最省 token）。涉及你能玩到的变化时，自己双击 `D:\Unity\LuoEngine\EXE\LuoPlayer.exe` 或浏览器试一下，通过/不通过直接反馈。
 
 ---
 
@@ -414,7 +414,7 @@ D:\Unity\LuoEngine\Out\captures，禁止 C 盘产物、.bak、stash 挂账与临
 
 ### 14.4 最小安装包白名单（对齐 §5 精简包）
 
-预览根（如 `D:\Unity\LuoEngine\LuoEngine-LUO-Preview-20261224-win-x64\`）只允许：
+游戏安装包根（固定为 `D:\Unity\LuoEngine\EXE\`）只允许：
 
 - 根文件：`LuoPlayer.exe`、`LuoNative.dll`、`LUO.Game.dll`、`LUO.Game.deps.json`、`README.txt`、`package-manifest.json`；
 - 目录：`Shaders\*.hlsl`、`Games\LUO\**`（仅 `Content/`、`Levels/`、`Audio/`、`*.luoproject`；禁 `bin/`、`obj/`、`Diagnostics/`、`Test1.luoproject`）、`ThirdPartyNotices\*.txt`。

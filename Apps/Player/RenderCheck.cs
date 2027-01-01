@@ -16,6 +16,8 @@ internal sealed class RenderCheckWindow : Win32Window, IDisposable
 internal static class RenderCheck
 {
     private const uint PortalOverlapDiagnosticFrameMarker = 0x80000000u;
+    // Unity PlayerAiming.portalNearClipPlane while the portal pair is active.
+    private const float UnityPortalNearClipPlane = 0.01905f;
 
     public static void Run(ProjectFile project, string? level, ISaveStore saves)
     {
@@ -44,7 +46,7 @@ internal static class RenderCheck
         Console.WriteLine("Render check passed: " + game.Context.Level.Id);
     }
 
-    public static void Capture(ProjectFile project, string? level, ISaveStore saves, string outputPng, bool weaponRing, bool shootPortals = false, bool walkPortal = false, string? portalOverlapCase = null, bool portalOverlapNoFringeSort = false, bool portalOverlapForceLatestFringeVisible = false, bool portalOverlapHideFringes = false, bool portalOverlapRenderMappedCamera = false, int? portalWalkStartFrame = null, int? portalWalkCaptureStartFrame = null, int? portalWalkCaptureEndFrame = null, bool shootLaser = false, bool portalNearCap = false, bool portalUnityPose = false, bool portalFaceToFacePose = false, int? portalMappedSlot = null)
+    public static void Capture(ProjectFile project, string? level, ISaveStore saves, string outputPng, bool weaponRing, bool shootPortals = false, bool walkPortal = false, string? portalOverlapCase = null, bool portalOverlapNoFringeSort = false, bool portalOverlapForceLatestFringeVisible = false, bool portalOverlapHideFringes = false, bool portalOverlapRenderMappedCamera = false, int? portalWalkStartFrame = null, int? portalWalkCaptureStartFrame = null, int? portalWalkCaptureEndFrame = null, bool shootLaser = false, bool portalNearCap = false, bool portalUnityPose = false, bool portalFaceToFacePose = false, int? portalMappedSlot = null, float? portalTimeSeconds = null, int? captureWidth = null, int? captureHeight = null, bool portalOverlapRenderTarget = false, int? portalMappedDepth = null)
     {
         if (portalOverlapCase is not null)
             Environment.SetEnvironmentVariable("LUO_PORTAL_OVERLAP_DIAGNOSTICS", "1");
@@ -56,13 +58,24 @@ internal static class RenderCheck
             "partial-fringe-white-last" => (1, 0, true, true),
             "coincident-black-last" => (0, 1, false, false),
             "coincident-white-last" => (1, 0, false, false),
+            "partial-black-front" => (0, 1, true, false),
+            "unity-live-partial-black-last" => (0, 1, true, false),
+            "unity-live-partial-black-front" => (0, 1, true, false),
+            "unity-live-partial-white-front" => (0, 1, true, false),
+            "unity-live-coincident-black-last" => (0, 1, false, false),
+            "unity-live-near-top-black-last" => (0, 1, true, false),
+            "unity-live-near-bottom-black-last" => (0, 1, true, false),
             null => (-1, -1, false, false),
             _ => throw new ArgumentException("Unknown --portal-overlap case: " + portalOverlapCase)
         };
+        bool unityLiveOverlapCase = portalOverlapCase?.StartsWith("unity-live-", StringComparison.Ordinal) == true;
+        bool cameraBlackFrontOverlapCase = portalOverlapCase is "partial-black-front" or "unity-live-partial-black-front";
+        bool cameraWhiteFrontOverlapCase = portalOverlapCase is "partial-black-last" or "unity-live-partial-white-front";
         if (portalNearCap && portalOverlapCase is null)
             throw new ArgumentException("--portal-near-cap requires --portal-overlap to place a portal pair.");
         using var window = new RenderCheckWindow();
-        const int width = 1280, height = 720;
+        int width = captureWidth ?? 1280;
+        int height = captureHeight ?? 720;
         using var game = new GameSession(project, level, saves, Console.WriteLine);
         using var renderer = new RendererBridge(window.Handle, width, height);
         var presentation = new ScreenPresentation
@@ -103,7 +116,7 @@ internal static class RenderCheck
                 SecondaryFireHeld = secondary
             };
             if (portalOverlapCase is not null)
-                ResetPortalOverlapCapturePose(game);
+                ResetPortalOverlapCapturePose(game, unityLiveOverlapCase);
             game.FixedUpdate(frameInput, dt);
             if (portalUnityPose || portalFaceToFacePose)
             {
@@ -118,7 +131,7 @@ internal static class RenderCheck
             }
             if (portalOverlapCase is not null && (i == 10 || i == 40))
                 PlacePortalOverlapFixture(game, i == 10 ? firstSlot : secondSlot, partialOverlap, fringeOnlyOverlap,
-                    i == 10 ? 0 : 1);
+                    i == 10 ? 0 : 1, unityLiveOverlapCase, cameraBlackFrontOverlapCase, cameraWhiteFrontOverlapCase);
             presentation.Reset();
             presentation.Width = width;
             presentation.Height = height;
@@ -127,16 +140,18 @@ internal static class RenderCheck
             if (weaponRing && game.Context.WeaponRingMenuOpen)
                 presentation.PointerMove?.Invoke(new Vector2(.52f, .26f));
             game.Update(dt);
+            if (portalTimeSeconds is float captureTimeSeconds)
+                game.Context.Rendering.TimeSeconds = captureTimeSeconds;
             if (portalUnityPose || portalFaceToFacePose)
             {
                 game.Context.Camera.VerticalFov = 73.73979f;
-                game.Context.Camera.Near = 0.19f;
+                game.Context.Camera.Near = UnityPortalNearClipPlane;
                 game.Context.Camera.Far = 1000f;
             }
             if (portalUnityPose || portalFaceToFacePose)
                 ApplyPortalCaptureCameraPose(game, portalFaceToFacePose);
             else if (portalOverlapCase is not null)
-                ApplyUnityOverlapCaptureCameraPose(game);
+                ApplyUnityOverlapCaptureCameraPose(game, unityLiveOverlapCase, portalOverlapCase);
             if ((portalUnityPose || portalFaceToFacePose) && i == frameCount - 1)
             {
                 // Reuse the native portal-pass diagnostics for the exact
@@ -200,8 +215,14 @@ internal static class RenderCheck
                     game.Context.Rendering.Main.HiddenObjects.Remove(latestFringe.Id);
             }
             if (portalOverlapHideFringes && portalOverlapCase is not null)
+            {
                 foreach (var fringe in game.Context.Level.Objects.Where(static obj => obj.Name is "portalWhite 90001" or "portalBlack 90002"))
                     game.Context.Rendering.Main.HiddenObjects.Add(fringe.Id);
+                foreach (var view in game.Context.Rendering.Views)
+                    if (view.Level is { } viewLevel)
+                        foreach (var fringe in viewLevel.Objects.Where(static obj => obj.Name is "portalWhite 90001" or "portalBlack 90002"))
+                            view.Features.HiddenObjects.Add(fringe.Id);
+            }
             if (portalOverlapCase is not null && (i == 10 || i == 40))
                 LogPortalOverlapShot(game, i, i == 10 ? firstSlot : secondSlot);
             if (shootPortals && (i == 20 || i == 40))
@@ -228,6 +249,9 @@ internal static class RenderCheck
                 LogPortalOverlapDiagnostics(game);
                 // High bit is ignored by native portal pair flags; this marks only the final capture frame for native diagnostics.
                 game.Context.Level.PortalOverlapFlags |= PortalOverlapDiagnosticFrameMarker;
+                foreach (var view in game.Context.Rendering.Views)
+                    if (view.Level is { } viewLevel)
+                        viewLevel.PortalOverlapFlags |= PortalOverlapDiagnosticFrameMarker;
             }
             renderer.Render(game.Context, project.Root);
         }
@@ -258,6 +282,27 @@ internal static class RenderCheck
             Console.WriteLine("Mapped portal view capture saved: " + mappedPath);
             return;
         }
+        if (portalOverlapRenderTarget)
+        {
+            int mappedSlot = portalMappedSlot ?? (portalFaceToFacePose ? 1 : secondSlot >= 0 ? secondSlot : 0);
+            int mappedDepth = portalMappedDepth ?? 0;
+            string targetName = $"luo.portal.gun.{mappedSlot}.d{mappedDepth}";
+            game.Context.Rendering.Main.ScreenSprites.Clear();
+            game.Context.Rendering.Main.ScreenTexts.Clear();
+            game.Context.Rendering.Main.ScreenSprites.Add(new SceneScreenSprite(
+                new Vector4(0, 0, 1, 1), Vector4.One, targetName,
+                new Vector4(0, 1, 1, -1))); // Match PortalAperture.hlsl's RT V flip in diagnostic display.
+            string targetPath = Path.GetFullPath(outputPng);
+            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+            game.Context.FrameCaptures.Request(frame =>
+            {
+                using var stream = File.Create(targetPath);
+                frame.WritePng(stream);
+            });
+            renderer.Render(game.Context, project.Root);
+            Console.WriteLine($"Portal render-target capture saved: {targetPath} target={targetName} size={width}x{height}");
+            return;
+        }
         string path = Path.GetFullPath(outputPng);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         game.Context.FrameCaptures.Request(frame =>
@@ -267,8 +312,12 @@ internal static class RenderCheck
         });
         renderer.Render(game.Context, project.Root);
         Console.WriteLine("Capture saved: " + path + " level=" + game.Context.Level.Id +
+                           " size=" + width + "x" + height +
                           " ring=" + game.Context.WeaponRingMenuOpen +
-                          " cam=" + game.Context.Camera.Position);
+                           " cam=" + game.Context.Camera.Position +
+                           (portalTimeSeconds is float loggedPortalTimeSeconds
+                               ? " renderTime=" + loggedPortalTimeSeconds.ToString("R", CultureInfo.InvariantCulture)
+                               : ""));
     }
 
     private static readonly BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -296,6 +345,20 @@ internal static class RenderCheck
         new(-33.359f, 3.422768f, 16.02578f);
     private static readonly Quaternion UnityOverlapViewRotation =
         Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI * 0.5f);
+    // Sampled from the live Unity FirstRoom overlap state with the Unity CLI.
+    // This snapshot has camera-front slot 0 and most-recently-placed slot 1.
+    private static readonly Vector3 UnityLiveOverlapPlayerFeet =
+        new(-32.60303f, 0.50151886f, 14.166254f);
+    private static readonly Quaternion UnityLiveOverlapPlayerRotation =
+        new(0f, 0.5254775f, 0f, -0.850807548f);
+    private static readonly Vector3 UnityLiveOverlapCameraPosition =
+        new(-32.60303f, 1.72071886f, 14.166254f);
+    private static readonly Quaternion UnityLiveOverlapCameraRotation =
+        new(0.06922433f, 0.450294822f, 0.0350435823f, -0.8895024f);
+    private static readonly Vector3 UnityLiveOverlapWhiteCenter =
+        new(-34.859f, 1.72301412f, 15.72657f);
+    private static readonly Vector3 UnityLiveOverlapBlackCenter =
+        new(-34.859f, 3.100269f, 15.7145224f);
     // The face-to-face fixture is on opposing X-facing walls. Put the capture
     // camera between them, on Portal 1's visible side, looking directly at it.
     private static readonly Vector3 UnityFaceToFaceCameraPosition =
@@ -323,18 +386,23 @@ internal static class RenderCheck
 
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.NonPublicMethods,
         typeof(LUO.Game.LuoGameModule))]
-    private static void ResetPortalOverlapCapturePose(GameSession game)
+    private static void ResetPortalOverlapCapturePose(GameSession game, bool unityLiveOverlap = false)
     {
         object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
             ?? throw new InvalidOperationException("RenderCheck cannot find the active game module.");
         var player = (LUO.Game.Movement.SourcePlayer)(typeof(LUO.Game.LuoGameModule)
             .GetField("player", PrivateInstance)?.GetValue(module)
             ?? throw new InvalidOperationException("RenderCheck cannot find the active player."));
-        // Match the user-supplied head-on overlap captures: the camera is
-        // 1.218278 m above the reset feet and looks toward the +X wall face.
-        player.Reset(new Vector3(-33.359f, 2.20449f, 16.02578f), UnityOverlapViewRotation);
+        if (unityLiveOverlap)
+            player.Reset(UnityLiveOverlapPlayerFeet, UnityLiveOverlapPlayerRotation);
+        else
+        {
+            // Match the user-supplied head-on overlap captures: the camera is
+            // 1.218278 m above the reset feet and looks toward the +X wall face.
+            player.Reset(new Vector3(-33.359f, 2.20449f, 16.02578f), UnityOverlapViewRotation);
+        }
         game.Context.Camera.VerticalFov = 73.73979f;
-        game.Context.Camera.Near = 0.19f;
+        game.Context.Camera.Near = UnityPortalNearClipPlane;
         game.Context.Camera.Far = 1000f;
     }
 
@@ -349,7 +417,7 @@ internal static class RenderCheck
         // Reconstructed from the live Unity player transform and camera rig.
         player.Reset(UnityCurrentPlayerFeet, UnityCurrentPlayerRotation);
         game.Context.Camera.VerticalFov = 73.73979f;
-        game.Context.Camera.Near = 0.19f;
+        game.Context.Camera.Near = UnityPortalNearClipPlane;
         game.Context.Camera.Far = 1000f;
     }
 
@@ -361,7 +429,7 @@ internal static class RenderCheck
             ? (UnityFaceToFaceCameraPosition, UnityFaceToFaceCameraRotation)
             : UnityCurrentMainCameraPose();
         game.Context.Camera.VerticalFov = 73.73979f;
-        game.Context.Camera.Near = 0.19f;
+        game.Context.Camera.Near = UnityPortalNearClipPlane;
         game.Context.Camera.Far = 1000f;
 
         object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
@@ -375,12 +443,35 @@ internal static class RenderCheck
 
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields, typeof(LUO.Game.LuoGameModule))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(LUO.Game.Gameplay.PortalViews))]
-    private static void ApplyUnityOverlapCaptureCameraPose(GameSession game)
+    private static void ApplyUnityOverlapCaptureCameraPose(
+        GameSession game, bool unityLiveOverlap = false, string? portalOverlapCase = null)
     {
-        game.Context.Camera.Position = UnityOverlapCameraPosition;
-        game.Context.Camera.Rotation = UnityOverlapViewRotation;
+        game.Context.Camera.Position = unityLiveOverlap
+            ? UnityLiveOverlapCameraPosition
+            : UnityOverlapCameraPosition;
+        game.Context.Camera.Rotation = unityLiveOverlap ? UnityLiveOverlapCameraRotation : UnityOverlapViewRotation;
+        if (portalOverlapCase is "unity-live-near-top-black-last" or "unity-live-near-bottom-black-last")
+        {
+            // Capture-only stress poses: keep the live Unity view rotation and
+            // place the camera 0.75 m from the portal plane, aimed at the upper
+            // or lower aperture end. The roots and dimensions come from the
+            // live Unity Portal transforms and Player.prefab scale.
+            const float nearPlaneDistance = 0.75f;
+            const float endpointInset = 0.20f;
+            float visualHalfHeight = 0.54864f * 2f;
+            bool upper = portalOverlapCase == "unity-live-near-top-black-last";
+            float targetY = upper
+                ? UnityLiveOverlapBlackCenter.Y + visualHalfHeight - endpointInset
+                : UnityLiveOverlapWhiteCenter.Y - visualHalfHeight + endpointInset;
+            float targetZ = (UnityLiveOverlapWhiteCenter.Z + UnityLiveOverlapBlackCenter.Z) * 0.5f;
+            var forward = Vector3.Transform(Vector3.UnitZ, UnityLiveOverlapCameraRotation);
+            float travel = nearPlaneDistance / -forward.X;
+            var focus = new Vector3(UnityLiveOverlapWhiteCenter.X, targetY, targetZ);
+            game.Context.Camera.Position = focus - forward * travel;
+            Console.WriteLine($"PortalOverlapCapture near={(upper ? "top" : "bottom")} focus={Format(focus)} camera={Format(game.Context.Camera.Position)} distance={nearPlaneDistance:F2}");
+        }
         game.Context.Camera.VerticalFov = 73.73979f;
-        game.Context.Camera.Near = 0.19f;
+        game.Context.Camera.Near = UnityPortalNearClipPlane;
         game.Context.Camera.Far = 1000f;
 
         object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
@@ -469,6 +560,8 @@ internal static class RenderCheck
 
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.NonPublicMethods,
         typeof(LUO.Game.LuoGameModule))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields,
+        typeof(LUO.Game.Weapons.PlayerPortalPlacement))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicMethods,
         typeof(LUO.Game.Weapons.PlayerPortalPlacement))]
     private static void PlaceUnityFaceToFacePortalFixture(GameSession game)
@@ -579,16 +672,31 @@ internal static class RenderCheck
     [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields, typeof(LUO.Game.LuoGameModule))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicMethods,
         typeof(LUO.Game.Weapons.PlayerPortalPlacement))]
-    private static void PlacePortalOverlapFixture(GameSession game, int slot, bool partialOverlap, bool fringeOnlyOverlap, int placementOrder)
+    private static void PlacePortalOverlapFixture(GameSession game, int slot, bool partialOverlap, bool fringeOnlyOverlap,
+        int placementOrder, bool unityLiveOverlap = false, bool cameraBlackFrontOverlap = false,
+        bool cameraWhiteFrontOverlap = false)
     {
         var wall = game.Context.Level.Objects.FirstOrDefault(static obj => obj.Name == "Cube (8)")
             ?? throw new InvalidOperationException("Portal overlap capture requires Unity's Cube (8) wall in luo.first-level.");
         var placement = GetPortalPlacement(game);
         // Match the user's supplied head-on overlap captures on Cube (8)'s +X face.
-        // Slot/order changes swap which color occupies each of these positions.
-        Vector3 firstPortalCenter = new(-34.859f, 3.422768f, 15.62578f);
-        Vector3 secondPortalCenter = new(-34.859f, 3.422768f,
-            partialOverlap && !fringeOnlyOverlap ? 16.42578f : 16.79041f);
+        // For the Unity-live matrix, slot 0 is white and slot 1 is black; put
+        // black at the lower live root only in the black-front case so the
+        // unchanged main camera actually sees black as the nearer aperture.
+        Vector3 firstPortalCenter = unityLiveOverlap
+            ? cameraBlackFrontOverlap ? UnityLiveOverlapBlackCenter : UnityLiveOverlapWhiteCenter
+            : new Vector3(-34.859f, 3.422768f, partialOverlap ? 15.62578f : 16.02578f);
+        Vector3 secondPortalCenter = unityLiveOverlap
+            ? !partialOverlap ? UnityLiveOverlapWhiteCenter
+                : cameraBlackFrontOverlap ? UnityLiveOverlapWhiteCenter : UnityLiveOverlapBlackCenter
+            : new Vector3(-34.859f, 3.422768f,
+                partialOverlap && !fringeOnlyOverlap ? 16.42578f : 16.79041f);
+        // Unity's same-plane check accepts 0.01 UU while its front-order tie
+        // breaks above 0.0001 UU; this fixture offset exercises both rules.
+        if (!unityLiveOverlap && cameraBlackFrontOverlap)
+            secondPortalCenter.X += 0.005f;
+        if (!unityLiveOverlap && cameraWhiteFrontOverlap)
+            firstPortalCenter.X += 0.005f;
         Vector3 unityPortalCenter = !partialOverlap
             ? firstPortalCenter
             : placementOrder == 0 ? firstPortalCenter : secondPortalCenter;
@@ -601,19 +709,40 @@ internal static class RenderCheck
         // lands the aperture at the supplied Unity world position.
         Vector3 hitPoint = unityPortalCenter - normal * 0.001f;
         var hit = new PhysicsHit(0, wall.Id, 0f, 0f, normal, hitPoint);
-        Quaternion view = game.Context.Camera.Rotation;
+        Quaternion view = unityLiveOverlap ? UnityOverlapViewRotation : game.Context.Camera.Rotation;
 
         placement.ResetVfxScale(slot);
         if (!placement.TryPlace(game.Context.WorldQuery ?? game.Context.Physics, slot, hit, view,
                 game.Context.Level.Objects, out string? error))
             throw new InvalidOperationException($"Unity-position portal fixture failed for slot {slot}: {error}");
+        if (unityLiveOverlap)
+        {
+            string fieldName = slot == 0 ? "blue" : "orange";
+            FieldInfo frameField = typeof(LUO.Game.Weapons.PlayerPortalPlacement).GetField(fieldName, PrivateInstance)
+                ?? throw new InvalidOperationException($"RenderCheck cannot find portal frame field '{fieldName}'.");
+            if (frameField.GetValue(placement) is not PortalFrame placedFrame)
+                throw new InvalidOperationException($"RenderCheck cannot read portal frame field '{fieldName}'.");
+            // Isolate render parity from PhysX/Jolt placement correction drift:
+            // this fixture represents the exact Unity live root transforms.
+            var rootFrame = new PortalFrame(unityPortalCenter, placedFrame.Rotation, placedFrame.HalfSize);
+            frameField.SetValue(placement, rootFrame);
+            Quaternion inverseHostRotation = Quaternion.Inverse(wall.Rotation);
+            Vector3 attachmentPosition = Vector3.Divide(
+                Vector3.Transform(rootFrame.Position - wall.Position, inverseHostRotation), wall.Scale);
+            Quaternion attachmentRotation = Quaternion.Normalize(inverseHostRotation * rootFrame.Rotation);
+            string attachmentSuffix = slot == 0 ? "blue" : "orange";
+            typeof(LUO.Game.Weapons.PlayerPortalPlacement).GetField(
+                attachmentSuffix + "AttachmentLocalPosition", PrivateInstance)?.SetValue(placement, attachmentPosition);
+            typeof(LUO.Game.Weapons.PlayerPortalPlacement).GetField(
+                attachmentSuffix + "AttachmentLocalRotation", PrivateInstance)?.SetValue(placement, attachmentRotation);
+        }
         placement.SetPortalPlaced(slot, true);
         object module = typeof(GameSession).GetField("module", PrivateInstance)?.GetValue(game)
             ?? throw new InvalidOperationException("RenderCheck cannot find the active game module.");
         MethodInfo sync = typeof(LUO.Game.LuoGameModule).GetMethod("SyncGunPortalsAfterPlace", PrivateInstance)
             ?? throw new InvalidOperationException("RenderCheck cannot find SyncGunPortalsAfterPlace.");
         sync.Invoke(module, [game.Context]);
-        Console.WriteLine($"PortalOverlapCapture placed slot={slot} order={placementOrder} position={Format(hitPoint)} normal={Format(normal)} partial={partialOverlap} fringeOnly={fringeOnlyOverlap}");
+        Console.WriteLine($"PortalOverlapCapture placed slot={slot} order={placementOrder} hit={Format(hitPoint)} root={Format(unityLiveOverlap ? unityPortalCenter : hitPoint + normal * 0.001f)} normal={Format(normal)} rootSnapped={unityLiveOverlap} partial={partialOverlap} fringeOnly={fringeOnlyOverlap}");
     }
 
     private static void LogPortalOverlapShot(GameSession game, int frame, int slot)
@@ -690,7 +819,7 @@ internal static class RenderCheck
         Console.WriteLine($"PortalOverlapCapture mainViewModelOverlays={game.Context.Rendering.Main.Overlays.Count} [{mainOverlays}]");
         string blueInfo = frameArgs[2] is SceneObject bInfo ? $"{bInfo.Name}#{bInfo.Id}:visible={bInfo.Visible}" : "missing";
         string orangeInfo = frameArgs[3] is SceneObject oInfo ? $"{oInfo.Name}#{oInfo.Id}:visible={oInfo.Visible}" : "missing";
-        Console.WriteLine($"PortalOverlapCapture diagnostics: TryGetWeaponGunFrames=true overlapping={overlapping} fullyCoincident={fullyCoincident} latestPlaced={latestPlaced} front={front} blueSeq={blueSequence} orangeSeq={orangeSequence} apertureReady={apertureReady} PortalOverlapFlags=0x{game.Context.Level.PortalOverlapFlags:X8} _OverlapColor={Format(game.Context.Level.PortalOverlapColor)} fringeDrawList=blue@{blueFringeIndex}({blueInfo},after={blueAfter},hidden={blueHidden},ids={blueIdOwners}),orange@{orangeFringeIndex}({orangeInfo},after={orangeAfter},hidden={orangeHidden},ids={orangeIdOwners}) renderViews={renderViews} enabledViews={enabledViews} occlusionDisabledViews={occlusionDisabledViews} renderTargets={renderTargets} viewTargets=[{viewStates}] viewPortalObjects=[{viewPortalObjects}] portalTextures=[{portalTextures}]");
+        Console.WriteLine($"PortalOverlapCapture diagnostics: TryGetWeaponGunFrames=true overlapping={overlapping} fullyCoincident={fullyCoincident} cameraFront={cameraFront} latestPlaced={latestPlaced} compositeFront={front} blueSeq={blueSequence} orangeSeq={orangeSequence} apertureReady={apertureReady} PortalOverlapFlags=0x{game.Context.Level.PortalOverlapFlags:X8} _OverlapColor={Format(game.Context.Level.PortalOverlapColor)} fringeDrawList=blue@{blueFringeIndex}({blueInfo},after={blueAfter},hidden={blueHidden},ids={blueIdOwners}),orange@{orangeFringeIndex}({orangeInfo},after={orangeAfter},hidden={orangeHidden},ids={orangeIdOwners}) renderViews={renderViews} enabledViews={enabledViews} occlusionDisabledViews={occlusionDisabledViews} renderTargets={renderTargets} viewTargets=[{viewStates}] viewPortalObjects=[{viewPortalObjects}] portalTextures=[{portalTextures}]");
     }
 
     private static string Format(Vector4 value) => string.Create(CultureInfo.InvariantCulture,

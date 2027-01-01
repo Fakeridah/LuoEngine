@@ -21,7 +21,7 @@
 - **V0（默认）**：静态审查 + 任务「审查清单」；Unity 移植类见下「契约层」对照表。
 - **V1**：`dotnet build` 改动工程 `-c Release -v q --nologo`。**Unity 移植类任务交付必须 V1**，不要求用户在场编译。
 - **V2**：仅用户点名或任务写「运行/打包/离席 capture」；**不**代用户声明「体验验收通过」。
-- **离席可独立完成（默认）**：V1 后把 `LUO.Game.dll` 等（及本次 `Content/` 资源）**复制到任务写明或最新的 `Out\*-Preview-*\` 预览根**（与 `LuoPlayer.exe` 同目录），汇报 **commit + dll 时间戳 + 预览路径**；**禁止**把「请用户手动拷 dll」作为交付步骤。
+- **离席可独立完成（默认）**：V1 后把 `LUO.Game.dll` 等（及本次 `Content/` 资源）**复制到固定安装根 `D:\Unity\LuoEngine\EXE\`**（与 `LuoPlayer.exe` 同目录），汇报 **commit + dll 时间戳 + 安装路径**；**禁止**把「请用户手动拷 dll」作为交付步骤。
 - 未经点名不启动试玩；**例外**：任务/用户写「离席验收」时可跑 `LuoPlayer.exe --render-check`/`--capture` 一次，不写 `Out/` 证据目录、不入库截图。
 - **禁止**：`.bak` 快照、自动化测试项目、为尝试新建 md；回滚用 `git revert`。
 

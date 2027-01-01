@@ -224,7 +224,9 @@ float4 ComputeScreenPos(float4 clipPos)
     float4 o = clipPos * 0.5;
     o.y = -o.y;
     o.xy += o.w;
-    o.z += o.w;
+    // UnityCG.cginc restores full clip-space zw after building screen xy;
+    // leaving o.w half-scaled makes ScreenTextureUv output 0..2 UVs.
+    o.zw = clipPos.zw;
     return o;
 }
 float2 ScreenTextureUv(float4 clipPos)

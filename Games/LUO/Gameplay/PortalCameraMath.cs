@@ -32,6 +32,8 @@ internal static class PortalCameraMath
         Matrix4x4 projection = new(x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 1, 0, 0, -near * z, 0);
         if (clipPlane != Vector4.Zero)
             projection = PortalObliqueClip.Apply(view, projection, clipPlane);
+        // Unity GL.GetGPUProjectionMatrix(projection, true) flips RenderTexture Y.
+        projection.M22 = -projection.M22;
         return view * projection;
     }
 

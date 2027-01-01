@@ -269,6 +269,10 @@ internal sealed class RendererBridge : IDisposable
             if (!view.Enabled) continue;
             if (!targets.TryGetValue(view.Target, out var target))
                 throw new InvalidDataException("Unknown render target: " + view.Target);
+            if (view.Level is { } diagnosticLevel &&
+                (diagnosticLevel.PortalOverlapFlags & 0x80000000u) != 0 &&
+                Environment.GetEnvironmentVariable("LUO_PORTAL_OVERLAP_DIAGNOSTICS") is not null)
+                Console.WriteLine($"PortalOverlapTarget name={view.Target} id={target.Id} camera={view.Camera.Position} clip={view.ClipPlane}");
             // Unity RecursivePortalCamera.cs:992-999: blit the previous complete
             // image to the fallback before the terminal view samples it.
             if (!string.IsNullOrEmpty(view.SnapshotTarget))

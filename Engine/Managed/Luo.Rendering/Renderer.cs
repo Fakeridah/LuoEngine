@@ -622,7 +622,7 @@ public sealed partial class Renderer : IDisposable
             (portalSlot1 ? 256u : 0u) |
             (portalFringe ? 1024u : 0u) | (portalGunStencil ? 2048u : 0u) | portalBatchFlags |
             (portalRecursiveMask ? 65536u : 0u);
-        // Unity Noise4.psd importer: sRGB off — sample as linear data.
+        // PortalWhite/Black use the PortalNoise4 texture in the portal fringe pass.
         bool fringeNoise = portalFringe && !string.IsNullOrEmpty(m.BaseTexture);
         return new DrawData
         {
@@ -683,6 +683,8 @@ public sealed partial class Renderer : IDisposable
             if (clipPlane != Vector4.Zero)
                 projection = ApplyObliqueNearPlane(camera, view, projection, clipPlane);
         }
+        // Unity GL.GetGPUProjectionMatrix(projection, true) flips render-target Y.
+        if (target != 0) projection.M22 = -projection.M22;
         return new FrameData { ViewProjection = view * projection, CameraPosition = camera.Position,
             Flags = disableOcclusionCulling ? 1u : 0u,
             LightDirection = level.LightDirection, LightIntensity = level.LightIntensity, LightColor = level.LightColor,

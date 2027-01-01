@@ -3,7 +3,7 @@ namespace LUO.Game.Gameplay;
 public static class PortalRecursionSettings
 {
     public const int MinimumDepth = 1;
-    public const int MaximumDepth = 10;
+    public const int MaximumDepth = 12;
     public const int DefaultDepth = 2;
     public const float MinimumTextureScale = 0.25f;
     public const float MaximumTextureScale = 1f;

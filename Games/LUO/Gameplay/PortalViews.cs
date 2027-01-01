@@ -129,7 +129,6 @@ public sealed class PortalViews : IDisposable
         BuildUnpairedMainSides(unpaired, vfxScales);
 
         foreach (uint marker in markers) context.Rendering.Main.HiddenObjects.Add(marker);
-        AttachFringesToPortalViews();
         RecordFringeOrderBaselines();
         Update(context.Camera, aperturesReady: true, vfxScales);
     }
@@ -202,8 +201,8 @@ public sealed class PortalViews : IDisposable
 
     private static void ApplyApertureTransform(SceneObject surface, uint portalId, PortalFrame frame)
     {
-        surface.Position = frame.Position + frame.Normal * .001f;
-        surface.Rotation = frame.Rotation;
+        surface.Position = frame.Position;
+        surface.Rotation = PortalMeshRotation(frame);
         surface.Scale = PortalMeshScale(frame, 1f, portalId);
     }
 
@@ -219,28 +218,6 @@ public sealed class PortalViews : IDisposable
             for (int i = 0; i < list.Count; i++)
                 if (mainFringes.Contains(list[i])) slots.Add((i, list[i]));
             if (slots.Count > 0) fringeOrderBaselines.Add((list, slots.ToArray()));
-        }
-    }
-
-    // Portal cameras render the world at the exit. The other portal's portal 2 fringe
-    // must be in that view so looking through white shows black VFX and vice versa.
-    private void AttachFringesToPortalViews()
-    {
-        void Attach(SceneRenderView view)
-        {
-            if (view.Level is null) return;
-            foreach (var fringe in mainFringes)
-            {
-                if (!view.Level.Objects.Contains(fringe))
-                    view.Level.Objects.Add(fringe);
-                view.Features.UnlitObjects.Add(fringe.Id);
-                view.Features.NonShadowCasters.Add(fringe.Id);
-            }
-        }
-        foreach (var view in context.Rendering.Views)
-        {
-            if (IsReciprocalRtTarget(view.Target))
-                Attach(view);
         }
     }
 
@@ -269,8 +246,22 @@ public sealed class PortalViews : IDisposable
     internal static Vector3 PortalMeshScale(PortalFrame frame, float pad, uint portalId = 0)
     {
         Vector2 halfSize = VisualPortalFrame(portalId, frame).HalfSize;
-        return new(halfSize.X * pad, halfSize.Y * .5f * pad, 1f);
+        // Unity's Portal Circle mesh has 0.01 local-z thickness and the root
+        // portal transform scales all axes by 0.54864. The flattened OBJ did
+        // not expose this difference; keep the imported mesh depth in that
+        // same root scale for gun portals.
+        float depthScale = PortalNetwork.IsWeaponPortal(portalId)
+            ? WeaponPortalRootScale
+            : 1f;
+        return new(halfSize.X * pad, halfSize.Y * .5f * pad, depthScale);
     }
+
+    // PortalFrame's +Z is hit.normal, but Unity Portal.transform.forward is
+    // -hit.normal. The flat aperture hid the 180-degree local-Y difference;
+    // the Unity Circle mesh has depth, so render it in the authored root basis.
+    internal static Quaternion PortalMeshRotation(PortalFrame frame) =>
+        Quaternion.Normalize(frame.Rotation *
+            Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI));
 
     // portal 2.fbx (YZ disk): Player.prefab portalWhite and portalBlack are the same +90°Y.
     // White stores q and -q, (y,w)=(-0.707,-0.707), which is the same rotation as black (0.707,0.707).
@@ -302,8 +293,8 @@ public sealed class PortalViews : IDisposable
         var surface = new SceneObject
         {
             Id = surfaceIds[side.Id], Name = "Portal surface " + side.Id,
-            // Unity RecursivePortalPair: aperture mesh local z = -0.001.
-            Position = frame.Position + frame.Normal * .001f, Rotation = frame.Rotation,
+            // Placement has already applied Unity's 1 mm root offset.
+            Position = frame.Position, Rotation = PortalMeshRotation(frame),
             Scale = PortalMeshScale(frame, 1f, side.Id),
             Mesh = "Content/Meshes/portal-aperture.obj", Visible = true,
             Material = new LitMaterial
@@ -342,10 +333,11 @@ public sealed class PortalViews : IDisposable
                 Emission = white ? new(PortalWhiteIntensity) : Vector3.Zero, // PortalWrite.mat _Intensity
                 AlphaClip = true,
                 AlphaCutoff = .01f, // ShaderGraph AlphaClipThreshold (mats still carry _Cutoff 0.5 unused)
-                Smoothness = 1f, // _Scale
+                Smoothness = 1f, // PortalWrite/PortalBlack.shadergraph _Scale (Unity material _Smoothness remains .5)
+                NormalStrength = 1f, // ShaderGraph CircleGlow4 _Scale
                 Metallic = black ? 1.6f : 0f, // PortalBlack.graph alpha Power exponent (via fringe shader)
                 Transparent = true,
-                DoubleSided = true
+                DoubleSided = false // Unity PortalWhite/PortalBlack ShaderGraph RenderFace=Front
             }
         };
         fringe.Properties["portalFringe"] = "1";
@@ -731,11 +723,12 @@ public sealed class PortalViews : IDisposable
             });
         }
 
-        // Unity URP sorts transparent portal effects back-to-front by camera
-        // distance, then Portal.SetPortalEffectRenderOrder (:468-494) gives the
-        // later-placed portal a stable sortingOrder tie-break whenever the
-        // apertures overlap. The desktop compositor draws fringes in
-        // Level.Objects order, so mirror both stages here: when the strict
+        // Unity CommonTransparent applies renderer sortingOrder before its
+        // back-to-front distance key. Portal.SetPortalEffectRenderOrder
+        // (:468-494) lowers the earlier-placed portal when apertures overlap;
+        // preserve that priority in the desktop transparent queue. The desktop
+        // compositor draws fringes in Level.Objects order, so mirror both
+        // stages here: when the strict
         // coplanar overlap test fails, falling back to RestoreFringeOrder()
         // hard-locked black over white regardless of placement or camera side.
         if (gunFringeA is not null && gunFringeB is not null)

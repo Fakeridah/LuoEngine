@@ -208,6 +208,13 @@ internal sealed class UnityGunPortalRenderer
                 cam.Far = mainCamera.Far;
                 cam.OrthographicSize = mainCamera.OrthographicSize;
                 layer.View.ClipPlane = PortalCameraMath.ComputeExitClipPlane(passage.Exit.Frame, pos);
+                // Unity Portal.ApplyPortalBackfaceFilter sets forceRenderingOff
+                // when this view camera is behind the portal's root plane.
+                // Each recursive view keeps only the entry-surface clone, so
+                // mirror that per-camera filter on the clone itself.
+                layer.EntrySurfaceClone.Visible = Vector3.Dot(
+                    passage.Entry.Frame.Normal,
+                    pos - passage.Entry.Frame.Position) > 0f;
                 bool childRendered = layer.Depth + 1 < poses.Count;
                 layer.EntrySurfaceClone.Material.BaseTexture = childRendered
                     ? RtTarget(slot, layer.Depth + 1)
@@ -481,8 +488,8 @@ internal sealed class UnityGunPortalRenderer
 
     private static void ApplySurfaceTransform(SceneObject surface, uint portalId, PortalFrame frame)
     {
-        surface.Position = frame.Position + frame.Normal * .001f;
-        surface.Rotation = frame.Rotation;
+        surface.Position = frame.Position;
+        surface.Rotation = PortalViews.PortalMeshRotation(frame);
         surface.Scale = PortalViews.PortalMeshScale(frame, 1f, portalId);
     }
 
@@ -493,8 +500,8 @@ internal sealed class UnityGunPortalRenderer
         var surface = new SceneObject
         {
             Id = id, Name = "Portal surface " + side.Id,
-            Position = frame.Position + frame.Normal * .001f,
-            Rotation = frame.Rotation,
+            Position = frame.Position,
+            Rotation = PortalViews.PortalMeshRotation(frame),
             Scale = PortalViews.PortalMeshScale(frame, 1f, side.Id),
             // portal.obj is the Unity visual rim; the recursive view must fill the full opening.
             Mesh = "Content/Meshes/portal-aperture.obj", Visible = true,

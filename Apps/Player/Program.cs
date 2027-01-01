@@ -71,7 +71,36 @@ internal static class Program
         int portalOverlapIndex = Array.IndexOf(args, "--portal-overlap");
         string? portalOverlapCase = portalOverlapIndex >= 0 && portalOverlapIndex + 1 < args.Length
             ? args[portalOverlapIndex + 1] : null;
+        float? portalTimeSeconds = null;
+        int portalTimeIndex = Array.IndexOf(args, "--portal-time-seconds");
+        if (portalTimeIndex >= 0)
+        {
+            if (portalTimeIndex + 1 >= args.Length ||
+                !float.TryParse(args[portalTimeIndex + 1], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out float parsedPortalTime) ||
+                !float.IsFinite(parsedPortalTime) || parsedPortalTime < 0f)
+                throw new ArgumentException("--portal-time-seconds requires a finite non-negative number");
+            portalTimeSeconds = parsedPortalTime;
+        }
+        int? captureWidth = null, captureHeight = null;
+        int captureSizeIndex = Array.IndexOf(args, "--capture-size");
+        if (captureSizeIndex >= 0)
+        {
+            if (captureSizeIndex + 1 >= args.Length)
+                throw new ArgumentException("--capture-size requires WIDTHxHEIGHT");
+            string[] dimensions = args[captureSizeIndex + 1].Split('x', 'X');
+            if (dimensions.Length != 2 ||
+                !int.TryParse(dimensions[0], System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int parsedWidth) ||
+                !int.TryParse(dimensions[1], System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int parsedHeight) ||
+                parsedWidth is < 1 or > 4096 || parsedHeight is < 1 or > 4096)
+                throw new ArgumentException("--capture-size requires dimensions from 1x1 through 4096x4096");
+            captureWidth = parsedWidth;
+            captureHeight = parsedHeight;
+        }
         int? portalMappedSlot = null;
+        int? portalMappedDepth = null;
         int portalWalkStartIndex = Array.IndexOf(args, "--portal-walk-start-frame");
         int? portalWalkStartFrame = portalWalkStartIndex >= 0 && portalWalkStartIndex + 1 < args.Length &&
             int.TryParse(args[portalWalkStartIndex + 1], out int parsedWalkStartFrame) ? parsedWalkStartFrame : null;
@@ -99,11 +128,19 @@ internal static class Program
                 else if (args[i] == "--level") level = ++i < args.Length ? args[i] : throw new ArgumentException("--level requires an ID");
                 else if (args[i] == "--capture") { if (++i >= args.Length) throw new ArgumentException("--capture requires a path"); }
                 else if (args[i] == "--portal-overlap") { if (++i >= args.Length) throw new ArgumentException("--portal-overlap requires a case"); }
+                else if (args[i] == "--portal-time-seconds") { if (++i >= args.Length) throw new ArgumentException("--portal-time-seconds requires a number"); }
+                else if (args[i] == "--capture-size") { if (++i >= args.Length) throw new ArgumentException("--capture-size requires WIDTHxHEIGHT"); }
                 else if (args[i] == "--portal-mapped-slot")
                 {
                     if (++i >= args.Length || !int.TryParse(args[i], out int mappedSlot) || mappedSlot is < 0 or > 1)
                         throw new ArgumentException("--portal-mapped-slot requires 0 or 1");
                     portalMappedSlot = mappedSlot;
+                }
+                else if (args[i] == "--portal-mapped-depth")
+                {
+                    if (++i >= args.Length || !int.TryParse(args[i], out int mappedDepth) || mappedDepth < 0)
+                        throw new ArgumentException("--portal-mapped-depth requires a non-negative depth");
+                    portalMappedDepth = mappedDepth;
                 }
                 else if (args[i] == "--portal-walk-start-frame") { if (++i >= args.Length) throw new ArgumentException("--portal-walk-start-frame requires a frame number"); }
                 else if (args[i] == "--portal-walk-capture-frames") { if (++i >= args.Length) throw new ArgumentException("--portal-walk-capture-frames requires start:end"); }
@@ -116,6 +153,7 @@ internal static class Program
                          args[i] == "--portal-overlap-force-latest-fringe-visible" ||
                          args[i] == "--portal-overlap-hide-fringes" ||
                          args[i] == "--portal-overlap-render-mapped-camera" ||
+                         args[i] == "--portal-overlap-render-target" ||
                          args[i] == "--portal-unity-pose" ||
                          args[i] == "--portal-face-to-face-pose") { }
                 else if (args[i] == "--dump-proc") { if (++i >= args.Length) throw new ArgumentException("--dump-proc requires level id"); }
@@ -150,6 +188,7 @@ internal static class Program
                     portalOverlapForceLatestFringeVisible: args.Contains("--portal-overlap-force-latest-fringe-visible"),
                     portalOverlapHideFringes: args.Contains("--portal-overlap-hide-fringes"),
                     portalOverlapRenderMappedCamera: args.Contains("--portal-overlap-render-mapped-camera"),
+                    portalOverlapRenderTarget: args.Contains("--portal-overlap-render-target"),
                     portalWalkStartFrame: portalWalkStartFrame,
                     portalWalkCaptureStartFrame: portalWalkCaptureStartFrame,
                     portalWalkCaptureEndFrame: portalWalkCaptureEndFrame,
@@ -157,7 +196,11 @@ internal static class Program
                     portalNearCap: args.Contains("--portal-near-cap"),
                     portalUnityPose: args.Contains("--portal-unity-pose"),
                     portalFaceToFacePose: args.Contains("--portal-face-to-face-pose"),
-                    portalMappedSlot: portalMappedSlot);
+                    portalMappedSlot: portalMappedSlot,
+                    portalMappedDepth: portalMappedDepth,
+                    portalTimeSeconds: portalTimeSeconds,
+                    captureWidth: captureWidth,
+                    captureHeight: captureHeight);
                 return 0;
             }
             if (verify)

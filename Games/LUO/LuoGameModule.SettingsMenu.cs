@@ -98,7 +98,7 @@ public sealed partial class LuoGameModule
                     (float)(portalDepth - PortalRecursionSettings.MinimumDepth) /
                     (PortalRecursionSettings.MaximumDepth - PortalRecursionSettings.MinimumDepth),
                     portalDepth.ToString(CultureInfo.InvariantCulture),
-                    "设置传送门递归层数，范围 1–10。", "Set portal recursion depth from 1 to 10.");
+                    "设置传送门递归层数，范围 1–12。", "Set portal recursion depth from 1 to 12.");
                 float portalScale = PortalRecursionSettings.NormalizeTextureScale(s.PortalTextureScale);
                 Slider(SecondaryMenuAction.SettingsPortalTextureScale, "传送门纹理缩放", "Portal Texture Scale",
                     (portalScale - PortalRecursionSettings.MinimumTextureScale) /
