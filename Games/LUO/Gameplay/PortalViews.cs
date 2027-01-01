@@ -129,6 +129,7 @@ public sealed class PortalViews : IDisposable
         BuildUnpairedMainSides(unpaired, vfxScales);
 
         foreach (uint marker in markers) context.Rendering.Main.HiddenObjects.Add(marker);
+        AttachFringesToPortalViews();
         RecordFringeOrderBaselines();
         Update(context.Camera, aperturesReady: true, vfxScales);
     }
@@ -218,6 +219,24 @@ public sealed class PortalViews : IDisposable
             for (int i = 0; i < list.Count; i++)
                 if (mainFringes.Contains(list[i])) slots.Add((i, list[i]));
             if (slots.Count > 0) fringeOrderBaselines.Add((list, slots.ToArray()));
+        }
+    }
+
+    // Unity keeps PortalWhite/PortalBlack VFX renderers active while recursive
+    // cameras hide only the entry/exit aperture surfaces. Include those same
+    // fringe objects in every offscreen portal scene.
+    private void AttachFringesToPortalViews()
+    {
+        foreach (var view in context.Rendering.Views)
+        {
+            if (!IsReciprocalRtTarget(view.Target) || view.Level is null) continue;
+            foreach (var fringe in mainFringes)
+            {
+                if (!view.Level.Objects.Contains(fringe))
+                    view.Level.Objects.Add(fringe);
+                view.Features.UnlitObjects.Add(fringe.Id);
+                view.Features.NonShadowCasters.Add(fringe.Id);
+            }
         }
     }
 
