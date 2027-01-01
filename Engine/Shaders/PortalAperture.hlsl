@@ -69,6 +69,7 @@ float PSClearDepth(FullscreenVertex input) : SV_Depth
 
 // Unity RecursivePortalCamera.cs:23 NearCapClipOverlapUnity / :32 NearCapViewportMargin.
 static const float NearCapClipOverlapUnity = 0.005715;
+static const float NearCapProjectionOffsetUnity = 0.0001905;
 static const float NearCapViewportMargin = 0.005;
 
 float3 UnprojectNdc(float2 ndc, float z)
@@ -77,10 +78,10 @@ float3 UnprojectNdc(float2 ndc, float z)
     return worldH.xyz / max(abs(worldH.w), 1e-6);
 }
 
-// Unity ViewportToWorldPoint(depth=near+0.005715) offsets every point along
+// Unity ViewportToWorldPoint(depth=near+offset) offsets every point along
 // camera forward, not along each perspective ray. Derive camera forward from
 // the center ray so off-axis portal cap edges land on the same plane.
-float3 NearCapSamplePoint(float2 uv)
+float3 NearCapPoint(float2 uv, float cameraDepthOffset)
 {
     float2 ndc = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     float3 nearWorld = UnprojectNdc(ndc, 0.0);
@@ -88,7 +89,17 @@ float3 NearCapSamplePoint(float2 uv)
     float3 centerAhead = UnprojectNdc(float2(0.0, 0.0), 0.01);
     float3 centerDir = centerAhead - centerNear;
     float len = length(centerDir);
-    return len > 1e-6 ? nearWorld + centerDir * (NearCapClipOverlapUnity / len) : nearWorld;
+    return len > 1e-6 ? nearWorld + centerDir * (cameraDepthOffset / len) : nearWorld;
+}
+
+float3 NearCapSamplePoint(float2 uv)
+{
+    return NearCapPoint(uv, NearCapClipOverlapUnity);
+}
+
+float3 NearCapDepthPoint(float2 uv)
+{
+    return NearCapPoint(uv, NearCapProjectionOffsetUnity);
 }
 
 bool NearCapIntersectsAperture(float2 uv, float3 nearWorld)
@@ -102,7 +113,9 @@ bool NearCapIntersectsAperture(float2 uv, float3 nearWorld)
 
     float3 planePoint = PortalCenter.xyz + PortalNormal.xyz * PortalCenter.w;
     float t = dot(planePoint - nearWorld, PortalNormal.xyz) / denom;
-    if (t < 0.0)
+    // The cap covers the part of the portal in front of the camera near
+    // plane. Its valid ray-plane intersection is behind nearWorld (t <= 0).
+    if (t > 0.0 || denom >= -1e-6)
         return false;
 
     float3 rel = nearWorld + ray * t - PortalCenter.xyz;
@@ -122,7 +135,17 @@ bool NearCapCoversPoint(FullscreenVertex input, float3 sampleWorld)
     return NearCapIntersectsAperture(input.uv, sampleWorld);
 }
 
-bool NearCapCovers(FullscreenVertex input, float3 nearWorld);
+bool NearCapCovers(FullscreenVertex input, float3 nearWorld)
+{
+    if (PortalNormal.w < 0.5)
+        return NearCapCoversPoint(input, nearWorld);
+
+    // Unity builds the regular stencil cap from the portal aperture corners,
+    // clips that polygon against the camera frustum, then projects it onto
+    // the near plane. Test the equivalent screen ray against the actual portal
+    // plane and elliptical aperture; a width/height bounds test is rectangular.
+    return NearCapIntersectsAperture(input.uv, nearWorld);
+}
 
 // Unity RecursivePortalCamera BuildClosePortalNearPlaneCap / BuildRegularPortalNearPlaneCap.
 float4 PSNearPlaneCap(FullscreenVertex input) : SV_Target
@@ -138,30 +161,14 @@ float4 PSNearPlaneCap(FullscreenVertex input) : SV_Target
     return 0;
 }
 
-bool NearCapCovers(FullscreenVertex input, float3 nearWorld)
-{
-    if (PortalNormal.w < 0.5)
-        return NearCapCoversPoint(input, nearWorld);
-
-    // Unity builds the regular stencil cap from the portal aperture corners,
-    // clips that polygon against the camera frustum, then projects it onto
-    // the near plane. Test the equivalent screen ray against the actual portal
-    // plane and elliptical aperture; a width/height bounds test is rectangular.
-    return NearCapIntersectsAperture(input.uv, nearWorld);
-}
-
 float PSDepthFixCap(FullscreenVertex input) : SV_Depth
 {
-    float2 ndc = float2(input.uv.x * 2.0 - 1.0, 1.0 - input.uv.y * 2.0);
     float3 nearWorld = NearCapSamplePoint(input.uv);
-    float3 farWorld = UnprojectNdc(ndc, 1.0);
     if (!NearCapCovers(input, nearWorld))
         discard;
-    float3 dir = farWorld - nearWorld;
-    float denom = dot(dir, PortalNormal.xyz);
-    float3 planePoint = PortalCenter.xyz + PortalNormal.xyz * PortalCenter.w;
-    float t = abs(denom) > 1e-6 ? dot(planePoint - nearWorld, PortalNormal.xyz) / denom : 0;
-    float3 hit = nearWorld + dir * t;
-    float4 clip = mul(float4(hit, 1), ViewProjection);
+    // Keep the depth-fix cap just beyond the near plane. The actual portal
+    // plane can be closer than the camera near clip and outside clip space.
+    float3 capPoint = NearCapDepthPoint(input.uv);
+    float4 clip = mul(float4(capPoint, 1), ViewProjection);
     return clip.z / max(abs(clip.w), 1e-6);
 }
