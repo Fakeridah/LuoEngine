@@ -91,20 +91,35 @@ float3 NearCapSamplePoint(float2 uv)
     return len > 1e-6 ? nearWorld + centerDir * (NearCapClipOverlapUnity / len) : nearWorld;
 }
 
-bool NearCapCoversPoint(float3 sampleWorld)
+bool NearCapIntersectsAperture(float2 uv, float3 nearWorld)
+{
+    float2 ndc = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    float3 farWorld = UnprojectNdc(ndc, 1.0);
+    float3 ray = farWorld - nearWorld;
+    float denom = dot(ray, PortalNormal.xyz);
+    if (abs(denom) <= 1e-6)
+        return false;
+
+    float3 planePoint = PortalCenter.xyz + PortalNormal.xyz * PortalCenter.w;
+    float t = dot(planePoint - nearWorld, PortalNormal.xyz) / denom;
+    if (t < 0.0)
+        return false;
+
+    float3 rel = nearWorld + ray * t - PortalCenter.xyz;
+    float x = dot(rel, PortalRight.xyz) / max(abs(PortalRight.w), 1e-6);
+    float y = dot(rel, PortalUp.xyz) / max(abs(PortalUp.w), 1e-6);
+    return x * x + y * y <= 1.0;
+}
+
+bool NearCapCoversPoint(FullscreenVertex input, float3 sampleWorld)
 {
     float3 rel = sampleWorld - PortalCenter.xyz;
     float signedDist = dot(rel, PortalNormal.xyz) - PortalCenter.w;
     if (signedDist > 0.0)
         return false;
-    // Close-eye (PortalNormal.w == 0): Unity clips only against the portal plane.
-    if (PortalNormal.w > 0.5)
-    {
-        if (abs(dot(rel, PortalRight.xyz)) > PortalRight.w ||
-            abs(dot(rel, PortalUp.xyz)) > PortalUp.w)
-            return false;
-    }
-    return true;
+    // Preserve the actual elliptical Portal Circle silhouette in both close-eye
+    // and regular caps; the near-plane polygon itself is only a broad quad.
+    return NearCapIntersectsAperture(input.uv, sampleWorld);
 }
 
 bool NearCapCovers(FullscreenVertex input, float3 nearWorld);
@@ -126,27 +141,13 @@ float4 PSNearPlaneCap(FullscreenVertex input) : SV_Target
 bool NearCapCovers(FullscreenVertex input, float3 nearWorld)
 {
     if (PortalNormal.w < 0.5)
-        return NearCapCoversPoint(nearWorld);
+        return NearCapCoversPoint(input, nearWorld);
 
     // Unity builds the regular stencil cap from the portal aperture corners,
     // clips that polygon against the camera frustum, then projects it onto
     // the near plane. Test the equivalent screen ray against the actual portal
-    // plane here; comparing the near-plane point directly to portal-local
-    // bounds incorrectly rejects every pixel when the portal is far away.
-    float2 ndc = float2(input.uv.x * 2.0 - 1.0, 1.0 - input.uv.y * 2.0);
-    float3 farWorld = UnprojectNdc(ndc, 1.0);
-    float3 ray = farWorld - nearWorld;
-    float denom = dot(ray, PortalNormal.xyz);
-    if (abs(denom) <= 1e-6)
-        return false;
-    float3 planePoint = PortalCenter.xyz + PortalNormal.xyz * PortalCenter.w;
-    float t = dot(planePoint - nearWorld, PortalNormal.xyz) / denom;
-    if (t < 0.0)
-        return false;
-    float3 hit = nearWorld + ray * t;
-    float3 rel = hit - PortalCenter.xyz;
-    return abs(dot(rel, PortalRight.xyz)) <= PortalRight.w &&
-        abs(dot(rel, PortalUp.xyz)) <= PortalUp.w;
+    // plane and elliptical aperture; a width/height bounds test is rectangular.
+    return NearCapIntersectsAperture(input.uv, nearWorld);
 }
 
 float PSDepthFixCap(FullscreenVertex input) : SV_Depth
