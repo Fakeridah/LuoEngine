@@ -1701,7 +1701,7 @@ struct Renderer {
         }
         lo = StoreVector(mn); hi = StoreVector(mx);
     }
-    bool FrustumVisible(LuoVec3 lo, LuoVec3 hi) const {
+    bool FrustumVisible(LuoVec3 lo, LuoVec3 hi, bool includeNearPlane = true) const {
         const float* m = frame.viewProjection.m;
         const float planes[6][4] = {
             { m[0]+m[3], m[4]+m[7], m[8]+m[11], m[12]+m[15] },
@@ -1711,7 +1711,11 @@ struct Renderer {
             { m[2], m[6], m[10], m[14] },
             { m[3]-m[2], m[7]-m[6], m[11]-m[10], m[15]-m[14] }
         };
-        for (const auto& p : planes) {
+        for (int plane = 0; plane < 6; ++plane) {
+            // Portal composites can still need their analytic near cap when
+            // the aperture itself is closer than the camera near plane.
+            if (!includeNearPlane && plane == 4) continue;
+            const auto& p = planes[plane];
             float x = p[0] >= 0 ? hi.x : lo.x, y = p[1] >= 0 ? hi.y : lo.y, z = p[2] >= 0 ? hi.z : lo.z;
             if (p[0]*x + p[1]*y + p[2]*z + p[3] < 0) return false;
         }
@@ -1834,7 +1838,19 @@ struct Renderer {
         std::vector<OcclusionItem> opaqueItems, transparentItems;
         for (size_t i = 0; i < draws.size(); ++i) {
             const auto& d = draws[i];
-            if (d.material.flags & ScreenTexture) { drawVisible[i] = 1; continue; }
+            if (d.material.flags & ScreenTexture) {
+                if (d.material.flags & PortalGunStencil) {
+                    LuoVec3 lo{}, hi{};
+                    WorldBounds(d, lo, hi);
+                    // The normal mesh path clips a portal outside the camera
+                    // view. PortalPass also draws a fullscreen near cap, so
+                    // retain near-plane straddling apertures but reject a
+                    // portal that is behind the camera after a turn in place.
+                    if (!FrustumVisible(lo, hi, false)) continue;
+                }
+                drawVisible[i] = 1;
+                continue;
+            }
             LuoVec3 lo{}, hi{}; WorldBounds(d, lo, hi);
             if (!FrustumVisible(lo, hi)) continue;
             if (d.material.flags & PortalFringe) {
