@@ -92,14 +92,18 @@ float3 NearCapPoint(float2 uv, float cameraDepthOffset)
     return len > 1e-6 ? nearWorld + centerDir * (cameraDepthOffset / len) : nearWorld;
 }
 
-float3 NearCapSamplePoint(float2 uv)
-{
-    return NearCapPoint(uv, NearCapClipOverlapUnity);
-}
-
 float3 NearCapDepthPoint(float2 uv)
 {
     return NearCapPoint(uv, NearCapProjectionOffsetUnity);
+}
+
+float3 NearCapClipTestPoint(float2 uv)
+{
+    // Unity's regular cap clips against near + overlap, while its close-eye
+    // cap starts at the camera near plane and only gets the small projection
+    // offset after clipping. Keep those two screen-space cut depths distinct.
+    float clipDepthOffset = PortalNormal.w < 0.5 ? 0.0 : NearCapClipOverlapUnity;
+    return NearCapPoint(uv, clipDepthOffset);
 }
 
 bool NearCapIntersectsAperture(float2 uv, float3 nearWorld)
@@ -124,21 +128,21 @@ bool NearCapIntersectsAperture(float2 uv, float3 nearWorld)
     return x * x + y * y <= 1.0;
 }
 
-bool NearCapCoversPoint(FullscreenVertex input, float3 sampleWorld)
+bool NearCapCoversPoint(float3 sampleWorld)
 {
     float3 rel = sampleWorld - PortalCenter.xyz;
     float signedDist = dot(rel, PortalNormal.xyz) - PortalCenter.w;
-    if (signedDist > 0.0)
-        return false;
-    // Preserve the actual elliptical Portal Circle silhouette in both close-eye
-    // and regular caps; the near-plane polygon itself is only a broad quad.
-    return NearCapIntersectsAperture(input.uv, sampleWorld);
+    // Unity BuildClosePortalNearPlaneCap clips the expanded near-plane quad
+    // against the portal plane only. The close-eye cap intentionally covers
+    // the viewport half-plane; adding an aperture test here leaves a gap while
+    // the camera crosses the portal.
+    return signedDist <= 0.0;
 }
 
 bool NearCapCovers(FullscreenVertex input, float3 nearWorld)
 {
     if (PortalNormal.w < 0.5)
-        return NearCapCoversPoint(input, nearWorld);
+        return NearCapCoversPoint(nearWorld);
 
     // Unity builds the regular stencil cap from the portal aperture corners,
     // clips that polygon against the camera frustum, then projects it onto
@@ -156,14 +160,14 @@ float4 PSNearPlaneCap(FullscreenVertex input) : SV_Target
             input.uv.y < -NearCapViewportMargin || input.uv.y > 1.0 + NearCapViewportMargin)
             discard;
     }
-    if (!NearCapCovers(input, NearCapSamplePoint(input.uv)))
+    if (!NearCapCovers(input, NearCapClipTestPoint(input.uv)))
         discard;
     return 0;
 }
 
 float PSDepthFixCap(FullscreenVertex input) : SV_Depth
 {
-    float3 nearWorld = NearCapSamplePoint(input.uv);
+    float3 nearWorld = NearCapClipTestPoint(input.uv);
     if (!NearCapCovers(input, nearWorld))
         discard;
     // Keep the depth-fix cap just beyond the near plane. The actual portal

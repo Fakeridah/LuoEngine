@@ -204,7 +204,7 @@ internal sealed class UnityGunPortalRenderer
                 cam.Position = pos;
                 cam.Rotation = rot;
                 cam.VerticalFov = mainCamera.VerticalFov;
-                cam.Near = MathF.Max(mainCamera.Near, PortalNearClipUnity);
+                cam.Near = EffectivePortalNear(mainCamera.Near);
                 cam.Far = mainCamera.Far;
                 cam.OrthographicSize = mainCamera.OrthographicSize;
                 layer.View.ClipPlane = PortalCameraMath.ComputeExitClipPlane(passage.Exit.Frame, pos);
@@ -399,11 +399,14 @@ internal sealed class UnityGunPortalRenderer
         c.Position = pos;
         c.Rotation = rot;
         c.VerticalFov = template.VerticalFov;
-        c.Near = template.Near;
+        c.Near = EffectivePortalNear(template.Near);
         c.Far = template.Far;
         c.OrthographicSize = template.OrthographicSize;
         return c;
     }
+
+    private static float EffectivePortalNear(float mainNear) =>
+        MathF.Max(MathF.Max(mainNear, PortalNearClipUnity), PlayerCameraSettings.Default.PortalNear);
 
     private bool TryPassage(int slot, out PortalPassage passage)
     {

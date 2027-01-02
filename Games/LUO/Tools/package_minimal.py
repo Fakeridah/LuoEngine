@@ -40,7 +40,12 @@ LIB_PATHS = ";".join([
     "C:/Program Files (x86)/Windows Kits/10/Lib/10.0.26100.0/ucrt/x64",
     "D:/WeGameApps/VisualStudio/VC/Tools/MSVC/14.44.35207/lib/x64",
 ])
-RUNTIME_DIRS = ["Shaders", "Games/LUO/Levels", "Games/LUO/Audio", "Games/LUO/Content"]
+RUNTIME_DIRS = {
+    "Engine/Shaders": "Shaders",
+    "Games/LUO/Levels": "Games/LUO/Levels",
+    "Games/LUO/Audio": "Games/LUO/Audio",
+    "Games/LUO/Content": "Games/LUO/Content",
+}
 RUNTIME_FILES = [
     "ThirdPartyNotices",
     "Games/LUO/LUO.luoproject",
@@ -61,8 +66,8 @@ def build(out: Path):
     run(["dotnet", "publish", "Apps/Player/LuoPlayer.csproj", "-c", "Release", "-r", "win-x64",
          "--self-contained", "true", "-p:DebugType=none", "-o", out], env=env)
     shutil.copy2(ROOT / "build-native/Release/LuoNative.dll", out / "LuoNative.dll")
-    for d in RUNTIME_DIRS:
-        shutil.copytree(ROOT / d, out / d, dirs_exist_ok=True)
+    for source, destination in RUNTIME_DIRS.items():
+        shutil.copytree(ROOT / source, out / destination, dirs_exist_ok=True)
     for f in RUNTIME_FILES:
         src = ROOT / f
         dst = out / f

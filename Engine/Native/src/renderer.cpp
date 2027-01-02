@@ -1701,6 +1701,19 @@ struct Renderer {
         }
         lo = StoreVector(mn); hi = StoreVector(mx);
     }
+    bool PortalCameraBehindSurface(const LuoDraw& d) const {
+        // Unity Portal.ApplyPortalBackfaceFilter disables the aperture renderer
+        // when dot(-portal.transform.forward, camera - portal.position) <= 0.
+        // PortalMeshRotation maps the aperture mesh's local +Z to portal.forward,
+        // so the equivalent hidden side is local +Z dot cameraDelta >= 0.
+        XMMATRIX world = Matrix(d.world);
+        XMVECTOR normal = XMVector3Normalize(XMVector3TransformNormal(
+            XMVectorSet(0.f, 0.f, 1.f, 0.f), world));
+        XMVECTOR root = XMVectorSet(d.world.m[12], d.world.m[13], d.world.m[14], 1.f);
+        float cameraSide = XMVectorGetX(XMVector3Dot(
+            normal, Vector(frame.cameraPosition) - root));
+        return cameraSide >= 0.f;
+    }
     bool FrustumVisible(LuoVec3 lo, LuoVec3 hi, bool includeNearPlane = true) const {
         const float* m = frame.viewProjection.m;
         const float planes[6][4] = {
@@ -1840,6 +1853,7 @@ struct Renderer {
             const auto& d = draws[i];
             if (d.material.flags & ScreenTexture) {
                 if (d.material.flags & PortalGunStencil) {
+                    if (PortalCameraBehindSurface(d)) continue;
                     LuoVec3 lo{}, hi{};
                     WorldBounds(d, lo, hi);
                     // The normal mesh path clips a portal outside the camera
@@ -2022,22 +2036,18 @@ struct Renderer {
         XMVECTOR camWorld = Vector(frame.cameraPosition);
         XMVECTOR camLocal = XMVector3TransformCoord(camWorld, inv);
         XMVECTOR clamped = XMVectorClamp(camLocal, Vector(m.min), Vector(m.max));
-        XMVECTOR closestWorld = XMVector3TransformCoord(clamped, world);
         constexpr float hu = 52.493438f;
-        float camSideDistEarly = XMVectorGetX(XMVector3Dot(
-            XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world)),
-            camWorld - XMVector3TransformCoord((Vector(m.min) + Vector(m.max)) * 0.5f, world)));
-        float stencilOffsetEarly = depthFix
-            ? 0.275f / hu
-            : std::clamp(camSideDistEarly, 0.02f / hu, 0.251f / hu) + (0.04f / hu);
-        closestWorld = XMVectorAdd(closestWorld, XMVectorScale(
-            XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world)), stencilOffsetEarly));
-        float dist = XMVectorGetX(XMVector3Length(camWorld - closestWorld));
-
-        XMVECTOR center = XMVector3TransformCoord((Vector(m.min) + Vector(m.max)) * 0.5f, world);
+        XMVECTOR localCenter = (Vector(m.min) + Vector(m.max)) * 0.5f;
+        XMVECTOR portalForward = XMVector3Normalize(
+            XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world));
+        // PortalMeshRotation makes mesh +Z equal Unity portal.forward, while
+        // GetPortalPlaneNormal returns -portal.forward (the outward normal).
+        XMVECTOR frontNormal = XMVectorNegate(portalForward);
+        XMVECTOR portalRoot = XMVector3TransformCoord(XMVectorSet(0.f, 0.f, 0.f, 1.f), world);
+        XMVECTOR center = XMVector3TransformCoord(localCenter, world);
         XMVECTOR rightVec = XMVector3TransformNormal(XMVectorSet(1, 0, 0, 0), world);
         XMVECTOR upVec = XMVector3TransformNormal(XMVectorSet(0, 1, 0, 0), world);
-        XMVECTOR normalVec = XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), world));
+        XMVECTOR normalVec = frontNormal;
         // Unity GetPortalApertureCorners uses renderer localBounds, no extra pad.
         float halfW = (m.max.x - m.min.x) * 0.5f * XMVectorGetX(XMVector3Length(rightVec));
         float halfH = (m.max.y - m.min.y) * 0.5f * XMVectorGetX(XMVector3Length(upVec));
@@ -2045,16 +2055,21 @@ struct Renderer {
         rightVec = XMVector3Normalize(rightVec);
         upVec = XMVector3Normalize(upVec);
 
-        float camSideDist = XMVectorGetX(XMVector3Dot(normalVec, camWorld - center));
+        float camSideDist = XMVectorGetX(XMVector3Dot(normalVec, camWorld - portalRoot));
         // Unity TryBuildPortalNearPlaneCap: behind-plane and half-height gates only for depthFix.
         if (depthFix) {
             if (camSideDist < -0.01905f) return false;
-            float centerDist = XMVectorGetX(XMVector3Length(camWorld - center));
+            float centerDist = XMVectorGetX(XMVector3Length(camWorld - portalRoot));
             if (centerDist >= apertureHalfHeight) return false;
         }
         float offset = depthFix
             ? 0.275f / hu
             : std::clamp(camSideDist, 0.02f / hu, 0.251f / hu) + (0.04f / hu);
+        XMVECTOR closestLocal = XMVectorSet(
+            XMVectorGetX(clamped), XMVectorGetY(clamped), XMVectorGetZ(localCenter), 1.f);
+        XMVECTOR closestWorld = XMVector3TransformCoord(closestLocal, world);
+        closestWorld = XMVectorAdd(closestWorld, XMVectorScale(normalVec, offset));
+        float dist = XMVectorGetX(XMVector3Length(camWorld - closestWorld));
 
         XMVECTOR vpDet;
         XMMATRIX vp = Matrix(frame.viewProjection);
@@ -2086,7 +2101,7 @@ struct Renderer {
         out.invViewProjection = StoreMatrix(invVp);
         out.viewProjection = StoreMatrix(vp);
         XMFLOAT3 c{}, n{}, r{}, u{};
-        XMStoreFloat3(&c, center); XMStoreFloat3(&n, normalVec);
+        XMStoreFloat3(&c, portalRoot); XMStoreFloat3(&n, normalVec);
         XMStoreFloat3(&r, rightVec); XMStoreFloat3(&u, upVec);
         out.portalCenter = { c.x, c.y, c.z, offset };
         out.portalNormal = { n.x, n.y, n.z, dist < 0.00762f ? 0.f : 1.f };
